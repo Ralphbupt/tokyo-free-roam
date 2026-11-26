@@ -185,7 +185,7 @@ export class Player {
     this.wasBehind = behind;
     cam.setMode(behind ? 'chase' : this.view);
     const turn = (behind ? Math.PI : 0) + (this.reverseT > 1 ? Math.PI : 0);
-    cam.update(dt, v, { orbit: (this.view === 'chase' || behind ? this.orbit : 0) + turn, orbitPitch: this.orbitPitch, boost: input.boost && input.f > 0, zoom: this.chaseZoom, shake: this.shake ?? 1 });
+    cam.update(dt, v, { calm: true, orbit: (this.view === 'chase' || behind ? this.orbit : 0) + turn, orbitPitch: this.orbitPitch, boost: input.boost && input.f > 0, zoom: this.chaseZoom, shake: this.shake ?? 1 });
     this.camH = v.h;
     this.pos.copy(cam.pos);
     this.camera.position.copy(cam.pos);

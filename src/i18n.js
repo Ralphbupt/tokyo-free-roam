@@ -133,7 +133,7 @@ const S = {
   'mode.walk': ['步行', '徒歩', 'Walking'],
   'mode.fall': ['下落中', '落下中', 'Falling'],
   'tip.enter': ['按 E 上车', 'E で乗車', 'E to get in'],
-  'tip.exit': ['按 E 下车', 'E で降車', 'E to get out'],
+  'tip.exit': ['按 E 下车 · 下车后按 V 起飞', 'E で降車 · 降りてから V で飛行', 'E to get out · then V to fly'],
   'dash.parked': ['路边的车', '路上駐車の車', 'Parked car'],
   'dash.stuck': ['卡住了？按 R 回到路上', '動けない？ R で道路に戻る', 'Stuck? R puts you back on the road'],
   'dash.hint': ['C 视角 · R 回到路上', 'C 視点 · R 道路に戻る', 'C view · R back to the road'],
