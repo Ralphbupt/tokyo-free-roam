@@ -4,6 +4,8 @@
 
 **在线玩：https://tokyo.liko.page** · [English](README.md)
 
+> 本项目改自 huangserva 的开源项目 [manhattan-free-roam](https://github.com/huangserva/manhattan-free-roam)（曼哈顿漫游，MIT）：把城市从曼哈顿换成了东京，加了靠左行驶、实时时间和天气、联机。
+
 - **五个区**，每个约 3 公里见方：涩谷、新宿、东京塔/六本木、丸之内/东京站、浅草/晴空塔。核心区之外的东京用低细节远景铺到 16 公里。
 - **真实造型**：楼的轮廓和高度来自国土交通省 [Project PLATEAU](https://www.mlit.go.jp/plateau/)，几百栋地标和高楼用了真实屋顶造型；道路、铁路、公园来自 OpenStreetMap。
 - **真实天空**：太阳、月亮、灯光、天气都跟随东京现在的状态。每晚有几处花火大会。
