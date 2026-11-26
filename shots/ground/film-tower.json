@@ -1,0 +1,6 @@
+[{"name":"film-opening-0","time":0.5,"pos":[-638.97,519.66,1298.88],"yaw":45.00000000000001,"pitch":-26.44623133677796,"fov":50,"night":false},
+{"name":"film-opening-1","time":3.93,"pos":[-415.57,444.99,1056.59],"yaw":45,"pitch":-14.571112852445804,"fov":50,"night":false},
+{"name":"film-opening-2","time":7.31,"pos":[-172.7,370.82,802.82],"yaw":45,"pitch":-8.070252882091033,"fov":50,"night":false},
+{"name":"film-tower-orbit-dusk-0","time":0,"pos":[299,163,614],"yaw":20.000000000000007,"pitch":0.5000000000000032,"fov":55,"night":0.68},
+{"name":"film-tower-orbit-dusk-1","time":2.29,"pos":[226.57,166.35,554.56],"yaw":32.86836513503377,"pitch":0.500000000000008,"fov":55,"night":0.68},
+{"name":"film-tower-orbit-dusk-2","time":4.52,"pos":[158.37,169.23,493.35],"yaw":45.46806993756974,"pitch":0.5000000000000087,"fov":55,"night":0.68}]

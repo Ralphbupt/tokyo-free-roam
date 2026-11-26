@@ -1,0 +1,13 @@
+[{"name":"user-view","pos":[-228.31160811241188,3,811.4151373124838],"yaw":25,"pitch":0,"fov":60},
+{"name":"user-view-109","pos":[-262,3,759],"yaw":72,"pitch":2,"fov":60},
+{"name":"j1-shibuya-day","pos":[-697.4,3,879.1],"yaw":151.7,"pitch":-3,"fov":60},
+{"name":"j2-shibuya-day","pos":[306.4,3,584.9],"yaw":74.5,"pitch":-3,"fov":60},
+{"name":"j3-shibuya-day","pos":[-743.2,3,534.7],"yaw":-125.2,"pitch":-3,"fov":60},
+{"name":"j4-shibuya-day","pos":[-929.8,3,1030.5],"yaw":21.6,"pitch":-3,"fov":60},
+{"name":"j5-shibuya-day","pos":[299.3,3,-780.6],"yaw":68,"pitch":-3,"fov":60},
+{"name":"j6-shibuya-day","pos":[513.5,3,-329.1],"yaw":-150.6,"pitch":-3,"fov":60},
+{"name":"j7-shibuya-night","pos":[285.2,3,255],"yaw":125.2,"pitch":-3,"fov":60,"night":true},
+{"name":"j8-shibuya-night","pos":[-392.2,3,615.4],"yaw":-112.4,"pitch":-3,"fov":60,"night":true},
+{"name":"film-omotesando-meiji-0","time":0.98,"pos":[674.12,44.03,-104.21],"yaw":-61.52918619499905,"pitch":-9.76468052059221,"fov":55,"night":false},
+{"name":"film-omotesando-meiji-1","time":3.27,"pos":[614.09,49.37,-137.19],"yaw":-60.38185465198189,"pitch":-9.190786177277205,"fov":55,"night":false},
+{"name":"film-omotesando-meiji-2","time":5.5,"pos":[557.28,65.66,-168.97],"yaw":-58.05985505331022,"pitch":-8.030928535455795,"fov":55,"night":false}]

@@ -1,0 +1,7 @@
+[
+{"name":"sb-1-scramble-eye-night","pos":[-15,12,775],"yaw":325,"pitch":3,"fov":60,"night":true},
+{"name":"sb-2-scramble-80-night","pos":[60,80,830],"yaw":320,"pitch":-22,"fov":55,"night":true},
+{"name":"sb-3-centergai-night","pos":[-62,6,703],"yaw":318,"pitch":3,"fov":60,"night":true},
+{"name":"sb-4-centergai-day","pos":[-62,6,703],"yaw":318,"pitch":3,"fov":60},
+{"name":"sb-5-residential-night","pos":[-952,5,108],"yaw":57,"pitch":0,"fov":60,"night":true}
+]

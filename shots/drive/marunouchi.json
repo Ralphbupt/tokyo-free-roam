@@ -1,0 +1,213 @@
+{
+ "version": 1,
+ "area": "marunouchi",
+ "shots": [
+  {
+   "name": "night-01-gyoko-high",
+   "duration": 9.592,
+   "night": true,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -330,
+      -335
+     ],
+     [
+      60,
+      -262
+     ],
+     [
+      22,
+      -102
+     ]
+    ],
+    "seed": 4,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "high",
+    "from": 20.0
+   },
+   "note": "opening: Gyoko-dori towards the floodlit station (intro, to beat 16)"
+  },
+  {
+   "name": "night-02-ginza-bumper",
+   "duration": 4.672,
+   "night": true,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      590,
+      237
+     ],
+     [
+      437,
+      524
+     ],
+     [
+      93,
+      923
+     ],
+     [
+      -76,
+      1117
+     ]
+    ],
+    "seed": 3,
+    "pace": 0.85,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "bumper",
+    "from": 40.0
+   },
+   "note": "Chuo-dori, Ginza: the lamp ribbon from the bumper (the groove comes in)"
+  },
+  {
+   "name": "night-03-ginza-front",
+   "duration": 4.672,
+   "night": true,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      590,
+      237
+     ],
+     [
+      437,
+      524
+     ],
+     [
+      93,
+      923
+     ],
+     [
+      -76,
+      1117
+     ]
+    ],
+    "seed": 3,
+    "pace": 0.85,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "front",
+    "from": 56.0
+   },
+   "note": "leading the car up to Ginza 4-chome, the lamps behind it"
+  },
+  {
+   "name": "night-04-ginza-high",
+   "duration": 2.386,
+   "night": true,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      590,
+      237
+     ],
+     [
+      437,
+      524
+     ],
+     [
+      93,
+      923
+     ],
+     [
+      -76,
+      1117
+     ]
+    ],
+    "seed": 3,
+    "pace": 0.85,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "high",
+    "from": 61.6
+   },
+   "note": "over the 4-chome crossing"
+  },
+  {
+   "name": "day-01-gyoko-chase",
+   "duration": 9.592,
+   "night": false,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -330,
+      -335
+     ],
+     [
+      60,
+      -262
+     ],
+     [
+      22,
+      -102
+     ]
+    ],
+    "seed": 4,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "chase",
+    "from": 12.0
+   },
+   "note": "Gyoko-dori by day, the station ahead"
+  },
+  {
+   "name": "day-02-gyoko-high",
+   "duration": 6.958,
+   "night": false,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -330,
+      -335
+     ],
+     [
+      60,
+      -262
+     ],
+     [
+      22,
+      -102
+     ]
+    ],
+    "seed": 4,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "high",
+    "from": 22.0
+   },
+   "note": "over the avenue to the station"
+  }
+ ]
+}

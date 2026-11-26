@@ -1,0 +1,5 @@
+[
+{"name":"shinjuku-1-fan","pos":[110,300,-307],"yaw":200,"pitch":-38.3,"fov":55}
+,
+{"name":"shinjuku-2-night","pos":[110,300,-307],"yaw":200,"pitch":-38.3,"fov":55,"night":true}
+]

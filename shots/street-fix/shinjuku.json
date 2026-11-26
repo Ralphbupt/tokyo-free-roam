@@ -1,0 +1,11 @@
+[{"name":"j1-shinjuku-day","pos":[145.4,3,-227.3],"yaw":-153.9,"pitch":-3,"fov":60},
+{"name":"j2-shinjuku-day","pos":[-438.1,3,551.2],"yaw":0,"pitch":-3,"fov":60},
+{"name":"j3-shinjuku-day","pos":[168.2,3,-792.1],"yaw":-96.2,"pitch":-3,"fov":60},
+{"name":"j4-shinjuku-day","pos":[327.8,3,-585.7],"yaw":9.7,"pitch":-3,"fov":60},
+{"name":"j5-shinjuku-day","pos":[472.1,3,852.5],"yaw":33.8,"pitch":-3,"fov":60},
+{"name":"j6-shinjuku-day","pos":[-435.2,3,664.1],"yaw":87.3,"pitch":-3,"fov":60},
+{"name":"j7-shinjuku-night","pos":[172.1,3,367.5],"yaw":-8.8,"pitch":-3,"fov":60,"night":true},
+{"name":"j8-shinjuku-night","pos":[-337,3,-222.5],"yaw":-57.6,"pitch":-3,"fov":60,"night":true},
+{"name":"film-skyline-day-0","time":0.38,"pos":[28.5,304.25,293.29],"yaw":-74.77709998676642,"pitch":-13.45257255531242,"fov":50,"night":false},
+{"name":"film-skyline-day-1","time":2.67,"pos":[-40,270,312.86],"yaw":-73.46195430017563,"pitch":-10.19069681936436,"fov":50,"night":false},
+{"name":"film-skyline-day-2","time":4.9,"pos":[-107,236.5,332],"yaw":-72.19014022151762,"pitch":-6.99965190676828,"fov":50,"night":false}]

@@ -1,0 +1,6 @@
+[{"name":"film-skyline-day-0","time":0.4,"pos":[28,304,293.43],"yaw":-74.76742242184834,"pitch":-13.428764836476109,"fov":50,"night":false},
+{"name":"film-skyline-day-1","time":2.69,"pos":[-40.57,269.71,313.02],"yaw":-73.45106588531095,"pitch":-10.16349931373793,"fov":50,"night":false},
+{"name":"film-skyline-day-2","time":4.92,"pos":[-107.64,236.18,332.18],"yaw":-72.17799605628855,"pitch":-6.969077382085051,"fov":50,"night":false},
+{"name":"west-plaza-60m-day","pos":[-600,60,170],"yaw":260,"pitch":-30,"fov":60},
+{"name":"west-plaza-60m-night","pos":[-600,60,170],"yaw":260,"pitch":-30,"fov":60,"night":true},
+{"name":"west-plaza-low-day","pos":[-690,6,140],"yaw":270,"pitch":-5,"fov":60}]

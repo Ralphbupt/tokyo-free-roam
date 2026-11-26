@@ -1,0 +1,91 @@
+[
+ {
+  "name": "film-sumida-0",
+  "pos": [
+   -600,
+   45,
+   380
+  ],
+  "yaw": 68,
+  "pitch": 1,
+  "fov": 55
+ },
+ {
+  "name": "film-sumida-1",
+  "pos": [
+   -470,
+   90,
+   240
+  ],
+  "yaw": 74,
+  "pitch": 4,
+  "fov": 55
+ },
+ {
+  "name": "film-sumida-2",
+  "pos": [
+   -370,
+   140,
+   150
+  ],
+  "yaw": 80,
+  "pitch": 7,
+  "fov": 55
+ },
+ {
+  "name": "sensoji",
+  "pos": [
+   -470,
+   75,
+   -220
+  ],
+  "yaw": 330.7,
+  "pitch": -17.5,
+  "fov": 50
+ },
+ {
+  "name": "kaminarimon",
+  "pos": [
+   -600,
+   20,
+   45
+  ],
+  "yaw": 1,
+  "pitch": -13.1,
+  "fov": 55
+ },
+ {
+  "name": "skytree-town",
+  "pos": [
+   480,
+   160,
+   330
+  ],
+  "yaw": 46.2,
+  "pitch": -21.4,
+  "fov": 50
+ },
+ {
+  "name": "asahi",
+  "pos": [
+   -60,
+   90,
+   300
+  ],
+  "yaw": 318.2,
+  "pitch": -11.1,
+  "fov": 50
+ },
+ {
+  "name": "night-aerial",
+  "pos": [
+   -200,
+   350,
+   400
+  ],
+  "yaw": 332.1,
+  "pitch": -22.6,
+  "fov": 50,
+  "night": true
+ }
+]

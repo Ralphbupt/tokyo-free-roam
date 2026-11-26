@@ -1,0 +1,103 @@
+# tokyo-blender
+
+把东京做成浏览器里能开车、步行、御剑飞行的联机城市，再导进 Blender 用光线追踪渲染成短片。
+
+- **线上**：https://tokyo.liko.page（Cloudflare Pages 项目 `tokyo-free-roam`）。客户端开源，房间服务器在 `server/`，不进公开仓库（`.gitignore` 已排除）。
+- **范围是东京，不是某一个区。** 五个核心区全细节（`tools/area.mjs`：涩谷、新宿、东京塔/六本木、丸之内/东京站、浅草/晴空塔，每个约 3 公里见方），之外用 PLATEAU 全东京数据铺成低细节远景（`tools/far-city.mjs`）。
+- 底座是 [manhattan-free-roam](https://github.com/huangserva/manhattan-free-roam)（MIT，提交 `bb92af6`）。原版说明在 `docs/UPSTREAM-README.md`，制作过程在 `docs/making-of.md`，待办在 `ROADMAP.md`。
+- 给外部贡献者看的说明在 `README.md`、`README.zh-CN.md`、`CONTRIBUTING.md`，改了规矩要同步改那三份。
+
+## 分工
+
+- **主会话（Fable）只做规划、验收、决定下一步。** 实现和测量派给 `model: "opus"` 的子代理。
+- 派工时写清四样：要改什么、设计上已经定了什么、怎么验证、哪些文件不许碰。
+- 子代理的结论不直接采信。关键数字要有来源，画面要自己看过截图再验收。
+- 浏览器截图和录制要独占开发服务器，这类任务不要并行派；并行的子代理各用一份独立拷贝和各自的端口。
+- 子代理交回的是对主目录的 diff，主会话先试打补丁（`patch --dry-run`），再合并、跑检查、看图。
+
+## 命令
+
+```bash
+AREA=shinjuku npm run data   # 下载 OSM → PLATEAU 楼体 → public/cities/<区>.json；不写 AREA 就是涩谷
+npm run dev       # http://localhost:5183/?area=shinjuku
+node tools/still.mjs shots/check-views.json renders/check --size 1280x720   # 五个固定检查机位的截图，需要 dev 在跑
+node tools/look-test.mjs renders/look --url http://localhost:5183   # 视角和操作 20 项，要 20/20
+node tools/i18n-check.mjs --url http://localhost:5183               # 中日英没有漏翻，要 0
+node tools/audit-street.mjs                                         # 路面上没有立着东西
+node tools/test-astro.mjs                                           # 日月计算
+npm run export    # 导出给 Blender：export/city.glb、scene.json
+npm run bake      # 把镜头烘成逐帧机位
+```
+
+Overpass（OSM 下载服务）经常 504 或超时，`fetch-osm.mjs` 会换节点重试，已下好的文件会跳过。失败了隔几分钟再跑，不要改查询。
+
+绿地和水面一直下不来时，用 `AREA=<区> node tools/nature-from-cache.mjs` 从 `~/tokyo-nights` 的全东京缓存里裁一份。涩谷的 `nature.json` 就是这么来的（2026-11-26），里面没有单棵树和码头。等 Overpass 恢复后可以 `node tools/fetch-osm.mjs --force` 换成完整的。
+
+`shots/check-views.json` 是验收用的固定机位：全景、站前高楼群、代代木公园、十字路口街景、夜景。改前改后都用它截图对照。
+
+`look-test` 在开发服务器开久了以后偶尔有一两项失败，是热更新造成的，重启 vite 再跑。`check-views.json` 的机位是涩谷的坐标，别的区会落在墙里。
+
+## 联机和服务器
+
+- 客户端：`src/net.js`、`src/multiplayer.js`、`src/remote-players.js`、`src/net-protocol.js`；协议写在 `docs/PROTOCOL.md`。改协议只加可选字段，不改已有字段的含义。
+- 服务器：`server/`（私有）。测试 `node test/protocol.test.mjs`；`test/smoke.mjs` 需要先起一个本地服务器（见 `server/README.md`）。部署用 `server/scripts/deploy-docker.sh`，要用户点头。
+- 每个区一个房间。没配 `VITE_ROOM_URL` 或网址带 `?solo` 时是单机。
+
+## 发布
+
+平时由流水线做：PR 跑 `.github/workflows/ci.yml`（测试加构建，不带密钥），`main` 只是开发主线，合并不发布；把 `production` 分支快进到 `main` 并推送才跑 `deploy.yml`（构建、发布、检查线上脚本）。手动发布的步骤：
+
+```bash
+node tools/weather-fetch.mjs --out public/weather.json
+rm -rf dist; VITE_ROOM_URL=wss://<房间服务器>/ws npm run build
+npx vite preview --port 5190          # 先在本地看构建结果
+npx wrangler pages deploy dist --project-name tokyo-free-roam --branch main --commit-dirty=true
+```
+
+发布后必须用 curl 取线上的 `/assets/index-*.js`，确认是 200、类型是 JavaScript、大小对得上，再用浏览器打开。刚发布完时自定义域名可能把首页 HTML 当成新脚本返回，而 `/assets/*` 是永久缓存，浏览器一旦缓存就卡在加载页。真碰上了就改 `src/main.js` 里的 `window.__build` 让脚本换个文件名，重新发布。
+
+## 数据从哪来
+
+| 内容 | 来源 | 文件 |
+| --- | --- | --- |
+| 楼的轮廓和高度 | PLATEAU 实测，读 `~/tokyo-nights/data/raw/plateau-bin/<区码>.bin` | `tools/plateau.mjs`、`tools/plateau-buildings.mjs` → `data/raw/<区>/buildings.json` |
+| 楼的名字、材质标签 | OSM，按中心点落在哪个 PLATEAU 轮廓里对上去 | 同上 |
+| 道路、绿地、水面、树 | OSM | `tools/fetch-osm.mjs` → `data/raw/<区>/{roads,nature}.json` |
+| 以上合成 | | `tools/build-city.mjs` → `public/cities/<区>.json` |
+
+- 核心区列表在 `tools/area.mjs`，每个区是一个经纬度方框。工具用环境变量 `AREA` 选区，浏览器用 `?area=`。涩谷：南到涩谷站，北到代代木公园和明治神宫，约 2.4 × 3.1 公里，14,411 栋楼。
+- `plateau-buildings.mjs` 把 PLATEAU 数据写成 Overpass 下载的格式，所以 `build-city.mjs` 不用知道楼换了来源。**东京的楼高不要用 OSM**，OSM 在东京只有百分之几的楼标了高度。
+- 涩谷区的 PLATEAU LOD2 原始数据（真实屋顶形状，4.5 GB）在 `~/tokyo-nights/data/raw/shibuya/udx/bldg/`。地标要真实造型时优先用它，不用花钱生成模型。
+- `~/tokyo-nights` 是另一个项目，这里只读它的数据，不要改它的文件。
+
+## 坐标
+
+- `city.json`、镜头文件、导出文件都用米，**+x 向东，+z 向南**，y 向上，原点是方框中心。
+- Blender 是 z 向上，换轴在 `tools/blender_scene.py` 里做。
+
+## 必须遵守
+
+- **永远实时。** 时间和天气跟随东京此刻的实况，没有手动切换（T 键、时间流速、天气选项、灯光秀和花火按键都已去掉，不要加回来）。`?time=` 只给工具和截图用。
+- **界面文字都走 `src/i18n.js`**，每条要有中、日、英。
+- **不要行人。** 用户明确说过程序生成的人"太诡异"。行人数量在 `src/main.js` 里设成了 0，不要改回去，也不要主动提议加人。
+- **日本靠左行驶。** 车流、停车、路面标线都要按靠左来。原版是靠右。
+- **广告牌和招牌不用真实品牌。** 用虚构的名字。
+- **看图验收。** 每次改完都要截图，整张图看一遍，按"这能不能当成片的一帧"来判断，再用指标防止退步。指标和画面不一致时以画面为准。
+- **一次只改一件事**，改前改后用同一机位各截一张，上下对照。
+- **本机不跑重渲染。** 这台 Mac 是 M4 Pro 24 GB，大任务会卡死整机。本机 Blender 只渲单帧、低采样、1280×720 以下。整段渲染去租的显卡上跑。
+- **租显卡用 Vast.ai**，命令是 `gpu`（在 `~/gpu`，说明见那里的 README）。租机器和销毁机器之前都要先把价格报给用户确认。租之前看下载流量单价，用 `gpu find` 看含流量的总价。
+- 没被要求就不要 git commit、不要 push。部署服务器、改 DNS 或账号设置、发帖，都要用户先确认。
+- **楼是实测数据，不要为了解决重叠去挪楼。** 改旁边摆放的东西（车、设施、路面）。
+- **不要手改生成的文件**（`public/cities/*`、`public/signs/*`、贴图集），改 `tools/` 里的生成器再重新生成。
+- 发布成片时要带出处：`出典：国土交通省 Project PLATEAU`、`© OpenStreetMap contributors`，以及原项目的 MIT 声明（`LICENSE`）。
+
+## 还是曼哈顿的地方
+
+下面这些原样留着，等 `ROADMAP.md` 里对应的任务来改：
+
+- `src/surroundings.js`、`src/surroundings-data.js`：城外远景（两条河、新泽西、几座桥）。现在在 `main.js` 里关掉了。
+- `src/bridges.js` 里的皇后区大桥桁架。
+- `tools/blender_empire.py`、`blender_extras.py`：渲染端残留的曼哈顿专用内容。
+- `shots/manhattan/`：原片的镜头，只当格式样例用。
+- `public/models/cars/`：模型文件里还有校车等美式车型。
+- `ASSETS.md`：素材说明还是按原版写的，开源前要改。

@@ -1,0 +1,5 @@
+[
+  { "name": "01-tower-whole", "pos": [196, 150, 862], "yaw": 21, "pitch": 1, "fov": 45 },
+  { "name": "02-tower-close", "pos": [356, 150, 445], "yaw": 21, "pitch": 0, "fov": 60 },
+  { "name": "03-tower-night", "pos": [196, 150, 862], "yaw": 21, "pitch": 1, "fov": 45, "night": true }
+]

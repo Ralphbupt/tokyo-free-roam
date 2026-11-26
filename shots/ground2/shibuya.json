@@ -1,0 +1,6 @@
+[{"name":"film-scramble-low-0","time":0.6,"pos":[-60.95,2.83,755.1],"yaw":-20.899999999999995,"pitch":7.000000000000004,"fov":62,"night":true},
+{"name":"film-scramble-low-1","time":2.89,"pos":[-56.95,2.94,751.67],"yaw":-24.328549999999986,"pitch":7.0000000000000036,"fov":62,"night":true},
+{"name":"film-scramble-low-2","time":5.12,"pos":[-53.04,3.06,748.32],"yaw":-27.682099999999995,"pitch":7.000000000000003,"fov":62,"night":true},
+{"name":"hachiko-eye-night","pos":[-16,1.7,792],"yaw":-28,"pitch":2,"fov":60,"night":true},
+{"name":"hachiko-eye-day","pos":[-16,1.7,792],"yaw":-28,"pitch":2,"fov":60},
+{"name":"hachiko-25m-night","pos":[-5,25,815],"yaw":-35,"pitch":-25,"fov":60,"night":true}]

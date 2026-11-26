@@ -1,0 +1,165 @@
+{
+ "about": "Close-up checks of car wheels and bodies (renders/wheels/). Each view stages cars on a road and puts the camera relative to the first car: cam = [right, up, back] metres in that car's frame, looking at the car's centre plus look = [right, up, ahead]. Staged cars: type, paint, where (a road point: [x, z] snapped to the nearest lane, heading along it), offset ahead (m), speed (m/s, for moving cars), lights on. Run by the wheel probe (see the report).",
+ "views": [
+  {
+   "name": "user-109",
+   "area": "shibuya",
+   "night": false,
+   "at": [
+    -250,
+    768
+   ],
+   "cars": [
+    {
+     "type": "suv",
+     "tint": [
+      0.2,
+      0.28,
+      0.48
+     ],
+     "ahead": 0
+    }
+   ],
+   "cam": [
+    -0.8,
+    1.7,
+    4.4
+   ],
+   "look": [
+    0.8,
+    0.6,
+    16
+   ],
+   "fov": 60,
+   "road": "道玄坂"
+  },
+  {
+   "name": "model-side",
+   "area": "shibuya",
+   "night": false,
+   "at": [
+    106,
+    400
+   ],
+   "cam": [
+    5.5,
+    1.1,
+    0
+   ],
+   "look": [
+    0,
+    0.7,
+    0
+   ],
+   "fov": 50
+  },
+  {
+   "name": "model-rear34",
+   "area": "shibuya",
+   "night": false,
+   "at": [
+    106,
+    400
+   ],
+   "cam": [
+    3.2,
+    1.6,
+    5.2
+   ],
+   "look": [
+    0,
+    0.7,
+    0
+   ],
+   "fov": 50
+  },
+  {
+   "name": "model-front",
+   "area": "shibuya",
+   "night": false,
+   "at": [
+    106,
+    400
+   ],
+   "cam": [
+    -2.0,
+    1.3,
+    -6.0
+   ],
+   "look": [
+    0,
+    0.7,
+    0
+   ],
+   "fov": 50
+  },
+  {
+   "name": "model-rear34-night",
+   "area": "shibuya",
+   "night": true,
+   "at": [
+    106,
+    400
+   ],
+   "cam": [
+    3.2,
+    1.6,
+    5.2
+   ],
+   "look": [
+    0,
+    0.7,
+    0
+   ],
+   "fov": 50
+  },
+  {
+   "name": "pass-strip",
+   "area": "shibuya",
+   "night": false,
+   "at": [
+    106,
+    400
+   ],
+   "cars": [
+    {
+     "type": "sedan",
+     "tint": [
+      0.72,
+      0.16,
+      0.14
+     ],
+     "speed": 11
+    }
+   ],
+   "cam": [
+    5,
+    1.2,
+    0
+   ],
+   "fixed": true,
+   "fov": 45
+  },
+  {
+   "name": "fade-strip",
+   "area": "shibuya",
+   "night": false,
+   "at": [
+    120,
+    690
+   ],
+   "cars": [
+    {
+     "type": "suv",
+     "tint": [
+      0.72,
+      0.16,
+      0.14
+     ]
+    }
+   ],
+   "fov": 6,
+   "road": "明治通り"
+  }
+ ]
+}

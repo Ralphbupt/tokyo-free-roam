@@ -1,0 +1,10 @@
+[
+  { "name": "far-n", "pos": [0, 260, 0], "yaw": 0, "pitch": -8, "fov": 60 },
+  { "name": "far-e", "pos": [0, 260, 0], "yaw": 90, "pitch": -8, "fov": 60 },
+  { "name": "far-s", "pos": [0, 260, 0], "yaw": 180, "pitch": -8, "fov": 60 },
+  { "name": "far-w", "pos": [0, 260, 0], "yaw": 270, "pitch": -8, "fov": 60 },
+  { "name": "far-ne700", "pos": [-300, 700, 800], "yaw": 45, "pitch": -14, "fov": 60 },
+  { "name": "far-street", "pos": [-1170, 40, -700], "yaw": 2, "pitch": -3, "fov": 60 },
+  { "name": "far-n-night", "pos": [0, 260, 0], "yaw": 0, "pitch": -8, "fov": 60, "night": true },
+  { "name": "far-e-night", "pos": [0, 260, 0], "yaw": 90, "pitch": -8, "fov": 60, "night": true }
+]

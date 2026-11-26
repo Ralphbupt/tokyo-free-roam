@@ -1,0 +1,8 @@
+[
+  { "name": "01-junction-top", "pos": [-39, 70, 721], "yaw": 0, "pitch": -88, "fov": 60 },
+  { "name": "02-avenue", "pos": [600, 30, 530], "yaw": 52, "pitch": -28, "fov": 60 },
+  { "name": "03-narrow", "pos": [680, 20, -275], "yaw": 122, "pitch": -30, "fov": 60 },
+  { "name": "04-residential", "pos": [612, 25, -257], "yaw": 130, "pitch": -35, "fov": 60 },
+  { "name": "05-night", "pos": [-39, 40, 800], "yaw": 0, "pitch": -38, "fov": 60, "night": true },
+  { "name": "06-wide-air", "pos": [300, 160, 1000], "yaw": 330, "pitch": -35, "fov": 55 }
+]

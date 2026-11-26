@@ -1,0 +1,58 @@
+{
+ "file": "music/soundtrack-citypop.mp3",
+ "duration": 84.297,
+ "bpm": 104.06,
+ "beat": 0.57659,
+ "beatZero": 0.063,
+ "firstDownbeat": 0.063,
+ "barEvery": 4,
+ "about": "Measured as music.json (comb fit of onset strength 95-120 BPM; per-window checks). Live-band feel: local tempo wanders 102.0-105.6 BPM in 8-s windows but the grid stays within about 0.1 beat of the played beat everywhere the drums play (worst -16 ms at 72-80 s by the global check). Bars from beat%4==0 having the strongest low onsets and the section changes. The bass enters each section with a pickup half a beat before the bar line (9.64 s, 43.60 s).",
+ "sections": [
+  {
+   "name": "intro (Rhodes, strings; no bass)",
+   "from": 0.11,
+   "fromBeat": 0
+  },
+  {
+   "name": "groove 1 (band in)",
+   "from": 9.288,
+   "fromBeat": 16,
+   "note": "bass pickup 9.64 s (beat 16.6); short stop on beat 24, band hit at beat 25 (14.52 s)"
+  },
+  {
+   "name": "groove 1 peak",
+   "from": 30.046,
+   "fromBeat": 52,
+   "note": "loudest bars of the first half, beats 52-57"
+  },
+  {
+   "name": "break (no low end)",
+   "from": 33.505,
+   "fromBeat": 58,
+   "note": "low end out 33.73 s (beat 58.4)"
+  },
+  {
+   "name": "band returns",
+   "from": 43.884,
+   "fromBeat": 76,
+   "note": "bass pickup 43.60 s (beat 75.5), downbeat 43.884 s"
+  },
+  {
+   "name": "build",
+   "from": 48.497,
+   "fromBeat": 84
+  },
+  {
+   "name": "loudest late bars",
+   "from": 69.254,
+   "fromBeat": 120,
+   "note": "beats 120-139"
+  },
+  {
+   "name": "final hit",
+   "from": 80.786,
+   "fromBeat": 140,
+   "note": "low end gone 81.07 s; sound to 81.75 s; file ends 84.30 s"
+  }
+ ]
+}

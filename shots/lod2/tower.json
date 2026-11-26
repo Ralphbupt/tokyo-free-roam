@@ -1,0 +1,91 @@
+[
+ {
+  "name": "film-opening-0",
+  "pos": [
+   -640,
+   520,
+   1300
+  ],
+  "yaw": 45,
+  "pitch": -30,
+  "fov": 50
+ },
+ {
+  "name": "film-opening-1",
+  "pos": [
+   -400,
+   440,
+   1040
+  ],
+  "yaw": 45,
+  "pitch": -14,
+  "fov": 50
+ },
+ {
+  "name": "film-opening-2",
+  "pos": [
+   -170,
+   370,
+   800
+  ],
+  "yaw": 45,
+  "pitch": -8,
+  "fov": 50
+ },
+ {
+  "name": "roppongihills",
+  "pos": [
+   -820,
+   240,
+   260
+  ],
+  "yaw": 312.6,
+  "pitch": -15.1,
+  "fov": 50
+ },
+ {
+  "name": "azabudai",
+  "pos": [
+   260,
+   270,
+   170
+  ],
+  "yaw": 308.4,
+  "pitch": -13.3,
+  "fov": 50
+ },
+ {
+  "name": "toranomon",
+  "pos": [
+   950,
+   240,
+   -380
+  ],
+  "yaw": 325.2,
+  "pitch": -11.6,
+  "fov": 50
+ },
+ {
+  "name": "zojoji",
+  "pos": [
+   760,
+   75,
+   500
+  ],
+  "yaw": 340.6,
+  "pitch": -19.6,
+  "fov": 50
+ },
+ {
+  "name": "night-aerial",
+  "pos": [
+   150,
+   360,
+   950
+  ],
+  "yaw": 334.7,
+  "pitch": -13.9,
+  "fov": 50,
+  "night": true
+ }
+]

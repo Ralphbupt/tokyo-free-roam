@@ -1,0 +1,10 @@
+[
+{"name":"scr-1-eye-night-hachiko","pos":[-58,1.7,752],"yaw":335,"pitch":6,"fov":70,"night":true},
+{"name":"scr-2-eye-night-north","pos":[-25,1.7,700],"yaw":205,"pitch":6,"fov":70,"night":true},
+{"name":"scr-3-eye-night-east","pos":[8,1.7,738],"yaw":282,"pitch":6,"fov":70,"night":true},
+{"name":"scr-4-80m-night","pos":[60,80,830],"yaw":318,"pitch":-25,"fov":55,"night":true},
+{"name":"scr-5-250m-night","pos":[-150,250,560],"yaw":146,"pitch":-50,"fov":55,"night":true},
+{"name":"scr-6-eye-day-hachiko","pos":[-58,1.7,752],"yaw":335,"pitch":6,"fov":70},
+{"name":"scr-7-80m-day","pos":[60,80,830],"yaw":318,"pitch":-25,"fov":55},
+{"name":"scr-8-centergai-night","pos":[-62,6,703],"yaw":318,"pitch":3,"fov":60,"night":true}
+]

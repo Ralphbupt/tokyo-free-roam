@@ -1,0 +1,36 @@
+node_modules/
+dist/
+.DS_Store
+__pycache__/
+
+# raw OSM downloads; regenerate with `npm run data`
+data/raw/
+
+# the generated models as they come from the generator (large); the game uses the small ones beside them
+public/models/*/raw/
+
+# written by `npm run export` and `npm run bake` for Blender; regenerate them
+export/
+
+# recordings, rendered frames and films
+renders/
+
+# ---- for the public repository (see the open-source notes in the hand-off report) ----
+# the multiplayer server lives in its own private repository
+server/
+# local settings and secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+# Blender-only tree models (the browser uses the two PNG atlases beside them; rebuild: npm run trees:bake)
+public/models/trees/*.glb
+public/models/trees/manifest.json
+# music (generated tracks and downloaded library tracks are not redistributed)
+music/
+*.blend
+*.blend1
+__pycache__/
+*.log
+.wrangler/
+docs/x-thread-draft.md

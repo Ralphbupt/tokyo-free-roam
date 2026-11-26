@@ -1,0 +1,8 @@
+[
+  { "name": "bench-n", "bench": true, "pos": [0, 260, 0], "yaw": 0, "pitch": -8, "fov": 60, "size": [1280, 720] },
+  { "name": "bench-e", "bench": true, "pos": [0, 260, 0], "yaw": 90, "pitch": -8, "fov": 60, "size": [1280, 720] },
+  { "name": "bench-s", "bench": true, "pos": [0, 260, 0], "yaw": 180, "pitch": -8, "fov": 60, "size": [1280, 720] },
+  { "name": "bench-w", "bench": true, "pos": [0, 260, 0], "yaw": 270, "pitch": -8, "fov": 60, "size": [1280, 720] },
+  { "name": "bench-ne700", "bench": true, "pos": [-300, 700, 800], "yaw": 45, "pitch": -14, "fov": 60, "size": [1280, 720] },
+  { "name": "bench-n-night", "bench": true, "pos": [0, 260, 0], "yaw": 0, "pitch": -8, "fov": 60, "night": true, "size": [1280, 720] }
+]

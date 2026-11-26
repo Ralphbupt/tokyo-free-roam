@@ -1,0 +1,61 @@
+/* the settings menu (src/settings.js): full screen over the paused city */
+#settings {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px;
+  background: rgba(4, 8, 16, 0.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  color: #eef3fa; font-size: 14px;
+}
+#settings[hidden] { display: none; }
+.st-box {
+  width: min(920px, 100%); height: min(680px, calc(100vh - 32px)); display: grid; grid-template-rows: auto 1fr auto;
+  background: rgba(12, 18, 28, 0.86); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; overflow: hidden;
+}
+.st-box header { display: flex; align-items: flex-end; gap: 24px; padding: 18px 22px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); flex-wrap: wrap; }
+.st-box h2 { margin: 0 0 12px; font-size: 18px; font-weight: 600; letter-spacing: 0.06em; }
+.st-tabs { display: flex; gap: 2px; flex-wrap: wrap; }
+.st-tabs button {
+  background: none; border: 0; color: inherit; font: inherit; padding: 10px 14px 12px; cursor: pointer; opacity: 0.62;
+  border-bottom: 2px solid transparent;
+}
+.st-tabs button:hover { opacity: 0.9; }
+.st-tabs button.on { opacity: 1; border-bottom-color: #ffd76a; }
+.st-tabs button:focus-visible, #settings button:focus-visible, #settings select:focus-visible, #settings input:focus-visible { outline: 2px solid #ffd76a; outline-offset: 1px; }
+.st-body { overflow: auto; padding: 10px 22px 18px; }
+.st-body h3 { margin: 18px 0 6px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; opacity: 0.6; text-transform: uppercase; }
+.st-row { display: grid; grid-template-columns: minmax(150px, 34%) 1fr; gap: 16px; align-items: center; padding: 9px 10px; border-radius: 8px; }
+.st-row:hover, .st-row:focus-within, .st-keyrow:hover, .st-keyrow:focus-within { background: rgba(255, 255, 255, 0.05); }
+.st-row label { opacity: 0.9; }
+.st-slider { display: flex; gap: 12px; align-items: center; }
+.st-slider input { flex: 1; accent-color: #ffd76a; }
+.st-slider output { min-width: 4em; text-align: right; font-variant-numeric: tabular-nums; opacity: 0.8; }
+.st-toggle { width: 18px; height: 18px; accent-color: #ffd76a; justify-self: start; }
+#settings select, #settings input[type='text'], #settings .st-body button, .st-pause button, .st-actions button {
+  background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; font-size: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+}
+#settings select option { background: #1a2230; }
+#settings input[type='text'] { cursor: text; width: 14em; }
+#settings .st-body button:hover, .st-pause button:hover, .st-actions button:hover { background: rgba(255, 255, 255, 0.16); }
+.st-buttons { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.st-col { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.st-msg { color: #ffe2a8; min-height: 1em; }
+.st-note { opacity: 0.75; }
+.st-col a { color: #9fd3ff; font-size: 12px; }
+#settings .st-danger { border-color: rgba(255, 110, 110, 0.5); color: #ffb3b3; }
+.st-keys { margin-top: 4px; }
+.st-keyhead, .st-keyrow { display: grid; grid-template-columns: 1fr 9em 9em 4.5em; gap: 8px; align-items: center; padding: 4px 10px; border-radius: 8px; }
+.st-keyhead span { font-size: 11px; opacity: 0.55; }
+#settings .st-key { font-family: ui-monospace, Menlo, monospace; min-height: 30px; }
+#settings .st-key.empty { opacity: 0.45; }
+#settings .st-key.conflict { border-color: #ff8a8a; color: #ffc4c4; }
+#settings .st-key.waiting { border-color: #ffd76a; background: rgba(255, 215, 106, 0.15); }
+#settings .st-rowreset { font-size: 11px; padding: 4px 6px; }
+#settings .st-rowreset:disabled { opacity: 0.25; cursor: default; }
+.st-box footer { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 22px; border-top: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.18); }
+.st-desc { margin: 0; font-size: 13px; opacity: 0.78; min-height: 1.3em; flex: 1; }
+.st-actions { display: flex; gap: 8px; }
+.st-pause { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .st-row { grid-template-columns: 1fr; gap: 6px; }
+  .st-keyhead, .st-keyrow { grid-template-columns: 1fr 6em 6em; }
+  .st-rowreset { display: none; }
+}

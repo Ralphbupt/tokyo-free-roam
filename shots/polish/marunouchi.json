@@ -1,0 +1,5 @@
+[
+{"name":"ginza-1-chuodori-sw-night","pos":[215,2.5,780],"yaw":221,"pitch":4,"fov":65,"night":true},
+{"name":"ginza-2-chuodori-ne-night","pos":[95,2.5,915],"yaw":41,"pitch":4,"fov":65,"night":true},
+{"name":"ginza-3-air-night","pos":[330,120,640],"yaw":221,"pitch":-22,"fov":55,"night":true}
+]

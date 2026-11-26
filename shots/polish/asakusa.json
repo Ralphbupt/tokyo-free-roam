@@ -1,0 +1,5 @@
+[
+{"name":"asa-1-kaminarimon-street-night","pos":[-700,1.7,-2],"yaw":82,"pitch":5,"fov":65,"night":true},
+{"name":"asa-2-kaminarimon-street-west-night","pos":[-520,1.7,22],"yaw":262,"pitch":5,"fov":65,"night":true},
+{"name":"asa-3-air-night","pos":[-650,260,500],"yaw":350,"pitch":-30,"fov":60,"night":true}
+]

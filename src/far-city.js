@@ -1,0 +1,587 @@
+// The rest of Tokyo around the district: PLATEAU buildings, water, parks and main roads out to the
+// horizon (public/cities/<key>.far.json, written by tools/far-city.mjs), and Tokyo Tower and Skytree.
+//
+// Buildings go through the same building material as the district's own, so day and night, lit windows
+// and the haze all match; only their colours and facade styles are chosen here, for Tokyo (pale tile and
+// concrete, grey-blue glass towers), because PLATEAU has heights and outlines but no materials.
+// The ground layers are decals at y = 0 like the district's (city.js), drawn just before them so that
+// where the two overlap at the seam the district's own wins.
+
+import * as THREE from 'three';
+import { buildingsMesh } from './city.js';
+import { env, buildingMaterial, flatMaterial, waterMaterial, lightsMaterial } from './shaders.js';
+
+const tick = () => new Promise((r) => setTimeout(r));
+const hash = (a, b) => {
+  let h = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul(b | 0, 0x85ebca6b)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d) >>> 0;
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39) >>> 0;
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+};
+
+// Tokyo's ordinary buildings are faced in pale tile, painted render and concrete; towers in grey-blue glass.
+const TILE = [0xdcd8cf, 0xd3cec3, 0xe2ded4, 0xc9c5bb, 0xd2c9b6, 0xd9cfbd, 0xc4c1ba, 0xcbc6b8];
+const CONCRETE = [0xb3b2ad, 0xa8a8a4, 0x9d9e9c, 0xb9b5ac, 0x8f9193];
+const GLASS = [0x7f93a2, 0x6f8595, 0x8b9ca8, 0x627788, 0x95a6b0, 0x748896];
+// roofs of houses: grey or dark slate metal and tile, now and then a brown one
+const HOUSE_ROOF = [0x6b6d70, 0x5d6166, 0x7c7d7c, 0x6f655c];
+const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
+
+// What a PLATEAU outline and height becomes: a building record as city.json has them (see tools/build-city.mjs:
+// c colour, s seed 0..999, st facade style, g glass, rc roof colour).
+function lookOf(h, x, z) {
+  const ix = Math.round(x), iz = Math.round(z);
+  const r = hash(ix, iz), r2 = hash(iz + 7, ix - 3), r3 = hash(ix * 3 + 1, iz * 5 + 2);
+  const rec = { s: Math.floor(r3 * 1000) };
+  if (h >= 90 ? r < 0.72 : h >= 45 ? r < 0.3 : false) {
+    // curtain wall; the odd dark metal grid among the towers
+    rec.g = 1;
+    if (r2 < 0.12) { rec.c = 0x5c6368; rec.st = 5; }
+    else { rec.c = pick(GLASS, r2); rec.st = 3; }
+  } else {
+    rec.c = r2 < 0.72 ? pick(TILE, r3 * 7.1) : pick(CONCRETE, r3 * 5.3);
+    // ribbon windows (offices, flats with balconies) or punched windows (smaller blocks)
+    rec.st = h >= 24 ? (r3 < 0.7 ? 4 : 0) : r3 < 0.45 ? 4 : 0;
+    if (h < 12 && r2 > 0.35) rec.rc = pick(HOUSE_ROOF, r);
+  }
+  return rec;
+}
+
+// Buildings are grouped by direction and distance from the district so the renderer can skip what is
+// behind the camera, and so no one mesh gets too big.
+const SECTORS = 12;
+const RINGS = [2000, 6000, Infinity];
+
+function farBuildings(scene, far, bounds, lamps) {
+  const { h, n, p } = far.buildings;
+  const groups = new Map();
+  let at = 0;
+  for (let i = 0; i < h.length; i++) {
+    const ring = new Array(2 * n[i]);
+    let x = 0, z = 0;
+    for (let k = 0; k < n[i]; k++) {
+      x += p[at++];
+      z += p[at++];
+      ring[2 * k] = x / 10;
+      ring[2 * k + 1] = z / 10;
+    }
+    const cx = ring[0], cz = ring[1];
+    const d = Math.hypot(Math.max(bounds.x0 - cx, 0, cx - bounds.x1), Math.max(bounds.z0 - cz, 0, cz - bounds.z1));
+    // the side streets between low buildings have lamps too: put one by every other building's corner
+    if (d < 4000 && h[i] < 25 && hash(i, 77) < 0.5 && n[i] > 2) {
+      const ax = ring[2] - ring[0], az = ring[3] - ring[1], bx = ring[ring.length - 2] - ring[0], bz = ring[ring.length - 1] - ring[1];
+      const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1;
+      let ox = -(ax / la + bx / lb), oz = -(az / la + bz / lb);
+      const lo = Math.hypot(ox, oz) || 1;
+      lamps.push(cx + (ox / lo) * 3, 6, cz + (oz / lo) * 3);
+    }
+    const sector = Math.floor(((Math.atan2(cz, cx) / (2 * Math.PI) + 1) % 1) * SECTORS);
+    const key = RINGS.findIndex((r) => d < r) * SECTORS + sector;
+    let list = groups.get(key);
+    if (!list) groups.set(key, (list = []));
+    list.push({ p: ring, h: h[i], ...lookOf(h[i], cx, cz), d });
+  }
+  const material = buildingMaterial();
+  const meshes = [];
+  for (const list of groups.values()) {
+    // nearest the district first: seen from in or over it, nearer walls then hide what is behind them
+    // before the (costly) facade shader runs for it
+    list.sort((a, b) => a.d - b.d);
+    const mesh = buildingsMesh(list, material);
+    mesh.name = 'Far buildings';
+    // placed at its middle rather than at the origin, so that the renderer draws the meshes near to far
+    mesh.geometry.computeBoundingSphere();
+    const c = mesh.geometry.boundingSphere.center.clone();
+    // (moved by hand: geometry.translate() also turns every normal through a matrix, a tenth of a second here)
+    const pos = mesh.geometry.attributes.position.array;
+    for (let i = 0; i < pos.length; i += 3) {
+      pos[i] -= c.x;
+      pos[i + 1] -= c.y;
+      pos[i + 2] -= c.z;
+    }
+    mesh.geometry.boundingSphere.center.set(0, 0, 0);
+    mesh.geometry.boundingBox = null;
+    mesh.position.copy(c);
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+    // nothing reads these buffers back (no collisions or picking out here), so once they are on the
+    // graphics card the copies in memory are let go: about 100 MB for Shibuya's surroundings
+    const free = function () {
+      this.array = null;
+    };
+    for (const attribute of Object.values(mesh.geometry.attributes)) attribute.onUpload(free);
+    mesh.geometry.index.onUpload(free);
+    scene.add(mesh);
+    meshes.push(mesh);
+  }
+  return meshes;
+}
+
+// ---------------------------------------------------------------- ground
+// Parks here are mostly trees seen from above, so a deeper green than the district's lawns.
+// wood, park, cemetery, grass, shrine or palace forest (see tools/far-city.mjs)
+const GREEN = [[92, 136, 64], [104, 146, 74], [120, 136, 100], [122, 158, 88], [62, 98, 58]];
+
+function trianglesMesh(tris, colourOf, material, order) {
+  const count = tris.length / 2;
+  const pos = new Float32Array(count * 3), col = new Uint8Array(count * 3), nor = new Int8Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    pos[3 * i] = tris[2 * i];
+    pos[3 * i + 2] = tris[2 * i + 1];
+    nor[3 * i + 1] = 127;
+    const c = colourOf(Math.floor(i / 3));
+    col[3 * i] = c[0];
+    col[3 * i + 1] = c[1];
+    col[3 * i + 2] = c[2];
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3, true));
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.renderOrder = order;
+  mesh.frustumCulled = false; // decals: drawn without depth, in a fixed order
+  return mesh;
+}
+
+// ---------------------------------------------------------------- tree crowns over the woods
+// Near the district the woods and parks are not flat: a canopy of crowns stands over them, so the forests
+// at the box edge go on past it. One mesh (one draw call): a height field on a jittered grid laid over the
+// wooded green, the crowns about tree height, sinking to the flat green over the last stretch out. The
+// grid starts at the box edge, where the canopy rises from the ground behind the district's own trees.
+const CANOPY_CELL = 8; // m between crowns
+const CANOPY_REACH = 2600, CANOPY_FADE = 900; // m from the box edge: the canopy is gone by the reach
+// per green kind: the part of it under trees, crown height (m), colour (sRGB 0-255)
+const CANOPY = [
+  { share: 1, height: 14, colour: [46, 70, 38] }, // wood
+  { share: 0.62, height: 12, colour: [52, 78, 40] }, // park: groves, the lawns open
+  { share: 0.45, height: 11, colour: [52, 76, 42] }, // cemetery
+  null, // grass
+  { share: 1, height: 17, colour: [30, 48, 32] }, // shrine and palace forest: dark evergreen
+];
+
+function valueNoise(x, z, scale, salt) {
+  const ix = Math.floor(x / scale), iz = Math.floor(z / scale);
+  let u = x / scale - ix, v = z / scale - iz;
+  u = u * u * (3 - 2 * u);
+  v = v * v * (3 - 2 * v);
+  const h = (a, b) => hash(a * 7 + salt, b * 13 - salt);
+  return (h(ix, iz) * (1 - u) + h(ix + 1, iz) * u) * (1 - v) + (h(ix, iz + 1) * (1 - u) + h(ix + 1, iz + 1) * u) * v;
+}
+
+function farCanopy(far, triKind, bounds) {
+  const R = CANOPY_REACH;
+  // the cells a little stretched so that the box edges are grid lines
+  const SX = (bounds.x1 - bounds.x0) / Math.round((bounds.x1 - bounds.x0) / CANOPY_CELL);
+  const SZ = (bounds.z1 - bounds.z0) / Math.round((bounds.z1 - bounds.z0) / CANOPY_CELL), S = (SX + SZ) / 2;
+  const gx0 = bounds.x0 - Math.ceil(R / SX) * SX, gz0 = bounds.z0 - Math.ceil(R / SZ) * SZ;
+  const nx = Math.ceil((bounds.x1 + R - gx0) / SX) + 1, nz = Math.ceil((bounds.z1 + R - gz0) / SZ) + 1;
+  const kind = new Uint8Array(nx * nz); // green kind + 1 under each grid point, 0 for none
+  // Fill the grid points inside each triangle of a list with a value (later triangles win, as drawn).
+  const raster = (tris, valueOf) => {
+    for (let t = 0; t < tris.length / 6; t++) {
+      const value = valueOf(t);
+      if (value < 0) continue;
+      const ax = tris[6 * t], az = tris[6 * t + 1], bx = tris[6 * t + 2], bz = tris[6 * t + 3], cx = tris[6 * t + 4], cz = tris[6 * t + 5];
+      const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - gx0) / SX)), i1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx, cx) - gx0) / SX));
+      const j0 = Math.max(0, Math.ceil((Math.min(az, bz, cz) - gz0) / SZ)), j1 = Math.min(nz - 1, Math.floor((Math.max(az, bz, cz) - gz0) / SZ));
+      if (i0 > i1 || j0 > j1) continue;
+      const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+      if (Math.abs(d) < 1e-9) continue;
+      for (let i = i0; i <= i1; i++) {
+        const x = gx0 + i * SX;
+        for (let j = j0; j <= j1; j++) {
+          const z = gz0 + j * SZ;
+          const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / d;
+          if (l1 >= 0 && l2 >= 0 && l1 + l2 <= 1) kind[i * nz + j] = value;
+        }
+      }
+    }
+  };
+  raster(far.green, (t) => (CANOPY[triKind[t]] ? triKind[t] + 1 : 0));
+  raster(far.water, () => 0);
+
+  // the crown height at each grid point (0: open ground)
+  const height = new Float32Array(nx * nz);
+  const edge = (x, z) => Math.hypot(Math.max(bounds.x0 - x, 0, x - bounds.x1), Math.max(bounds.z0 - z, 0, z - bounds.z1));
+  for (let i = 0; i < nx; i++)
+    for (let j = 0; j < nz; j++) {
+      const k = kind[i * nz + j];
+      if (!k) continue;
+      const x = gx0 + i * SX, z = gz0 + j * SZ;
+      if (x > bounds.x0 && x < bounds.x1 && z > bounds.z0 && z < bounds.z1) continue;
+      const d = edge(x, z);
+      if (d >= R) continue;
+      const c = CANOPY[k - 1];
+      // parks: groves where a slow noise field is high, open lawns where it is low
+      if (c.share < 1 && valueNoise(x, z, 70, 3) * 0.75 + valueNoise(x, z, 23, 5) * 0.25 > c.share * 0.62 + 0.19) continue;
+      const fade = Math.min(1, (R - d) / CANOPY_FADE);
+      height[i * nz + j] = c.height * (0.6 + 0.3 * valueNoise(x, z, 15, 9) + 0.32 * hash(i, j)) * fade * fade * (3 - 2 * fade);
+    }
+
+  // the cells that have any crown, two triangles each; the grid points jittered so no rows show
+  const index = new Int32Array(nx * nz).fill(-1);
+  const pos = [], col = [], idx = [];
+  const vertex = (i, j) => {
+    const g = i * nz + j;
+    if (index[g] >= 0) return index[g];
+    let x = gx0 + i * SX, z = gz0 + j * SZ;
+    const onBox = x >= bounds.x0 - 0.01 && x <= bounds.x1 + 0.01 && z >= bounds.z0 - 0.01 && z <= bounds.z1 + 0.01;
+    if (!onBox) {
+      x += (hash(i * 3 + 1, j) - 0.5) * S * 0.7;
+      z += (hash(i, j * 3 + 1) - 0.5) * S * 0.7;
+    }
+    // at the box edge the canopy starts at the ground (the district's trees stand in front of it); a point
+    // under crowns next to open ground is a crown's edge, lower
+    let h = onBox ? 0 : height[g];
+    if (h > 0) {
+      let open = 0;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ii = i + a, jj = j + b;
+        if (ii < 0 || jj < 0 || ii >= nx || jj >= nz || height[ii * nz + jj] <= 0) open++;
+      }
+      h *= 1 - open * 0.16;
+    }
+    const c = CANOPY[Math.max(1, kind[g]) - 1] ?? CANOPY[0], tone = (0.88 + 0.24 * hash(j * 5 + 3, i)) * (0.62 + 0.45 * Math.min(1, h / c.height));
+    pos.push(x, Math.max(h, 0.4), z);
+    col.push(Math.min(255, c.colour[0] * tone), Math.min(255, c.colour[1] * tone), Math.min(255, c.colour[2] * tone));
+    return (index[g] = pos.length / 3 - 1);
+  };
+  for (let i = 0; i + 1 < nx; i++)
+    for (let j = 0; j + 1 < nz; j++) {
+      const a = i * nz + j, b = a + nz;
+      if (!(height[a] > 0 || height[a + 1] > 0 || height[b] > 0 || height[b + 1] > 0)) continue;
+      const mx = gx0 + (i + 0.5) * SX, mz = gz0 + (j + 0.5) * SZ;
+      if (mx > bounds.x0 && mx < bounds.x1 && mz > bounds.z0 && mz < bounds.z1) continue;
+      const v00 = vertex(i, j), v01 = vertex(i, j + 1), v10 = vertex(i + 1, j), v11 = vertex(i + 1, j + 1);
+      idx.push(v00, v01, v10, v10, v01, v11);
+    }
+  if (!idx.length) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(new Uint8Array(col), 3, true));
+  geo.setIndex(new THREE.BufferAttribute(pos.length / 3 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, flatMaterial({ surface: 6 }));
+  mesh.name = 'Far tree crowns';
+  geo.computeBoundingSphere();
+  return mesh;
+}
+
+const ROAD = [74, 76, 81];
+// Main roads as flat ribbons, and their street lights. At night the ribbons glow faintly (the light the
+// lamps throw on them, which the district gets from its baked street-light map).
+function farRoads(scene, far, lamps) {
+  const { w, n, p } = far.roads;
+  const pos = [], idx = [];
+  let at = 0;
+  for (let r = 0; r < w.length; r++) {
+    const hw = w[r] / 2, v0 = pos.length / 3, m = n[r];
+    let carry = 25, side = 1;
+    for (let i = 0; i < m; i++) {
+      const x = p[at + 2 * i], z = p[at + 2 * i + 1];
+      const a = i > 0 ? i - 1 : i, b = i < m - 1 ? i + 1 : i;
+      let tx = p[at + 2 * b] - p[at + 2 * a], tz = p[at + 2 * b + 1] - p[at + 2 * a + 1];
+      const l = Math.hypot(tx, tz) || 1;
+      tx /= l;
+      tz /= l;
+      pos.push(x - tz * hw, 0, z + tx * hw, x + tz * hw, 0, z - tx * hw);
+      if (i < m - 1) {
+        const v = v0 + 2 * i;
+        idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3);
+        // a lamp every 45 m, both sides on the wide roads
+        const x1 = p[at + 2 * i + 2], z1 = p[at + 2 * i + 3], len = Math.hypot(x1 - x, z1 - z);
+        const nx = -(z1 - z) / (len || 1), nz = (x1 - x) / (len || 1);
+        while (carry < len) {
+          const t = carry / len, off = (hw + 0.8) * side;
+          lamps.push(x + (x1 - x) * t + nx * off, 9, z + (z1 - z) * t + nz * off);
+          if (hw > 6) side = -side;
+          carry += 45;
+        }
+        carry -= len;
+      }
+    }
+    at += 2 * m;
+  }
+  const count = pos.length / 3;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  const nor = new Int8Array(count * 3), col = new Uint8Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    nor[3 * i + 1] = 127;
+    col.set(ROAD, 3 * i);
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3, true));
+  geo.setIndex(new THREE.BufferAttribute(count > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
+  const mesh = new THREE.Mesh(geo, flatMaterial({ decal: true, doubleSide: true, emissive: [0.11, 0.08, 0.045], surface: 3 }));
+  mesh.name = 'Far roads';
+  mesh.renderOrder = -49.5;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  return mesh;
+}
+
+// The lamps: the same points as the district's street lights, sized for whatever picture is being drawn.
+function farLamps(scene, lamps) {
+  const lampGeo = new THREE.BufferGeometry();
+  lampGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lamps), 3));
+  const lights = new THREE.Points(lampGeo, lightsMaterial());
+  lights.name = 'Far street lights';
+  lights.frustumCulled = false;
+  const size = new THREE.Vector2();
+  lights.onBeforeRender = (renderer, _scene, camera) => {
+    const target = renderer.getRenderTarget();
+    const high = target ? target.height : renderer.getDrawingBufferSize(size).y;
+    lights.material.uniforms.uScale.value = high / (2 * Math.tan((camera.fov * Math.PI) / 360));
+  };
+  scene.add(lights);
+  return lights;
+}
+
+// The ground between the far buildings: the district's paving colour at the seam, darkening over the first
+// few hundred metres to the tone of a city of low roofs and narrow streets, and further out to the dark of
+// a dense city seen from afar (the low buildings there are not drawn; what shows between the tall ones is
+// mostly roofs in each other's shade). The vertices carry the colour, so the grid is fine near the seam.
+const GROUND = [150, 149, 145], CITY_FLOOR = [124, 122, 117], CITY_FAR = [64, 64, 64];
+function farGround(scene, bounds, reach) {
+  const steps = () => {
+    const out = [];
+    for (let d = 0; ; ) {
+      out.push(d);
+      if (d >= reach) break;
+      d = Math.min(reach, d + (d < 800 ? 100 : d < 3000 ? 400 : 2000));
+    }
+    return out;
+  };
+  const out = steps();
+  const xs = [...out.slice(1).reverse().map((d) => bounds.x0 - d), bounds.x0, bounds.x1, ...out.slice(1).map((d) => bounds.x1 + d)];
+  const zs = [...out.slice(1).reverse().map((d) => bounds.z0 - d), bounds.z0, bounds.z1, ...out.slice(1).map((d) => bounds.z1 + d)];
+  // the box's own sides, split so the vertices along the seam match the grid outside it
+  const split = (a, b) => {
+    const k = Math.max(1, Math.round((b - a) / 100)), o = [];
+    for (let i = 1; i < k; i++) o.push(a + ((b - a) * i) / k);
+    return o;
+  };
+  const gx = [...xs.slice(0, out.length), ...split(bounds.x0, bounds.x1), ...xs.slice(out.length)];
+  const gz = [...zs.slice(0, out.length), ...split(bounds.z0, bounds.z1), ...zs.slice(out.length)];
+  const pos = [], col = [], idx = [];
+  const colourAt = (x, z) => {
+    const d = Math.hypot(Math.max(bounds.x0 - x, 0, x - bounds.x1), Math.max(bounds.z0 - z, 0, z - bounds.z1));
+    const t = Math.min(1, d / 700), e = t * t * (3 - 2 * t), f = Math.min(1, Math.max(0, (d - 700) / 1800));
+    // patches of darker and lighter neighbourhoods
+    const j = (hash(Math.round(x / 100), Math.round(z / 100)) - 0.5) * 16 * e;
+    return GROUND.map((g, k) => Math.round(g + (CITY_FLOOR[k] - g) * e + (CITY_FAR[k] - CITY_FLOOR[k]) * f + j));
+  };
+  const at = (i, j) => i * gz.length + j;
+  for (const x of gx) for (const z of gz) {
+    pos.push(x, 0, z);
+    col.push(...colourAt(x, z));
+  }
+  for (let i = 0; i + 1 < gx.length; i++)
+    for (let j = 0; j + 1 < gz.length; j++) {
+      const mx = (gx[i] + gx[i + 1]) / 2, mz = (gz[j] + gz[j + 1]) / 2;
+      if (mx > bounds.x0 && mx < bounds.x1 && mz > bounds.z0 && mz < bounds.z1) continue; // the district has its own
+      idx.push(at(i, j), at(i, j + 1), at(i + 1, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
+    }
+  const count = pos.length / 3, nor = new Int8Array(count * 3);
+  for (let i = 0; i < count; i++) nor[3 * i + 1] = 127;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(new Uint8Array(col), 3, true));
+  geo.setIndex(new THREE.BufferAttribute(count > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
+  const mesh = new THREE.Mesh(geo, flatMaterial({ decal: true, doubleSide: true, surface: 1 }));
+  mesh.name = 'Far ground';
+  mesh.renderOrder = -49.9;
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  return mesh;
+}
+
+// ---------------------------------------------------------------- Tokyo Tower and Skytree
+// Both are seen from kilometres away, so each is a handful of tapering rings: a square lattice tower for
+// Tokyo Tower, a round shaft for Skytree, with their observation decks and antennas. The lattice is cut out
+// in the shader where it is big enough on screen to show. Haze is thinner up there than at street level, so
+// the upper parts keep more of their colour than a building at the same distance.
+function towerMaterial(kind) {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...env, uKind: { value: kind } },
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute vec3 aColor;
+      attribute vec2 aPart;  // x: 0 lattice, 1 deck (glazed), 2 solid; y: across the face (m), signed
+      varying vec3 vWorld, vNormal, vColor;
+      varying vec2 vPart;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz; vNormal = normalize(mat3(modelMatrix) * normal); vColor = aColor; vPart = aPart;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uSunDir, uSunCol, uSkyCol, uGndCol, uFogCol;
+      uniform float uFogDensity, uNight, uKind;
+      varying vec3 vWorld, vNormal, vColor;
+      varying vec2 vPart;
+      void main() {
+        vec3 n = normalize(vNormal);
+        if (!gl_FrontFacing) n = -n;
+        float y = vWorld.y, across = vPart.y, part = vPart.x;
+        float dist = length(cameraPosition - vWorld);
+        // lattice: diagonal bracing between the corner members, in panels about as tall as the face is wide
+        if (part < 0.5) {
+          float panel = uKind < 0.5 ? 9.0 : 7.0;
+          vec2 q = vec2(across / panel, y / panel);
+          vec2 g = abs(fract(vec2(q.x + q.y, q.x - q.y) * 0.5) - 0.5);
+          float member = min(g.x, g.y);
+          float px = fwidth(q.y);
+          // only where a panel is more than a few pixels across; further off the face reads as solid
+          float show = clamp(1.6 - px * 6.0, 0.0, 1.0);
+          if (show > 0.0 && member > 0.1 + px && fract(q.y) > 0.12) discard;
+          // Tokyo Tower stands on four legs: arches cut into each face below the first platform
+          if (uKind < 0.5 && y < 48.0) {
+            float open = (30.0 - y * 0.42) * sqrt(max(0.0, 1.0 - pow(y / 48.0, 2.0)));
+            if (abs(across) < open) discard;
+          }
+        }
+        vec3 col = vColor;
+        float sun = max(dot(n, uSunDir), 0.0);
+        vec3 light = mix(uGndCol, uSkyCol, n.y * 0.5 + 0.5) + uSunCol * sun;
+        col *= light;
+        // decks: a band of windows, dark glass by day and lit at night
+        float glazed = step(0.5, part) * step(part, 1.5);
+        vec3 glow;
+        if (uKind < 0.5) glow = mix(vec3(1.0, 0.42, 0.12), vec3(1.0, 0.86, 0.62), step(-0.4, vColor.b - vColor.r)) * 0.9; // the white bands glow paler
+        else glow = mix(vec3(0.42, 0.6, 0.86), vec3(0.85, 0.92, 1.0), smoothstep(120.0, 520.0, y)) * 0.62; // pale blue, whiter towards the top
+        glow = mix(glow, vec3(1.0, 0.92, 0.78) * 1.3, glazed);
+        col = mix(col, mix(vec3(0.16, 0.19, 0.23) * light + vec3(0.05), col, 0.15), glazed * (1.0 - uNight));
+        col = mix(col, glow, uNight * 0.92);
+        // thinner haze higher up
+        float d = dist * uFogDensity * mix(1.0, 0.55, smoothstep(40.0, 400.0, y));
+        col = mix(col, uFogCol, 1.0 - exp(-d * d));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+}
+
+// A tower as stacked rings. profile: [[y, radius, colour, part], ...]; each band between one entry and the
+// next takes that entry's colour and part. sides: 4 (square, faces square to the axes) or more (round).
+function lathe(profile, sides, x, z, kind) {
+  const pos = [], nor = [], col = [], part = [], idx = [];
+  const corner = (k, r) => {
+    const a = sides === 4 ? Math.PI / 4 + (k * Math.PI) / 2 : (k * 2 * Math.PI) / sides;
+    return [Math.cos(a) * r, Math.sin(a) * r];
+  };
+  const quad = (a0, a1, b0, b1, y0, y1, c, kindOfPart, flat = false) => {
+    // a: the ring at y0, b: the ring at y1 (corner pairs); flat: a horizontal annulus
+    const v = pos.length / 3;
+    const w0 = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) / 2, w1 = Math.hypot(b1[0] - b0[0], b1[1] - b0[1]) / 2;
+    pos.push(x + a0[0], y0, z + a0[1], x + a1[0], y0, z + a1[1], x + b1[0], y1, z + b1[1], x + b0[0], y1, z + b0[1]);
+    // sides face outwards (the taper is too slight to matter for the light); ledges face up
+    const midx = (a0[0] + a1[0]) / 2, midz = (a0[1] + a1[1]) / 2, l = Math.hypot(midx, midz) || 1;
+    const [nx, ny, nz] = flat ? [0, 1, 0] : [midx / l, 0, midz / l];
+    for (let k = 0; k < 4; k++) {
+      nor.push(nx, ny, nz);
+      col.push(...c);
+    }
+    part.push(kindOfPart, -w0, kindOfPart, w0, kindOfPart, w1, kindOfPart, -w1);
+    idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+  };
+  for (let i = 0; i + 1 < profile.length; i++) {
+    const [y0, r0, c, kp] = profile[i], [y1, r1] = profile[i + 1];
+    for (let k = 0; k < sides; k++) {
+      const a0 = corner(k, r0), a1 = corner(k + 1, r0), b0 = corner(k, r1), b1 = corner(k + 1, r1);
+      if (y1 > y0) quad(a0, a1, b0, b1, y0, y1, c, kp);
+      else quad(a0, a1, b0, b1, y0, y1 + 0.001, c, 2, true); // a step in the profile: a ledge
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nor), 3));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(new Float32Array(col), 3));
+  geo.setAttribute('aPart', new THREE.BufferAttribute(new Float32Array(part), 2));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  return new THREE.Mesh(geo, towerMaterial(kind));
+}
+
+const ORANGE = [0.93, 0.36, 0.12], WHITE = [0.93, 0.92, 0.88], DECK = [0.85, 0.86, 0.86];
+function tokyoTower(x, z) {
+  // half-widths of the square section (m), from the published profile: 80 m square at the foot,
+  // the main deck at 145-155 m, the top deck at 223-250 m, the antenna to 333 m.
+  const whiteBands = [[80, 112], [175, 190], [205, 216], [262, 271], [286, 294], [309, 316]];
+  const colourAt = (y) => (whiteBands.some(([a, b]) => y >= a && y < b) ? WHITE : ORANGE);
+  const shaft = (y) => 40 * Math.pow(1 - y / 333, 2.1) + 1.2;
+  const prof = [];
+  const levels = [0, 20, 48, 64, 80, 112, 140];
+  for (const y of levels) prof.push([y, shaft(y), colourAt(y + 1), 0]);
+  // main deck
+  prof.push([143, shaft(143), DECK, 2], [143, 19, DECK, 2], [145, 19, DECK, 1], [156, 19, DECK, 2], [158, 18, DECK, 2], [158, shaft(158), ORANGE, 0]);
+  for (const y of [175, 190, 205, 216]) prof.push([y, shaft(y), colourAt(y + 1), 0]);
+  // top deck
+  prof.push([223, shaft(223), DECK, 2], [223, 8, DECK, 2], [226, 8, DECK, 1], [236, 8, DECK, 2], [238, 6, ORANGE, 2], [250, 4.2, ORANGE, 2]);
+  // antenna, banded
+  for (const y of [250, 262, 271, 286, 294, 309, 316]) prof.push([y, Math.max(0.6, 3 * (1 - (y - 250) / 100)), colourAt(y + 0.5), 2]);
+  prof.push([333, 0.4, WHITE, 2]);
+  return lathe(prof, 4, x, z, 0);
+}
+
+const SKY_WHITE = [0.97, 0.99, 1.0], SKY_DECK = [0.88, 0.9, 0.93];
+function skytree(x, z) {
+  const r = (y) => 33 - 19 * Math.pow(y / 450, 0.85);
+  const prof = [];
+  for (const y of [0, 60, 130, 210, 290]) prof.push([y, r(y), SKY_WHITE, 0]);
+  // Tembo Deck, 340-360 m: a wide drum
+  prof.push([335, r(335), SKY_DECK, 2], [335, 22, SKY_DECK, 2], [340, 23, SKY_DECK, 1], [358, 23, SKY_DECK, 2], [362, 21, SKY_DECK, 2], [366, r(366), SKY_WHITE, 0]);
+  for (const y of [400, 435]) prof.push([y, r(y), SKY_WHITE, 0]);
+  // Tembo Galleria, 445-452 m
+  prof.push([441, r(441), SKY_DECK, 2], [441, 17, SKY_DECK, 2], [444, 17.5, SKY_DECK, 1], [453, 17.5, SKY_DECK, 2], [456, r(456), SKY_WHITE, 0]);
+  prof.push([480, 12.5, SKY_WHITE, 0], [497, 11.5, SKY_WHITE, 2], [497, 6, SKY_WHITE, 2], [560, 4.5, SKY_WHITE, 0], [620, 3, SKY_WHITE, 2], [634, 1.2, SKY_WHITE, 2]);
+  return lathe(prof, 12, x, z, 1);
+}
+
+// ---------------------------------------------------------------- everything
+// far: the parsed .far.json. Returns what it made (for measuring and for the console).
+export async function addFarCity(scene, city, far, onProgress = () => {}) {
+  const bounds = city.meta.bounds;
+  const group = { buildings: [], ground: [], towers: [] };
+  onProgress('铺设远处的城市…');
+  // green, in the order the file gives (big areas first, smaller ones inside them drawn over them)
+  const kinds = far.greenKinds, triKind = new Uint8Array(far.green.length / 6);
+  for (let i = 0, t = 0; i < kinds.length; i += 2) triKind.fill(kinds[i], t, (t += kinds[i + 1]));
+  const tone = (i) => {
+    const c = GREEN[triKind[i]], j = (hash(triKind[i] * 31 + 7, Math.floor(far.green[6 * i] / 300)) - 0.5) * 10;
+    return [c[0] + j, c[1] + j, c[2] + j * 0.6];
+  };
+  const green = trianglesMesh(far.green, tone, flatMaterial({ decal: true, doubleSide: true, surface: 2 }), -49.7);
+  const water = trianglesMesh(far.water, () => [0, 0, 0], waterMaterial(), -49.6);
+  green.name = 'Far parks';
+  water.name = 'Far water';
+  scene.add(green, water);
+  const lamps = [];
+  const ground = farGround(scene, bounds, far.meta.reach);
+  const roads = farRoads(scene, far, lamps);
+  group.ground.push(ground, green, water, roads);
+  const crowns = farCanopy(far, triKind, bounds);
+  if (crowns) {
+    scene.add(crowns);
+    group.crowns = crowns;
+  }
+  await tick();
+  onProgress(`建造远处的楼宇 ${far.buildings.h.length.toLocaleString()} 栋…`);
+  await tick();
+  group.buildings = farBuildings(scene, far, bounds, lamps);
+  group.ground.push(farLamps(scene, lamps));
+  // A tower inside this district is drawn in full by src/towers.js; the skyline silhouette is for the others.
+  const b0 = city.meta.bounds;
+  for (const t of far.towers) {
+    if (t.x > b0.x0 && t.x < b0.x1 && t.z > b0.z0 && t.z < b0.z1) continue;
+    const mesh = t.id === 'tokyo-tower' ? tokyoTower(t.x, t.z) : t.id === 'skytree' ? skytree(t.x, t.z) : null;
+    if (!mesh) continue;
+    mesh.name = t.id === 'tokyo-tower' ? 'Tokyo Tower' : 'Tokyo Skytree';
+    scene.add(mesh);
+    group.towers.push(mesh);
+  }
+  group.stats = { buildings: far.buildings.h.length, lamps: lamps.length / 3, crownTriangles: group.crowns ? group.crowns.geometry.index.count / 3 : 0 };
+  return group;
+}

@@ -1,0 +1,7 @@
+[
+  { "name": "tower-close", "pos": [2900, 160, 1500], "yaw": 58.5, "pitch": 4, "fov": 45 },
+  { "name": "tower-close-night", "pos": [2900, 160, 1500], "yaw": 58.5, "pitch": 4, "fov": 45, "night": true },
+  { "name": "skytree-close", "pos": [8700, 250, -3900], "yaw": 51.4, "pitch": 9, "fov": 50 },
+  { "name": "skytree-close-night", "pos": [8700, 250, -3900], "yaw": 51.4, "pitch": 9, "fov": 50, "night": true },
+  { "name": "tower-from-shibuya", "pos": [600, 300, 900], "yaw": 95, "pitch": -2, "fov": 20 }
+]

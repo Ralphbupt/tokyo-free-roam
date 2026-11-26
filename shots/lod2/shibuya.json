@@ -1,0 +1,114 @@
+[
+ {
+  "name": "film-descent-a",
+  "pos": [
+   -70,
+   330,
+   1160
+  ],
+  "yaw": 358,
+  "pitch": -36,
+  "fov": 55
+ },
+ {
+  "name": "film-descent-b",
+  "pos": [
+   -50,
+   170,
+   960
+  ],
+  "yaw": 357,
+  "pitch": -34,
+  "fov": 55
+ },
+ {
+  "name": "cluster-day",
+  "pos": [
+   560,
+   230,
+   560
+  ],
+  "yaw": 232,
+  "pitch": -15.1,
+  "fov": 50
+ },
+ {
+  "name": "cluster-night",
+  "pos": [
+   560,
+   230,
+   560
+  ],
+  "yaw": 232,
+  "pitch": -15.1,
+  "fov": 50,
+  "night": true
+ },
+ {
+  "name": "crown-close",
+  "pos": [
+   330,
+   215,
+   690
+  ],
+  "yaw": 234.9,
+  "pitch": -8.5,
+  "fov": 50
+ },
+ {
+  "name": "street-scramble",
+  "pos": [
+   -75,
+   2,
+   690
+  ],
+  "yaw": 129.3,
+  "pitch": 27.9,
+  "fov": 60
+ },
+ {
+  "name": "cerulean-sw",
+  "pos": [
+   -420,
+   160,
+   1300
+  ],
+  "yaw": 50.9,
+  "pitch": -7.6,
+  "fov": 50
+ },
+ {
+  "name": "hikarie-close",
+  "pos": [
+   420,
+   120,
+   640
+  ],
+  "yaw": 234.6,
+  "pitch": -10.3,
+  "fov": 50
+ },
+ {
+  "name": "s109-close",
+  "pos": [
+   -120,
+   40,
+   640
+  ],
+  "yaw": 231.1,
+  "pitch": -7.6,
+  "fov": 55
+ },
+ {
+  "name": "night-aerial",
+  "pos": [
+   560,
+   300,
+   1500
+  ],
+  "yaw": 322,
+  "pitch": -24,
+  "fov": 50,
+  "night": true
+ }
+]

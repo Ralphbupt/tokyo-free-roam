@@ -1,0 +1,52 @@
+/* the start screen's district picker, nickname row and loading bar (src/start-screen.js) */
+#overlay.picking .card { max-width: min(860px, calc(100vw - 32px)); }
+.ss-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 18px 0 14px; }
+.ss-area {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start; text-align: left; cursor: pointer;
+  padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(10, 18, 34, 0.35); color: #fff; font: inherit; transition: background 0.15s, transform 0.15s;
+}
+.ss-area:hover, .ss-area:focus-visible { background: rgba(10, 18, 34, 0.6); transform: translateY(-1px); outline: none; }
+.ss-area b { font-size: 17px; font-weight: 600; }
+.ss-area span { font-size: 12px; opacity: 0.8; line-height: 1.4; }
+.ss-area small { font-size: 11px; opacity: 0.6; font-variant-numeric: tabular-nums; }
+.ss-profile { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin: 12px 0 4px; font-size: 13px; cursor: default; }
+.ss-profile input {
+  width: 11em; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(0, 0, 0, 0.3); color: #fff; font: inherit; font-size: 14px;
+}
+.ss-dots { display: inline-flex; gap: 4px; }
+.ss-dots button { width: 16px; height: 16px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; }
+.ss-dots button.on { border-color: #fff; }
+.ss-warn { margin-top: 10px !important; color: #ffe2a8; font-size: 13px !important; }
+.ss-attr { margin-top: 14px !important; font-size: 11px !important; opacity: 0.65 !important; }
+.ss-bar { position: relative; width: min(320px, 70vw); height: 6px; margin: 12px auto 0; border-radius: 3px; background: rgba(255, 255, 255, 0.2); }
+.ss-bar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; background: #fff; transition: width 0.2s; }
+.ss-bar span { position: absolute; top: 10px; left: 0; right: 0; font-size: 11px; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.ss-gear { margin-left: 4px; padding: 5px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(0, 0, 0, 0.3); color: #fff; font: inherit; font-size: 13px; cursor: pointer; }
+.ss-gear:hover { background: rgba(0, 0, 0, 0.5); }
+
+/* fonts by language (src/i18n.js sets <html lang>): kanji take the glyph forms of the chosen language
+   (直, 海, 骨, 角… differ between Chinese and Japanese fonts); system fonts only, nothing downloaded */
+html:lang(zh-CN) body, html:lang(zh-CN) button, html:lang(zh-CN) input, html:lang(zh-CN) select {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'Source Han Sans SC', 'Segoe UI', sans-serif;
+}
+html:lang(ja) body, html:lang(ja) button, html:lang(ja) input, html:lang(ja) select {
+  font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic UI', 'Yu Gothic', 'Meiryo', 'Noto Sans CJK JP', 'Noto Sans JP', 'Source Han Sans JP', 'Segoe UI', sans-serif;
+}
+/* English: Latin first; the Japanese place names in second lines fall back to Japanese forms */
+html:lang(en) body, html:lang(en) button, html:lang(en) input, html:lang(en) select {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Yu Gothic', 'Meiryo', 'Noto Sans CJK JP', sans-serif;
+}
+
+/* the language switch: 中文 · 日本語 · English */
+.lang-switch { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(10, 16, 26, 0.42); border: 1px solid rgba(255, 255, 255, 0.18); pointer-events: auto; }
+.lang-switch button { border: 0; background: none; color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer; opacity: 0.72; line-height: 1.2; }
+.lang-switch button:hover { opacity: 1; }
+.lang-switch button.on { background: rgba(255, 255, 255, 0.2); opacity: 1; }
+.lang-switch button:focus-visible { outline: 2px solid #ffd76a; outline-offset: 1px; }
+.lang-switch button:lang(zh-CN) { font-family: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif; }
+.lang-switch button:lang(ja) { font-family: 'Hiragino Sans', 'Yu Gothic', 'Meiryo', sans-serif; }
+.ss-lang { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 2; } /* top centre: clear of the HUD panels on the left and right */
+.hud-lang { margin-top: 6px; align-self: flex-start; transform-origin: left top; }
+.hud-lang button { font-size: 11px; padding: 2px 8px; }

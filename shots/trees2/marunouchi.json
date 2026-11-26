@@ -1,0 +1,70 @@
+[
+{
+"name": "t01-station-day-k0",
+"pos": [
+58,
+31,
+-240
+],
+"yaw": 106,
+"pitch": -8,
+"fov": 55
+},
+{
+"name": "t02-station-day-mid",
+"pos": [
+56,
+31,
+-205
+],
+"yaw": 99,
+"pitch": -8.5,
+"fov": 55
+},
+{
+"name": "t03-station-day-k1",
+"pos": [
+54,
+31,
+-170
+],
+"yaw": 92,
+"pitch": -9,
+"fov": 55
+},
+{
+"name": "p01-pine-gaien-22m",
+"pos": [
+-344.22,
+3,
+18.92
+],
+"yaw": 35,
+"pitch": 4,
+"fov": 60,
+"night": false
+},
+{
+"name": "p02-pine-gaien-8m",
+"pos": [
+-336.19,
+1.7,
+7.45
+],
+"yaw": 35,
+"pitch": 18,
+"fov": 60,
+"night": false
+},
+{
+"name": "p03-film-palace-moat",
+"pos": [
+-560,
+130,
+90
+],
+"yaw": 58,
+"pitch": -12,
+"fov": 55
+}
+]

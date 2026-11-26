@@ -1,0 +1,39 @@
+[
+ {
+  "name": "timing",
+  "run": "JSON.stringify({ready_ms: Math.round(performance.now()), lod2_fetch_ms: Math.round((performance.getEntriesByType('resource').find(e=>e.name.includes('.lod2.bin'))||{}).duration||0), city_fetch_ms: Math.round((performance.getEntriesByType('resource').find(e=>/cities\\/[a-z]+\\.json/.test(e.name))||{}).duration||0), triangles: __game.world.stats.triangles, lod2: __game.world.stats.lod2 || null})",
+  "pos": [
+   -640,
+   520,
+   1300
+  ],
+  "yaw": 45,
+  "pitch": -30,
+  "fov": 50
+ },
+ {
+  "name": "bench-film",
+  "pos": [
+   -640,
+   520,
+   1300
+  ],
+  "yaw": 45,
+  "pitch": -30,
+  "fov": 50,
+  "bench": true
+ },
+ {
+  "name": "bench-night",
+  "pos": [
+   150,
+   360,
+   950
+  ],
+  "yaw": 334.7,
+  "pitch": -13.9,
+  "fov": 50,
+  "night": true,
+  "bench": true
+ }
+]

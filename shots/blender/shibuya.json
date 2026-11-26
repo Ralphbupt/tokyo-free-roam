@@ -1,0 +1,7 @@
+[
+  {"name": "01-aerial", "pos": [226, 260, 1382], "yaw": 352, "pitch": -17, "fov": 50},
+  {"name": "02-scramble-top", "pos": [-39, 70, 721], "yaw": 0, "pitch": -88, "fov": 60},
+  {"name": "03-meiji-oblique", "pos": [250, 300, -450], "yaw": 324, "pitch": -24, "fov": 55},
+  {"name": "04-night-aerial", "pos": [226, 260, 1382], "yaw": 352, "pitch": -17, "fov": 50, "night": true},
+  {"name": "05-night-street", "pos": [300, 160, 1000], "yaw": 330, "pitch": -35, "fov": 55, "night": true}
+]

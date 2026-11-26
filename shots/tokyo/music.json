@@ -1,0 +1,75 @@
+{
+ "file": "music/soundtrack.mp3",
+ "duration": 77.74,
+ "bpm": 104.99,
+ "beat": 0.57148,
+ "beatZero": 0.348,
+ "firstDownbeat": 0.348,
+ "barEvery": 4,
+ "about": "Measured with numpy on the decoded track (scratch scripts, not in the repo): tempo by a comb fit of onset strength over the whole track (95-115 BPM in 0.01 steps), phase checked per 8-s window (drift within 0-16 ms, i.e. none); bar lines from where the sections change (beats 16, 36, 68, 96, 128 are all multiples of 4); boundaries from the largest step up/down of the 30-120 Hz band (30-ms RMS, 300 ms either side) and spectrograms. Beat k is at beatZero + k * beat seconds. The kick in the grooves is syncopated (many kicks fall about half a beat after the grid); the grid follows the section hits and the hats/snare of the 39-55 s groove.",
+ "sections": [
+  {
+   "name": "silence",
+   "from": 0,
+   "to": 1.7
+  },
+  {
+   "name": "intro (pads, arp)",
+   "from": 1.7,
+   "fromBeat": 2.4,
+   "note": "bass/pad swell at 2.38 s (beat 3.6); bar line beat 4 = 2.634 s"
+  },
+  {
+   "name": "groove 1 (drums and bass in: day)",
+   "from": 9.492,
+   "fromBeat": 16,
+   "note": "low end builds over beats 12-15; crash on beat 16 (9.50 s)"
+  },
+  {
+   "name": "breakdown (no drums: dusk)",
+   "from": 20.921,
+   "fromBeat": 36,
+   "note": "low end steps down at 20.89 s"
+  },
+  {
+   "name": "gap (silence under the arp)",
+   "from": 36.923,
+   "fromBeat": 64,
+   "note": "low end out at 36.81 s"
+  },
+  {
+   "name": "riser / fill",
+   "from": 37.494,
+   "fromBeat": 65
+  },
+  {
+   "name": "drop (full band returns: night)",
+   "from": 38.066,
+   "fromBeat": 66,
+   "note": "low end back at 38.00 s (step centre); first big kick 38.25 s; steady groove from the bar line, beat 68 = 39.209 s"
+  },
+  {
+   "name": "break before the finale lift",
+   "from": 56.26,
+   "fromBeat": 97.8,
+   "note": "two beats without low end, back at 56.77 s (beat 98.7)"
+  },
+  {
+   "name": "finale groove (lift)",
+   "from": 57.496,
+   "fromBeat": 100,
+   "note": "loudest bar: beat 120 = 68.926 s"
+  },
+  {
+   "name": "final hit",
+   "from": 72.926,
+   "fromBeat": 127
+  },
+  {
+   "name": "ring-out",
+   "from": 73.498,
+   "fromBeat": 128,
+   "note": "low end gone 74.25 s; sound to 75.2 s (-40 dB); file ends 77.74 s"
+  }
+ ]
+}

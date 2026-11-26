@@ -1,0 +1,11 @@
+[
+{"name":"shibuya-1-corridor","pos":[270,220,107],"yaw":340,"pitch":-30.1,"fov":55}
+,
+{"name":"shibuya-2-station","pos":[71,135,968],"yaw":350,"pitch":-47.3,"fov":55}
+,
+{"name":"shibuya-3-viaduct-low","pos":[120,22,274],"yaw":277,"pitch":-12,"fov":60}
+,
+{"name":"shibuya-4-topdown","pos":[270,40,-1167],"yaw":0,"pitch":-88.6,"fov":60}
+,
+{"name":"shibuya-5-night","pos":[270,220,107],"yaw":340,"pitch":-30.1,"fov":55,"night":true}
+]

@@ -1,0 +1,11 @@
+[{"name":"j1-marunouchi-day","pos":[148.1,3,217.5],"yaw":105.3,"pitch":-3,"fov":60},
+{"name":"j2-marunouchi-day","pos":[838.2,3,159.7],"yaw":117,"pitch":-3,"fov":60},
+{"name":"j3-marunouchi-day","pos":[821.3,3,935.2],"yaw":117.8,"pitch":-3,"fov":60},
+{"name":"j4-marunouchi-day","pos":[1013.7,3,-844.2],"yaw":-19.3,"pitch":-3,"fov":60},
+{"name":"j5-marunouchi-day","pos":[-725.7,3,975.7],"yaw":27.6,"pitch":-3,"fov":60},
+{"name":"j6-marunouchi-day","pos":[553.4,3,974.1],"yaw":-50,"pitch":-3,"fov":60},
+{"name":"j7-marunouchi-night","pos":[83.3,3,902.7],"yaw":133.5,"pitch":-3,"fov":60,"night":true},
+{"name":"j8-marunouchi-night","pos":[-110.6,3,389.5],"yaw":-164.9,"pitch":-3,"fov":60,"night":true},
+{"name":"film-station-dome-0","time":0.28,"pos":[115.11,41.92,-74.65],"yaw":22.809514285714297,"pitch":-21.000000000000007,"fov":50,"night":false},
+{"name":"film-station-dome-1","time":2,"pos":[109.71,41.43,-78.57],"yaw":27.714271428571443,"pitch":-21.000000000000007,"fov":50,"night":false},
+{"name":"film-station-dome-2","time":3.67,"pos":[104.48,40.95,-82.38],"yaw":32.47617142857143,"pitch":-20.999999999999996,"fov":50,"night":false}]

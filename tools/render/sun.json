@@ -1,0 +1,9 @@
+{
+  "about": "Per-shot sun for blender_scene.py (\"<area>/<shot>\": {bearing: degrees clockwise from north, elevation: degrees}); a missing elevation keeps the preset (dusk: from the shot's night value). Day values are the ones the approved 2026-11-27 stills were rendered with (camera heading + 140); the two dusk shots share the real late-November sunset bearing so the tower district's dusk and the Sumida dusk agree. Shots not listed fall back to --sun-relative.",
+  "tower/opening": { "bearing": 185, "elevation": 28 },
+  "shibuya/omotesando-meiji": { "bearing": 80, "elevation": 28 },
+  "shinjuku/skyline-day": { "bearing": 67, "elevation": 28 },
+  "marunouchi/station-day": { "bearing": 218, "elevation": 28 },
+  "asakusa/sumida-skytree": { "bearing": 242 },
+  "tower/tower-orbit-dusk": { "bearing": 242 }
+}

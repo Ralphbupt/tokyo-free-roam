@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>隐私说明 · Privacy</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f7f9; --fg: #1b2230; --muted: #5b6475; --line: #dde1e8; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0e131c; --fg: #e8edf5; --muted: #9aa4b5; --line: #263042; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.7 system-ui, -apple-system, "Hiragino Sans", "PingFang SC", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 28px 0 6px; } p, li { color: var(--fg); } small { color: var(--muted); }
+  section + section { border-top: 1px solid var(--line); margin-top: 36px; padding-top: 12px; }
+  code { font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<section lang="zh-CN">
+  <h1>隐私说明</h1>
+  <small>最后更新：〔日期〕 · 运营者：〔运营者名称〕 · 联系：〔联系方式〕</small>
+  <h2>不登录（游客）</h2>
+  <p>昵称、颜色和设置只保存在你自己的浏览器里（localStorage）。联机时，服务器在内存里临时保存你的昵称、颜色和位置，用来转发给同一房间的其他玩家；你离开房间后即丢弃，不写入任何存储。</p>
+  <h2>用 Google 登录（可选）</h2>
+  <p>服务器只保存：</p>
+  <ul>
+    <li>一个由 Google 账号编号（<code>sub</code>）加密计算出的散列值，用来认出你；无法反推出你的 Google 账号；</li>
+    <li>你登记的昵称；</li>
+    <li>你的游戏设置（按键、画面、声音等）；</li>
+    <li>创建时间和最近登录时间。</li>
+  </ul>
+  <p>不保存邮箱、姓名、头像，也不向第三方提供任何数据。登录凭证（会话令牌）保存在你的浏览器里，24 小时有效，使用中自动续期，最长 30 天。</p>
+  <h2>删除</h2>
+  <p>在游戏的「设置 → 账号」里点「删除账号」，服务器上的这一行记录会立即删除。退出登录只会清除本机的会话。清除浏览器的网站数据可以删掉本机保存的一切。</p>
+  <h2>其他</h2>
+  <p>本站不使用广告和第三方统计〔如启用统计，在此说明〕。地图数据：出典：国土交通省 Project PLATEAU · © OpenStreetMap contributors。</p>
+</section>
+<section lang="en">
+  <h1>Privacy</h1>
+  <small>Last updated: [date] · Operator: [name] · Contact: [contact]</small>
+  <h2>Guests</h2>
+  <p>Your nickname, colour and settings stay in your own browser (localStorage). When you play online, the server holds your nickname, colour and position in memory only to relay them to the players in your room, and forgets them when you leave.</p>
+  <h2>Signing in with Google (optional)</h2>
+  <p>The server stores only: a keyed hash of your Google account id (<code>sub</code>), which cannot be turned back into your account; the nickname you registered; your game settings; when the account was created and last used. It never stores your email, name or picture, and shares nothing with anyone. Your session token is kept in your browser, valid for 24 hours, renewed while you play, for at most 30 days.</p>
+  <h2>Deleting</h2>
+  <p>Settings → Account → Delete account removes your record from the server immediately. Signing out only clears the session on this device. Clearing this site's data in your browser removes everything kept locally.</p>
+</section>
+</main>
+</body>
+</html>

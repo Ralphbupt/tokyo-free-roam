@@ -1,0 +1,6 @@
+[
+  { "name": "07-junction-close", "pos": [-438, 38, 940], "yaw": 0, "pitch": -89, "fov": 60 },
+  { "name": "09-street-low", "pos": [-756, 9, 70], "yaw": 247, "pitch": -14, "fov": 60 },
+  { "name": "10-street-low2", "pos": [714, 9, -424], "yaw": 57, "pitch": -14, "fov": 60 },
+  { "name": "11-narrow-low", "pos": [600, 8, -834], "yaw": 105, "pitch": -14, "fov": 60 }
+]

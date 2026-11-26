@@ -1,0 +1,126 @@
+{
+ "fps": 30,
+ "size": [
+  1280,
+  720
+ ],
+ "fadeIn": 0.6,
+ "fadeOut": 1.2,
+ "about": "The scripted drive film (night): each clip is a shot of shots/drive/<area>.json, a scripted drive (src/autodrive.js) filmed by one of the drive cameras (src/drive-cam.js). Clips that share a route share the same drive (same car, traffic and signals; only the camera differs). Lengths are whole beats of music/soundtrack.mp3 (104.99 BPM, beat 0 at 0.348 s; see shots/tokyo/music.json). Record: node tools/record.mjs --film shots/drive/film-night.json --assemble renders/drive/drive-night.mp4",
+ "clips": [
+  {
+   "area": "marunouchi",
+   "shots": "shots/drive/marunouchi.json",
+   "shot": "night-01-gyoko-high",
+   "time": "night",
+   "start": 0,
+   "end": 9.49168,
+   "beats": 16,
+   "file": "renders/capture/night-01-gyoko-high.mp4",
+   "note": "opening: Gyoko-dori towards the floodlit station (intro, to beat 16)"
+  },
+  {
+   "area": "marunouchi",
+   "shots": "shots/drive/marunouchi.json",
+   "shot": "night-02-ginza-bumper",
+   "time": "night",
+   "start": 0,
+   "end": 4.57184,
+   "beats": 8,
+   "file": "renders/capture/night-02-ginza-bumper.mp4",
+   "note": "Chuo-dori, Ginza: the lamp ribbon from the bumper (the groove comes in)"
+  },
+  {
+   "area": "marunouchi",
+   "shots": "shots/drive/marunouchi.json",
+   "shot": "night-03-ginza-front",
+   "time": "night",
+   "start": 0,
+   "end": 4.57184,
+   "beats": 8,
+   "file": "renders/capture/night-03-ginza-front.mp4",
+   "note": "leading the car up to Ginza 4-chome, the lamps behind it"
+  },
+  {
+   "area": "marunouchi",
+   "shots": "shots/drive/marunouchi.json",
+   "shot": "night-04-ginza-high",
+   "time": "night",
+   "start": 0,
+   "end": 2.28592,
+   "beats": 4,
+   "file": "renders/capture/night-04-ginza-high.mp4",
+   "note": "over the 4-chome crossing"
+  },
+  {
+   "area": "shibuya",
+   "shots": "shots/drive/shibuya.json",
+   "shot": "night-05-shibuya-chase",
+   "time": "night",
+   "start": 0,
+   "end": 9.14368,
+   "beats": 16,
+   "file": "renders/capture/night-05-shibuya-chase.mp4",
+   "note": "Dogenzaka down to the scramble (the breakdown)"
+  },
+  {
+   "area": "shibuya",
+   "shots": "shots/drive/shibuya.json",
+   "shot": "night-06-shibuya-orbit",
+   "time": "night",
+   "start": 0,
+   "end": 8.00072,
+   "beats": 14,
+   "file": "renders/capture/night-06-shibuya-orbit.mp4",
+   "note": "round the car through the scramble, up to the drop"
+  },
+  {
+   "area": "shinjuku",
+   "shots": "shots/drive/shinjuku.json",
+   "shot": "night-07-shinjuku-side",
+   "time": "night",
+   "start": 0,
+   "end": 5.7148,
+   "beats": 10,
+   "file": "renders/capture/night-07-shinjuku-side.mp4",
+   "note": "drop: Yasukuni-dori, Kabukicho's signs behind the car"
+  },
+  {
+   "area": "shinjuku",
+   "shots": "shots/drive/shinjuku.json",
+   "shot": "night-08-shinjuku-front",
+   "time": "night",
+   "start": 0,
+   "end": 4.57184,
+   "beats": 8,
+   "file": "renders/capture/night-08-shinjuku-front.mp4",
+   "note": "leading the car"
+  },
+  {
+   "area": "shinjuku",
+   "shots": "shots/drive/shinjuku.json",
+   "shot": "night-09-shinjuku-chase",
+   "time": "night",
+   "start": 0,
+   "end": 4.57184,
+   "beats": 8,
+   "file": "renders/capture/night-09-shinjuku-chase.mp4",
+   "note": "behind it"
+  },
+  {
+   "area": "shinjuku",
+   "shots": "shots/drive/shinjuku.json",
+   "shot": "night-10-shinjuku-high",
+   "time": "night",
+   "start": 0,
+   "end": 3.42888,
+   "beats": 6,
+   "file": "renders/capture/night-10-shinjuku-high.mp4",
+   "note": "pulling up and away (fade out)"
+  }
+ ],
+ "audio": {
+  "file": "music/soundtrack.mp3",
+  "fadeOut": 2.5
+ }
+}

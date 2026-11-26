@@ -1,0 +1,392 @@
+{
+ "version": 1,
+ "area": "tower",
+ "shots": [
+  {
+   "name": "finale-fireworks",
+   "duration": 18.5,
+   "ease": "inout",
+   "keys": [
+    {
+     "pos": [
+      -170,
+      300,
+      1040
+     ],
+     "yaw": 0.6457718232379019,
+     "pitch": 0.0872664625997167,
+     "fov": 55
+    },
+    {
+     "pos": [
+      -300,
+      350,
+      1250
+     ],
+     "yaw": 0.6283185307179586,
+     "pitch": -0.017453292519943403,
+     "fov": 55
+    }
+   ],
+   "night": true,
+   "intent": "Finale: a slow pull back from Tokyo Tower as colour bands sweep the skyline and lasers fire from the roofs; the drones rise and write TOKYO, then re-form into 東京. Fireworks after 東京 has formed (beat 120), building to a gold kamuro finale over the skyline (tools/fireworks-show.mjs).",
+   "events": [
+    {
+     "t": -10,
+     "burst": [
+      446,
+      212
+     ]
+    },
+    {
+     "t": 2.286,
+     "burst": [
+      -600,
+      -100
+     ]
+    },
+    {
+     "t": 4.572,
+     "burst": [
+      800,
+      -700
+     ]
+    },
+    {
+     "t": 9.144,
+     "burst": [
+      -100,
+      900
+     ]
+    },
+    {
+     "t": 11.43,
+     "burst": [
+      300,
+      600
+     ]
+    },
+    {
+     "t": 16.002,
+     "burst": [
+      -500,
+      200
+     ]
+    },
+    {
+     "t": 17.716,
+     "burst": [
+      700,
+      -200
+     ]
+    },
+    {
+     "t": 1.058,
+     "drones": {
+      "text": "TOKYO",
+      "centre": [
+       464,
+       670,
+       198
+      ],
+      "yaw": 36,
+      "width": 1200,
+      "from": [
+       498,
+       51
+      ],
+      "then": {
+       "text": "東京",
+       "at": 8.086
+      }
+     }
+    },
+    {
+     "t": 0,
+     "fireworks": {
+      "seed": 120,
+      "wind": [
+       2,
+       -0.5
+      ],
+      "shells": [
+       {
+        "type": "shin",
+        "cores": 2,
+        "h": 250,
+        "size": 170,
+        "colours": [
+         "champagne",
+         null,
+         "red",
+         null,
+         "green"
+        ],
+        "at": [
+         -81,
+         -250
+        ],
+        "burst": 13.716
+       },
+       {
+        "type": "shin",
+        "cores": 2,
+        "h": 250,
+        "size": 170,
+        "colours": [
+         "silver",
+         null,
+         "green",
+         null,
+         "gold"
+        ],
+        "at": [
+         982,
+         440
+        ],
+        "burst": 13.716
+       },
+       {
+        "type": "kiku",
+        "h": 280,
+        "size": 190,
+        "colours": [
+         "white",
+         "red"
+        ],
+        "at": [
+         -220,
+         -764
+        ],
+        "burst": 14.287
+       },
+       {
+        "type": "kiku",
+        "h": 280,
+        "size": 190,
+        "colours": [
+         "champagne",
+         "green"
+        ],
+        "at": [
+         1577,
+         518
+        ],
+        "burst": 14.573
+       },
+       {
+        "type": "ring",
+        "h": 220,
+        "size": 100,
+        "colours": [
+         "gold",
+         null,
+         "vermilion"
+        ],
+        "at": [
+         384,
+         -434
+        ],
+        "burst": 14.858
+       },
+       {
+        "type": "botan",
+        "h": 200,
+        "size": 110,
+        "colours": [
+         "red",
+         "champagne"
+        ],
+        "at": [
+         782,
+         335
+        ],
+        "burst": 14.858
+       },
+       {
+        "type": "senrin",
+        "h": 250,
+        "size": 160,
+        "colours": [
+         "gold",
+         "red",
+         "green",
+         "champagne"
+        ],
+        "at": [
+         1197,
+         411
+        ],
+        "burst": 15.43
+       },
+       {
+        "type": "shin",
+        "cores": 1,
+        "petal": "botan",
+        "h": 200,
+        "size": 110,
+        "colours": [
+         "purple",
+         null,
+         "champagne"
+        ],
+        "at": [
+         -64,
+         -45
+        ],
+        "burst": 15.43
+       },
+       {
+        "type": "kamuro",
+        "h": 270,
+        "size": 200,
+        "colours": [
+         "gold"
+        ],
+        "at": [
+         178,
+         -295
+        ],
+        "burst": 16.001
+       },
+       {
+        "type": "kamuro",
+        "h": 270,
+        "size": 200,
+        "colours": [
+         "gold"
+        ],
+        "at": [
+         1021,
+         317
+        ],
+        "burst": 16.001
+       },
+       {
+        "type": "kamuro",
+        "h": 300,
+        "size": 210,
+        "colours": [
+         "champagne",
+         "gold"
+        ],
+        "at": [
+         -213,
+         -964
+        ],
+        "burst": 16.287
+       },
+       {
+        "type": "kamuro",
+        "h": 300,
+        "size": 210,
+        "colours": [
+         "champagne",
+         "gold"
+        ],
+        "at": [
+         1764,
+         447
+        ],
+        "burst": 16.573
+       },
+       {
+        "type": "botan",
+        "h": 160,
+        "size": 70,
+        "colours": [
+         "gold",
+         "vermilion"
+        ],
+        "at": [
+         259,
+         57
+        ],
+        "burst": 16.573
+       },
+       {
+        "type": "botan",
+        "h": 160,
+        "size": 70,
+        "colours": [
+         "gold",
+         "vermilion"
+        ],
+        "at": [
+         661,
+         348
+        ],
+        "burst": 16.573
+       },
+       {
+        "type": "kamuro",
+        "h": 320,
+        "size": 220,
+        "colours": [
+         "gold"
+        ],
+        "at": [
+         1904,
+         -811
+        ],
+        "burst": 17.144
+       },
+       {
+        "type": "kamuro",
+        "h": 280,
+        "size": 200,
+        "colours": [
+         "gold"
+        ],
+        "at": [
+         40,
+         -636
+        ],
+        "burst": 17.144
+       },
+       {
+        "type": "kamuro",
+        "h": 300,
+        "size": 230,
+        "colours": [
+         "gold"
+        ],
+        "at": [
+         609,
+         -990
+        ],
+        "burst": 17.716
+       },
+       {
+        "type": "kamuro",
+        "h": 300,
+        "size": 220,
+        "colours": [
+         "gold"
+        ],
+        "at": [
+         1497,
+         -212
+        ],
+        "burst": 17.716
+       },
+       {
+        "type": "kamuro",
+        "h": 260,
+        "size": 190,
+        "colours": [
+         "gold"
+        ],
+        "at": [
+         1136,
+         509
+        ],
+        "burst": 17.716
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

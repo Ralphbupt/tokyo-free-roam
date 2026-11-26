@@ -1,0 +1,40 @@
+{
+  "name": "tokyo-blender",
+  "version": "0.1.0",
+  "description": "Tokyo in the browser (Three.js + PLATEAU + OpenStreetMap), with a Blender/Cycles film pipeline. Based on manhattan-free-roam (MIT).",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5183",
+    "build": "vite build",
+    "preview": "vite preview",
+    "data:fetch": "node tools/fetch-osm.mjs",
+    "data:build": "node tools/build-city.mjs && node tools/far-city.mjs && node tools/street-data.mjs",
+    "data:far": "node tools/far-city.mjs",
+    "data": "node tools/fetch-osm.mjs && node tools/plateau-buildings.mjs && node tools/build-city.mjs && node tools/street-data.mjs",
+    "models": "node tools/build-models.mjs",
+    "trees:bake": "node tools/tree-bake.mjs",
+    "export": "node tools/export-blender.mjs",
+    "shots": "for a in tower shibuya shinjuku marunouchi asakusa; do node tools/make-shots.mjs shots/tokyo/poses/$a.json shots/tokyo/$a.json || exit 1; done",
+    "bake": "node tools/bake-shots.mjs --film shots/tokyo/film.json",
+    "preview": "node tools/record.mjs --film shots/tokyo/film.json --assemble renders/preview/film.mp4",
+    "record": "node tools/record.mjs",
+    "data:plateau": "node tools/plateau-buildings.mjs",
+    "data:lod2": "node tools/lod2-fetch.mjs && node tools/lod2.mjs",
+    "data:street": "node tools/street-data.mjs",
+    "street:atlas": "python3 tools/make_street_atlas.py"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "draco3dgltf": "^1.5.9",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.5",
+    "vite": "^5.4.11"
+  }
+}

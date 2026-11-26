@@ -1,0 +1,33 @@
+name: CI
+# Runs on every pull request, including forks. No secrets are used here and nothing is deployed.
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Sun and moon maths
+        run: node tools/test-astro.mjs
+      - name: Build (single-player, no server configured)
+        run: npm run build
+        env:
+          VITE_ROOM_URL: ''
+          VITE_GOOGLE_CLIENT_ID: ''
+      - name: The build has an entry script and the 404 page
+        run: |
+          ls dist/assets/index-*.js
+          test -f dist/404.html
+          test -f dist/_headers

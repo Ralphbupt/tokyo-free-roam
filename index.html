@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>东京漫游</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+
+    <div id="hud">
+      <div id="brand" class="panel">
+        <b data-i18n="app.title">东京漫游</b>
+        <span id="brand-sub" data-i18n="brand.sub0">PLATEAU 实测楼体 · OSM 路网</span>
+        <span id="counts"></span>
+        <span id="sky-line" data-i18n="tokyo">東京</span>
+      </div>
+
+      <div id="status" class="panel">
+        <div><i data-i18n="hud.mode">模式</i><b id="s-mode">—</b></div>
+        <div><i data-i18n="hud.pos">位置</i><b id="s-pos">—</b></div>
+        <div><i data-i18n="hud.alt">高度</i><b id="s-alt">—</b></div>
+        <div><i data-i18n="hud.speed">速度</i><b id="s-speed">—</b></div>
+        <div><i data-i18n="hud.near">附近</i><b id="s-place">—</b></div>
+        <div><i data-i18n="hud.fps">帧率</i><b id="s-fps">—</b></div>
+        <div id="row-dest" hidden><i data-i18n="hud.dest">目的地</i><b id="s-dest"></b></div>
+      </div>
+
+      <canvas id="minimap"></canvas>
+
+      <div id="drive" class="panel" hidden>
+        <div class="dial"><b id="d-speed">0</b><span>km/h</span><em id="d-gear">N</em></div>
+        <div class="rev"><i id="d-rev"></i></div>
+        <div class="meta"><span id="d-car"></span><span id="d-view"></span></div>
+        <div class="hint" id="d-hint"></div>
+      </div>
+
+      <div id="help" class="panel">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+        <span><kbd>鼠标</kbd> <span id="mouse-hint">转向</span></span>
+        <span class="more"><kbd>Shift</kbd> 加速</span>
+        <span class="more"><kbd>Space</kbd>/<kbd>E</kbd> 上升 · 步行时 <kbd>Space</kbd> 跳</span>
+        <span class="more"><kbd>Q</kbd>/<kbd>C</kbd> 下降</span>
+        <span class="more"><kbd>V</kbd> 飞行 / 落地步行</span>
+        <span class="more"><kbd>C</kbd> 步行时切换第一 / 第三人称</span>
+        <span><kbd>N</kbd> 叫一辆车，直接开</span>
+        <span><kbd>E</kbd> 步行时走到车旁上车 / 下车</span>
+        <span class="more">开车：<kbd>W</kbd> 油门 <kbd>S</kbd> 刹车倒车 <kbd>A</kbd><kbd>D</kbd> 转向 <kbd>Space</kbd> 手刹 <kbd>Shift</kbd> 加力</span>
+        <span class="more"><kbd>C</kbd> 开车时切换视角（追车 / 车头 / 保险杠 / 环绕）</span>
+        <span class="more"><kbd>R</kbd> 开车时回到路上</span>
+        <span class="more">手柄：右扳机油门 · 左扳机刹车 · 左摇杆转向 · A 手刹 · Y 视角 · X 回到路上</span>
+        <span><kbd>F</kbd> 搜索地点并导航</span>
+        <span class="more"><kbd>M</kbd> 静音</span>
+        <span class="more"><kbd>H</kbd> 隐藏界面</span>
+        <span class="more"><kbd>B</kbd> 镜头设计</span>
+        <span class="more"><kbd>Esc</kbd> 释放鼠标</span>
+        <span class="toggle"><kbd>/</kbd> <span id="help-toggle">全部按键</span></span>
+      </div>
+
+      <div id="prompt"></div>
+
+      <div id="attribution">出典：国土交通省 Project PLATEAU · © OpenStreetMap contributors · <span data-i18n="attr.based">based on manhattan-free-roam (MIT)</span> · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (CC BY 4.0) · <a href="/privacy.html" target="_blank" rel="noopener" data-i18n="attr.privacy">隐私</a></div>
+    </div>
+
+    <div id="search">
+      <input id="search-input" type="text" placeholder="搜索地点…" data-i18n-ph="search.ph" autocomplete="off" spellcheck="false" />
+      <ul id="search-results"></ul>
+      <p><kbd>↑</kbd><kbd>↓</kbd> <span data-i18n="search.pick">选择</span>　<kbd>Enter</kbd> <span data-i18n="search.go">设为目的地</span>　<kbd>Esc</kbd> <span data-i18n="search.cancel">取消</span></p>
+    </div>
+
+    <div id="overlay">
+      <div class="card">
+        <h1 id="overlay-title">正在加载东京…</h1>
+        <p id="overlay-text">准备中…</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

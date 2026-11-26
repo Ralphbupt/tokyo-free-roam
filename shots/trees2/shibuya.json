@@ -1,0 +1,176 @@
+[
+{
+"name": "z01-zelkova-3m-day",
+"pos": [
+606.4,
+1.7,
+-139.4
+],
+"yaw": 30,
+"pitch": 32,
+"fov": 60,
+"night": false
+},
+{
+"name": "z02-zelkova-10m-day",
+"pos": [
+602.9,
+1.7,
+-133.34
+],
+"yaw": 30,
+"pitch": 35,
+"fov": 60,
+"night": false
+},
+{
+"name": "z03-zelkova-10m-dusk",
+"pos": [
+602.9,
+1.7,
+-133.34
+],
+"yaw": 30,
+"pitch": 35,
+"fov": 60,
+"night": 0.5
+},
+{
+"name": "z04-zelkova-3m-night",
+"pos": [
+606.4,
+1.7,
+-139.4
+],
+"yaw": 30,
+"pitch": 32,
+"fov": 60,
+"night": true
+},
+{
+"name": "z05-zelkova-10m-night",
+"pos": [
+602.9,
+1.7,
+-133.34
+],
+"yaw": 30,
+"pitch": 35,
+"fov": 60,
+"night": true
+},
+{
+"name": "z06-zelkova-30m-day",
+"pos": [
+637.88,
+8,
+-123.0
+],
+"yaw": 300,
+"pitch": 8,
+"fov": 60,
+"night": false
+},
+{
+"name": "z07-zelkova-80m-day",
+"pos": [
+681.18,
+32,
+-98.0
+],
+"yaw": 300,
+"pitch": -10,
+"fov": 60,
+"night": false
+},
+{
+"name": "o01-omotesando-8m",
+"pos": [
+640,
+8,
+-122
+],
+"yaw": 300,
+"pitch": -2,
+"fov": 60
+},
+{
+"name": "o02-film-omotesando-k0",
+"pos": [
+700,
+42,
+-90
+],
+"yaw": 298,
+"pitch": -10,
+"fov": 55
+},
+{
+"name": "o03-film-omotesando-k1",
+"pos": [
+600,
+52,
+-145
+],
+"yaw": 300,
+"pitch": -9,
+"fov": 55
+},
+{
+"name": "o04-film-omotesando-k2",
+"pos": [
+520,
+80,
+-190
+],
+"yaw": 304,
+"pitch": -7,
+"fov": 55
+},
+{
+"name": "m01-meiji-300m",
+"pos": [
+250,
+300,
+-450
+],
+"yaw": 324,
+"pitch": -24,
+"fov": 55
+},
+{
+"name": "m02-meiji-900m",
+"pos": [
+-280,
+900,
+-880
+],
+"yaw": 0,
+"pitch": -89.5,
+"fov": 60
+},
+{
+"name": "h01-hachiko-eye-night",
+"pos": [
+-30,
+1.7,
+758
+],
+"yaw": 150,
+"pitch": 12,
+"fov": 62,
+"night": true
+},
+{
+"name": "h02-film-scramble-low",
+"pos": [
+-62,
+2.8,
+756
+],
+"yaw": 340,
+"pitch": 7,
+"fov": 62,
+"night": true
+}
+]

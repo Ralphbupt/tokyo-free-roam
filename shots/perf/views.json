@@ -1,0 +1,29 @@
+{
+  "shinjuku": [
+    { "name": "high-aerial", "pos": [316, 280, 1050], "yaw": 320, "pitch": -12, "fov": 70 },
+    { "name": "low-aerial", "pos": [-200, 70, 200], "yaw": 330, "pitch": -12, "fov": 70 },
+    { "name": "street-kabukicho", "pos": [51, 1.7, -278], "yaw": 12, "pitch": 3, "fov": 70 },
+    { "name": "street-kabukicho-night", "pos": [51, 1.7, -278], "yaw": 12, "pitch": 3, "fov": 70, "night": true },
+    { "name": "street-kabukicho-rain", "pos": [51, 1.7, -278], "yaw": 12, "pitch": 3, "fov": 70, "sky": { "time": "21:00", "weather": "rain" } },
+    { "name": "high-aerial-night", "pos": [316, 280, 1050], "yaw": 320, "pitch": -12, "fov": 70, "night": true },
+    { "name": "drive-chase", "drive": { "route": [[-400, -262], [-50, -312], [450, -165], [545, -140], [480, 150]], "seed": 2, "car": "sedan", "tint": [0.13, 0.19, 0.36], "camera": "chase", "from": 20 } }
+  ],
+  "shibuya": [
+    { "name": "high-aerial", "pos": [226, 260, 1382], "yaw": 352, "pitch": -12, "fov": 70 },
+    { "name": "street-scramble", "pos": [-62, 1.7, 756], "yaw": 340, "pitch": 3, "fov": 70 },
+    { "name": "street-scramble-night", "pos": [-62, 1.7, 756], "yaw": 340, "pitch": 3, "fov": 70, "night": true },
+    { "name": "park-trees", "pos": [150, 60, 350], "yaw": 325, "pitch": -12, "fov": 70 }
+  ],
+  "marunouchi": [
+    { "name": "high-aerial", "pos": [949, 280, 1216], "yaw": 325, "pitch": -12, "fov": 70 },
+    { "name": "street-station", "pos": [180, 1.7, -240], "yaw": 270, "pitch": 4, "fov": 70 },
+    { "name": "street-ginza-night", "pos": [93, 1.7, 900], "yaw": 330, "pitch": 3, "fov": 70, "night": true }
+  ],
+  "asakusa": [
+    { "name": "high-aerial", "pos": [-949, 300, 1050], "yaw": 40, "pitch": -12, "fov": 70 },
+    { "name": "street-kaminarimon", "pos": [-599, 1.7, 20], "yaw": 0, "pitch": 3, "fov": 70 }
+  ],
+  "tower": [
+    { "name": "high-aerial", "pos": [-633, 300, 1105], "yaw": 50, "pitch": -12, "fov": 70 }
+  ]
+}

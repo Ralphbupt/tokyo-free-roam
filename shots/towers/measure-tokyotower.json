@@ -1,0 +1,135 @@
+[
+ {
+  "name": "m-build",
+  "run": "import('/src/towers.js').then(m => { const r = []; for (const id of m.TOWER_IDS) { const t0 = performance.now(); const g = m.buildTower(id); r.push(id + ' build ' + (performance.now() - t0).toFixed(0) + ' ms, ' + g.children[0].geometry.index.count / 3 + ' tris'); } return 'page ready at ' + performance.now().toFixed(0) + ' ms (upper bound); ' + r.join('; '); })",
+  "bench": true,
+  "pos": [
+   196,
+   150,
+   862
+  ],
+  "yaw": 21,
+  "pitch": 1,
+  "fov": 45
+ },
+ {
+  "name": "m-with-a",
+  "bench": true,
+  "pos": [
+   196,
+   150,
+   862
+  ],
+  "yaw": 21,
+  "pitch": 1,
+  "fov": 45
+ },
+ {
+  "name": "m-with-d",
+  "bench": true,
+  "pos": [
+   416,
+   150,
+   286
+  ],
+  "yaw": 22,
+  "pitch": 0,
+  "fov": 60
+ },
+ {
+  "name": "m-with-f",
+  "bench": true,
+  "pos": [
+   -1300,
+   120,
+   400
+  ],
+  "yaw": 84,
+  "pitch": 3,
+  "fov": 45
+ },
+ {
+  "name": "m-hide",
+  "run": "window.__game.towers.forEach(t => t.visible = false), 'hidden'",
+  "bench": true,
+  "pos": [
+   196,
+   150,
+   862
+  ],
+  "yaw": 21,
+  "pitch": 1,
+  "fov": 45
+ },
+ {
+  "name": "m-without-d",
+  "bench": true,
+  "pos": [
+   416,
+   150,
+   286
+  ],
+  "yaw": 22,
+  "pitch": 0,
+  "fov": 60
+ },
+ {
+  "name": "m-without-f",
+  "bench": true,
+  "pos": [
+   -1300,
+   120,
+   400
+  ],
+  "yaw": 84,
+  "pitch": 3,
+  "fov": 45
+ },
+ {
+  "name": "far-a",
+  "run": "window.__game.towers.forEach(t => t.visible = true); import('/src/towers.js').then(m => { window.__game.towers.forEach(t => { t.children[0].geometry = m.towerGeometry(t.name, { detail: 'far' }); }); return 'far'; })",
+  "pos": [
+   196,
+   150,
+   862
+  ],
+  "yaw": 21,
+  "pitch": 1,
+  "fov": 45
+ },
+ {
+  "name": "far-f",
+  "pos": [
+   -1300,
+   120,
+   400
+  ],
+  "yaw": 84,
+  "pitch": 3,
+  "fov": 45
+ },
+ {
+  "name": "m-far-f",
+  "bench": true,
+  "pos": [
+   -1300,
+   120,
+   400
+  ],
+  "yaw": 84,
+  "pitch": 3,
+  "fov": 45
+ },
+ {
+  "name": "far-a-night",
+  "night": true,
+  "pos": [
+   196,
+   150,
+   862
+  ],
+  "yaw": 21,
+  "pitch": 1,
+  "fov": 45
+ }
+]

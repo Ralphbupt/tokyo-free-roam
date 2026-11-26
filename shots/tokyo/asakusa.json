@@ -1,0 +1,45 @@
+{
+ "version": 1,
+ "area": "asakusa",
+ "shots": [
+  {
+   "name": "sumida-skytree",
+   "duration": 7,
+   "ease": "linear",
+   "keys": [
+    {
+     "pos": [
+      -600,
+      45,
+      380
+     ],
+     "yaw": 1.1868238913561449,
+     "pitch": 0.043633231299858154,
+     "fov": 55
+    },
+    {
+     "pos": [
+      -470,
+      90,
+      240
+     ],
+     "yaw": 1.2915436464758039,
+     "pitch": 0.08726646259971646,
+     "fov": 55
+    },
+    {
+     "pos": [
+      -370,
+      140,
+      150
+     ],
+     "yaw": 1.396263401595463,
+     "pitch": 0.12217304763960311,
+     "fov": 55
+    }
+   ],
+   "intent": "Dusk on the Sumida: up the river past the bridges and Asakusa toward Skytree, rising as it fills the frame.",
+   "night": 0.55
+  }
+ ]
+}

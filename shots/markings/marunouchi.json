@@ -1,0 +1,6 @@
+[
+  { "name": "m1-junction-top", "pos": [22, 70, -102], "yaw": 0, "pitch": -88, "fov": 60 },
+  { "name": "m2-avenue", "pos": [600, 30, -380], "yaw": 330, "pitch": -25, "fov": 60 },
+  { "name": "m3-air", "pos": [200, 180, 200], "yaw": 340, "pitch": -35, "fov": 55 },
+  { "name": "m4-night", "pos": [22, 40, -40], "yaw": 0, "pitch": -40, "fov": 60, "night": true }
+]
