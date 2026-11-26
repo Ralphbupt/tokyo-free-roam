@@ -112,6 +112,10 @@ function profileRow() {
   tx(label, () => t({ offline: 'start.nick.offline', solo: 'start.nick.solo', online: online.signedIn ? 'start.nick.account' : 'start.nick' }[onlineMode()]));
   const dots = document.createElement('span');
   dots.className = 'ss-dots';
+  const dotsLabel = document.createElement('span');
+  dotsLabel.style.cssText = 'opacity:.75;font-size:12px;margin-right:6px;align-self:center';
+  tx(dotsLabel, () => t('start.colour.label'));
+  dots.append(dotsLabel);
   COLOURS.forEach((c, i) => {
     const b = document.createElement('button');
     b.type = 'button';
