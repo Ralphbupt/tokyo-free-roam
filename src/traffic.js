@@ -57,6 +57,9 @@ export class RoadGraph {
     if (len < 1) return;
     const a = node(pts[0], pts[1]), b = node(pts[3 * count - 3], pts[3 * count - 2]);
     const e = { id: this.edges.length, pts, cum, len, w: r.w, cls: r.c, lanes: r.l || 1, oneway: !!r.o, elevated, name: r.n };
+    // a street whose lanes would run a car into a wall (where OSM's line and PLATEAU's buildings disagree more
+    // than tools/road-fit.mjs could narrow it): the traffic keeps out of it
+    if (r.t) e.tight = true;
     // how the width is shared out between parking and lanes (road-layout.js, as the road paint does it)
     e.layout = roadLayout(e.w, e.lanes, e.oneway, e.cls);
     e.fwd = { id: e.id * 2, edge: e, forward: true, from: a, to: b, cars: [] };
@@ -174,7 +177,7 @@ export class Traffic {
     const cell = g.cells.get(Math.floor((focus.x + Math.cos(ang) * r) / GRID) * 4096 + Math.floor((focus.z + Math.sin(ang) * r) / GRID));
     if (!cell) return;
     const e = cell[Math.floor(this._rnd() * cell.length)];
-    if (e.len < 24) return;
+    if (e.len < 24 || e.tight) return;
     const de = e.rev && this._rnd() < 0.5 ? e.rev : e.fwd;
     const lane = Math.floor(this._rnd() * g.laneCount(e));
     const s = 9 + this._rnd() * (e.len - 18);
@@ -196,7 +199,10 @@ export class Traffic {
 
   _next(c) {
     const node = c.de.to;
-    let options = node.out.filter((d) => d.edge !== c.de.edge);
+    // not back the way it came, unless it must; and into a tight street (see RoadGraph) only if nothing else is left
+    let options = node.out.filter((d) => d.edge !== c.de.edge && !d.edge.tight);
+    if (!options.length) options = node.out.filter((d) => !d.edge.tight);
+    if (!options.length) options = node.out.filter((d) => d.edge !== c.de.edge);
     if (!options.length) options = node.out;
     if (!options.length) return null;
     this.graph.pose(c.de, c.de.edge.len, 0, tmp);

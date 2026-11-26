@@ -3,6 +3,13 @@
 //     ground-level carriageway (any vehicle road, service lanes included), on a crossing, or in a junction box
 //   - parked cars within 5 m of a junction or a crossing, or overlapping a piece of furniture
 //   - runs of neighbouring parked cars of the same type and colour
+//   - against the buildings (outlines standing on the ground, and the PLATEAU LOD2 footprints from
+//     data/raw/<area>/lod2.json where downloaded): parked cars overlapping one (with 0.3 m to spare),
+//     furniture and trees standing in one, ground-level carriageway segments with a wall inside their drawn
+//     half-width (how many, how deep; those whose centre line runs into a building counted apart, as no
+//     width can fix them), crossings drawn under a building, and traffic lanes (a car's half-width either
+//     side of each lane's middle) running into one, leaving out the streets tools/road-fit.mjs marked too
+//     tight for traffic (counted apart)
 //   node tools/audit-street.mjs [area ...]          (default: all five)   --list  prints each case
 import { readFile } from 'node:fs/promises';
 import { planStreet, parkedCars, FOOTPRINT } from '../src/street-furniture.js';
@@ -11,6 +18,8 @@ import { RoadGraph } from '../src/traffic.js';
 import { CAR_TYPES } from '../src/cars.js';
 import * as THREE from 'three';
 import { buildCity } from '../src/city.js';
+import { Colliders } from '../src/collide.js';
+import { SolidIndex } from './road-fit.mjs';
 
 const areas = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const list = process.argv.includes('--list');
@@ -114,7 +123,65 @@ for (const area of areas.length ? areas : ['shibuya', 'shinjuku', 'marunouchi', 
     if (same(c, p)) { same2++; if (same(p, q)) same3++; }
   });
   const kerbN = parked.filter((c) => !lotSet.has(c)).length;
+  // ---- against the buildings
+  const lod2 = await readFile(`data/raw/${area}/lod2.json`, 'utf8').then(JSON.parse, () => null);
+  const solidRings = city.buildings.filter((b) => (b.m || 0) < 2).map((b) => b.p).concat((lod2?.buildings || []).map((L) => L.ft));
+  const solids = new Colliders(solidRings.map((p) => ({ p, h: 1e4 })));
+  const sidx = new SolidIndex(solidRings);
+  const B = { cars: 0, furniture: 0, trees: 0, segs: 0, deep: 0, max: 0, through: 0, crossings: 0, lanes: 0, laneEdges: 0, tight: 0 };
+  const bcases = [];
+  for (const c of parked) {
+    const [len, wid] = [CAR_TYPES[c.type]?.len || 4.6, CAR_TYPES[c.type]?.w || 1.9];
+    if (solids.hitBox(c.x, c.z, c.h, len / 2 + 0.3, wid / 2 + 0.3, 0, 2)) { B.cars++; bcases.push(`car ${c.type} in a building at ${c.x.toFixed(1)}, ${c.z.toFixed(1)} h ${c.h.toFixed(2)}`); }
+  }
+  for (const [kind, fr] of Object.entries(FOOTPRINT))
+    for (const it of plan[kind]?.items || []) {
+      if (it.hidden || (it.y || 0) > 0.3) continue;
+      // (vending machines stand with their backs to a wall by design: only their front edge, where they stand, counts)
+      if (solids.hit(it.x, it.z, 0, 2, kind === 'vending' ? 0.1 : fr)) { B.furniture++; bcases.push(`${kind} in a building at ${it.x.toFixed(1)}, ${it.z.toFixed(1)}`); }
+    }
+  for (let i = 0; i + 2 < city.trees.length; i += 3)
+    if (solids.hitPoint(city.trees[i], city.trees[i + 1], 0, 2)) { B.trees++; if (list) bcases.push(`tree in a building at ${city.trees[i]}, ${city.trees[i + 1]}`); }
+  for (const r of city.roads) {
+    if (r.k === 1 || r.y) continue;
+    for (let i = 0; i + 3 < r.p.length; i += 2) {
+      // (a ribbon ends square at its first and last points: a wall beyond them is not on it)
+      const q = sidx.room(r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], r.w / 2, i === 0, i + 4 >= r.p.length);
+      if (r.k === 2) { if (q.crossed || q.free < r.w / 2 - 0.05) { B.crossings++; bcases.push(`crossing under a building at ${((r.p[i] + r.p[i + 2]) / 2).toFixed(1)}, ${((r.p[i + 1] + r.p[i + 3]) / 2).toFixed(1)}`); } continue; }
+      if (q.crossed) B.through++;
+      const depth = r.w / 2 - q.free;
+      if (depth > 0.05) {
+        B.segs++;
+        if (depth > 1.5) B.deep++;
+        B.max = Math.max(B.max, depth);
+        if (list && depth > 0.5) bcases.push(`carriageway c${r.c} w${r.w} has a wall ${depth.toFixed(1)} m inside at ${((r.p[i] + r.p[i + 2]) / 2).toFixed(1)}, ${((r.p[i + 1] + r.p[i + 3]) / 2).toFixed(1)}${r.n ? ' ' + r.n : ''}`);
+      }
+    }
+  }
+  {
+    const pose = { x: 0, z: 0, h: 0 };
+    for (const e of graph.edges) {
+      if (e.elevated) continue;
+      if (e.tight) { B.tight++; continue; } // (marked by tools/road-fit.mjs: the traffic keeps out)
+      let hit = 0;
+      for (const de of [e.fwd, e.rev]) {
+        if (!de) continue;
+        for (let lane = 0; lane < graph.laneCount(e); lane++) {
+          const off = graph.laneOffset(e, lane, de.forward);
+          for (let s = 6; s < e.len - 6; s += 2) {
+            graph.pose(de, s, off, pose);
+            if (solids.hitBox(pose.x, pose.z, pose.h, 1.2, 0.9, 0, 2)) { hit++; break; }
+          }
+        }
+      }
+      if (hit) { B.laneEdges++; B.lanes += hit; if (list) { graph.pose(e.fwd, e.len / 2, 0, pose); bcases.push(`traffic lane through a building on ${e.name || 'a street'} near ${pose.x.toFixed(1)}, ${pose.z.toFixed(1)}`); } }
+    }
+  }
   console.log(`${area}: furniture ${total}, in a carriageway/crossing/junction ${cases.filter((s) => !s.startsWith('car')).length}`, bad,
     `| parked ${parked.length} (${kerbN} at the kerb): within 5 m of a junction ${nearJ}, of a crossing ${nearX}, on furniture ${overlap}, same as neighbour ${same2} (3 in a row ${same3})`);
+  console.log(`${area}: buildings: parked cars in one ${B.cars}, furniture in one ${B.furniture}, trees in one ${B.trees}, crossings under one ${B.crossings}` +
+    ` | carriageway segments with a wall inside ${B.segs} (deeper than 1.5 m ${B.deep}, deepest ${B.max.toFixed(1)} m), centre line into a building ${B.through}` +
+    ` | traffic lanes into one ${B.lanes} on ${B.laneEdges} edges (and ${B.tight} tight edges the traffic keeps out of)`);
   if (list) for (const s of cases) console.log('   ', s);
+  if (list || process.argv.includes('--buildings')) for (const s of bcases) console.log('   ', s);
 }
