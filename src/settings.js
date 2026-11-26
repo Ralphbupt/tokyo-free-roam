@@ -17,12 +17,13 @@
 
 import './settings.css';
 import { COLOURS, NAME_MAX } from './net-protocol.js';
-import { profile, tidyName, device } from './start-screen.js';
+import { profile, saveProfile, tidyName, device } from './start-screen.js';
+import { openFeedback, feedbackOpen, feedbackAvailable } from './feedback.js';
 import { gpuClass } from './perf.js';
 import { avatarPicker, AVATAR_STRINGS } from './avatars.js';
 import { lang as i18nLang, setLang, setLangHandler, urlLang, onLang, t as T } from './i18n.js';
 
-const VERSION = 4; // 2: separate horizontal / vertical sensitivity, camera options (look.js); 3: the language is chosen from the browser; 4: 60 frames a second unless asked otherwise
+const VERSION = 5; // 2: separate horizontal / vertical sensitivity, camera options (look.js); 3: the language is chosen from the browser; 4: 60 frames a second unless asked otherwise; 5: building and place names start hidden
 const KEY = 'tokyo-roam.settings';
 
 // ---------------------------------------------------------------- strings
@@ -110,7 +111,8 @@ const GRAPHICS = {
   ultra: { scale: 1, samples: 4, dynamic: false, bloom: 1, far: true, traffic: 1.3, shadows: true, wires: true, farRange: 0, maxPixels: 8.3e6, minPixels: 0.9e6 },
 };
 // the first preset: by the device, and the graphics card's kind (perf.js; integrated cards start at medium)
-const autoPreset = () => (device.lowEnd ? (device.small || device.touchOnly ? 'low' : 'medium') : { integrated: 'medium', software: 'perf' }[gpuClass()] || 'high');
+// (phones and tablets, in Tour mode, start in Performance: the player's own choice, once made, is kept)
+const autoPreset = () => (device.touchOnly ? 'perf' : device.lowEnd ? (device.small ? 'low' : 'medium') : { integrated: 'medium', software: 'perf' }[gpuClass()] || 'high');
 // a preset chosen for the player (main.js steps it down once on a first visit if even the lowest picture is slow)
 export function setPreset(p) {
   if (!GRAPHICS[p]) return;
@@ -128,7 +130,7 @@ function defaults() {
     },
     graphics: { preset, ...GRAPHICS[preset], fov: 70, fpsCap: 60, showFps: true },
     audio: { master: 1, muteUnfocused: true },
-    game: { units: 'kmh', sharedTime: true, names: true, labels: true, festival: true, nameReach: 600, hud: true, shake: 1, timeMode: 'real', timeSpeed: 1, weather: 'real', clock: true }, // shake: camera shake on impacts, 0..1; timeMode…clock: the sky (sky.js, via main.js)
+    game: { units: 'kmh', sharedTime: true, names: true, labels: false, festival: true, nameReach: 600, hud: true, shake: 1, timeMode: 'real', timeSpeed: 1, weather: 'real', clock: true }, // shake: camera shake on impacts, 0..1; timeMode…clock: the sky (sky.js, via main.js)
   };
 }
 // stored settings over the defaults, one level deep, so options added later get their default values
@@ -146,6 +148,8 @@ function merge(base, saved) {
   if ((saved.v || 1) < 3) out.lang = base.lang;
   // before version 4 the frame rate had no cap (120 a second on a fast screen, fans at full): 60 unless one was chosen
   if ((saved.v || 1) < 4 && !out.graphics.fpsCap) out.graphics.fpsCap = 60;
+  // before version 5 the names over buildings and places were on from the start: off until asked for
+  if ((saved.v || 1) < 5) out.game.labels = false;
   out.v = VERSION;
   return out;
 }
@@ -349,7 +353,7 @@ export function closeSettings() {
   menu.dispatchEvent(new Event('close'));
 }
 export const settingsOpen = () => !!menu && !menu.hidden;
-window.addEventListener('tokyo:open-settings', () => openSettings());
+window.addEventListener('tokyo:open-settings', (e) => openSettings(e.detail || undefined)); // (detail: a tab, e.g. 'account')
 export function onSettingsClose(fn) {
   if (!menu) build();
   menu.addEventListener('close', fn);
@@ -359,10 +363,11 @@ function build() {
   menu = document.createElement('div');
   menu.id = 'settings';
   menu.hidden = true;
-  menu.innerHTML = '<div class="st-box"><header><h2></h2><nav class="st-tabs" role="tablist"></nav></header><div class="st-body" role="tabpanel"></div><footer><p class="st-desc"></p><div class="st-actions"><button type="button" class="st-reset"></button><button type="button" class="st-close"></button></div></footer></div>';
+  menu.innerHTML = '<div class="st-box"><header><h2></h2><nav class="st-tabs" role="tablist"></nav></header><div class="st-body" role="tabpanel"></div><footer><p class="st-desc"></p><div class="st-actions"><button type="button" class="st-feedback"></button><button type="button" class="st-reset"></button><button type="button" class="st-close"></button></div></footer></div>';
   document.body.append(menu);
   for (const ev of ['click', 'mousedown', 'mouseup']) menu.addEventListener(ev, (e) => e.stopPropagation());
   menu.querySelector('.st-close').addEventListener('click', closeSettings);
+  menu.querySelector('.st-feedback').addEventListener('click', () => openFeedback({ onClose: () => menu.querySelector('.st-feedback').focus() }));
   menu.querySelector('.st-reset').addEventListener('click', () => {
     const d = defaults();
     if (tab === 'controls') current.controls = d.controls;
@@ -379,7 +384,7 @@ function build() {
   });
   // the menu's own keys (capture phase: while it is open the game sees none)
   window.addEventListener('keydown', (e) => {
-    if (!settingsOpen()) return;
+    if (!settingsOpen() || feedbackOpen()) return;
     e.stopImmediatePropagation();
     if (capture) {
       e.preventDefault();
@@ -433,6 +438,9 @@ function draw() {
   menu.querySelector('h2').textContent = t('title');
   menu.querySelector('.st-close').textContent = `${t('close')}  Esc`;
   menu.querySelector('.st-reset').textContent = t('resetTab');
+  const fb = menu.querySelector('.st-feedback');
+  fb.textContent = T('pause.feedback');
+  fb.hidden = !feedbackAvailable();
   const nav = menu.querySelector('.st-tabs');
   nav.replaceChildren(...TABS.map((k) => {
     const b = document.createElement('button');
@@ -691,31 +699,7 @@ function drawAccount(body) {
   });
   row(body, L('颜色', 'カラー', 'Colour'), L('你的提灯、剑光和车漆的颜色。', '提灯・剣の光・車の色。', 'Your lantern, sword trail and car paint.'), dots);
   const av = AVATAR_STRINGS[current.lang] || AVATAR_STRINGS.zh;
-  row(body, av.avatar, av.avatarHint, avatarPicker(p.avatar, (key) => window.dispatchEvent(new CustomEvent('tokyo:avatar', { detail: key })), current.lang, COLOURS[p.colour]));
+  row(body, av.avatar, av.avatarHint, avatarPicker(p.avatar, (key) => { saveProfile({ ...profile(), avatar: key }); window.dispatchEvent(new CustomEvent('tokyo:avatar', { detail: key })); }, current.lang, COLOURS[p.colour]));
   if (account) account(body, row, L);
 }
-
-// The pause card's buttons (shown when the mouse is released): resume, settings, change district.
-export function pauseMenu({ resume }) {
-  const card = document.querySelector('#overlay .card');
-  let bar = card.querySelector('.st-pause');
-  if (!bar) {
-    bar = document.createElement('div');
-    bar.className = 'st-pause';
-    for (const ev of ['click', 'mousedown']) bar.addEventListener(ev, (e) => e.stopPropagation());
-    card.append(bar);
-  }
-  const btn = (text, fn) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = text;
-    b.addEventListener('click', fn);
-    return b;
-  };
-  bar.replaceChildren(
-    btn(t('resume'), resume),
-    btn(t('settings'), () => openSettings()),
-    btn(t('district'), () => { const u = new URL(location.href); u.searchParams.delete('area'); location.href = u; }),
-    btn(account ? `${t('account')}…` : t('account'), () => openSettings('account')),
-  );
-}
+// (the pause menu itself is src/pause-menu.js)

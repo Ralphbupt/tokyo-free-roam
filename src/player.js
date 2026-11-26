@@ -40,6 +40,7 @@ export class Player {
     this.lookBack = false;
     this.prefs = { flyPitchMove: false, autoCentre: true, centreDelay: 2 };
     this.reverseT = 0;
+    this.autopilot = null; // (car, dt) -> input: someone else drives (src/tour.js); the keys and pad are ignored
   }
 
   // The wheel (look.js): steps > 0 = away / slower. Returns a short notice for the screen, or ''.
@@ -162,7 +163,7 @@ export class Player {
     const v = this.vehicle;
     const keys = this._axes();
     const pad = this.active ? this.pad() : null;
-    const input = pad || { f: keys.f, r: keys.r, handbrake: this.active && this.key('Space'), boost: keys.boost };
+    const input = this.autopilot ? this.autopilot(v, dt) : pad || { f: keys.f, r: keys.r, handbrake: this.active && this.key('Space'), boost: keys.boost };
     v.update(dt, input, this.colliders, this.solids ? this.solids(v) : [], this.bounds, this.surfaces, this.obstacles);
     this.speed = Math.abs(v.speed);
 

@@ -1,0 +1,30 @@
+/* Tour mode (src/tour.js): a row of big buttons at the bottom; the keyboard-only parts of the HUD go */
+body.tour #help, body.tour #prompt, body.tour #drive, body.tour .look-hint, body.tour #counts { display: none !important; }
+.tour-bar {
+  position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; gap: 6px; padding: 6px; border-radius: 14px; pointer-events: auto; max-width: calc(100vw - 20px);
+  background: rgba(12, 18, 28, 0.6); border: 1px solid rgba(255, 255, 255, 0.14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.tour-bar[hidden] { display: none; }
+.tour-bar button {
+  min-height: 40px; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07); color: #eef3fa; font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer;
+}
+.tour-bar button[hidden] { display: none; }
+.tour-bar .tour-main { background: #ffd76a; border-color: #ffd76a; color: #1a1f27; font-weight: 600; }
+.tour-hint { position: absolute; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); padding: 3px 12px; border-radius: 12px; background: rgba(10, 16, 26, 0.45); font-size: 12px; opacity: 0; pointer-events: none; animation: tour-hint 7s ease 1.5s 1 both; }
+body:not(.tour) .tour-hint { display: none; }
+@keyframes tour-hint { 0% { opacity: 0; } 10%, 75% { opacity: 0.85; } 100% { opacity: 0; } }
+@media (max-width: 520px) {
+  .tour-bar { gap: 4px; padding: 5px; }
+  .tour-bar button { padding: 8px 10px; font-size: 13px; }
+}
+/* a phone in Tour mode: only what helps the ride (the title, Tokyo's time, the language, who is online) */
+@media (max-width: 600px) {
+  body.tour #status, body.tour #minimap, body.tour #brand-sub { display: none !important; }
+  body.tour #brand { max-width: calc(100vw - 28px); padding: 8px 12px; }
+  body.tour .mp-hud { top: auto; bottom: calc(132px + env(safe-area-inset-bottom)); left: 10px; }
+  body.tour #attribution { left: 8px; right: 8px; bottom: 4px; text-align: center; font-size: 9px; line-height: 1.35; }
+  .tour-bar { bottom: calc(52px + env(safe-area-inset-bottom)); }
+  .tour-hint { bottom: calc(112px + env(safe-area-inset-bottom)); }
+}

@@ -28,13 +28,13 @@
 .st-slider input { flex: 1; accent-color: #ffd76a; }
 .st-slider output { min-width: 4em; text-align: right; font-variant-numeric: tabular-nums; opacity: 0.8; }
 .st-toggle { width: 18px; height: 18px; accent-color: #ffd76a; justify-self: start; }
-#settings select, #settings input[type='text'], #settings .st-body button, .st-pause button, .st-actions button {
+#settings select, #settings input[type='text'], #settings .st-body button, .st-actions button {
   background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; font-size: 13px;
   border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 8px; padding: 6px 12px; cursor: pointer;
 }
 #settings select option { background: #1a2230; }
 #settings input[type='text'] { cursor: text; width: 14em; }
-#settings .st-body button:hover, .st-pause button:hover, .st-actions button:hover { background: rgba(255, 255, 255, 0.16); }
+#settings .st-body button:hover, .st-actions button:hover { background: rgba(255, 255, 255, 0.16); }
 .st-buttons { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .st-col { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .st-msg { color: #ffe2a8; min-height: 1em; }
@@ -53,7 +53,7 @@
 .st-box footer { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 12px 22px; border-top: 1px solid rgba(255, 255, 255, 0.1); background: rgba(0, 0, 0, 0.18); }
 .st-desc { margin: 0; font-size: 13px; opacity: 0.78; min-height: 1.3em; flex: 1; }
 .st-actions { display: flex; gap: 8px; }
-.st-pause { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
+.st-actions .st-feedback { margin-right: 8px; }
 @media (max-width: 640px) {
   .st-row { grid-template-columns: 1fr; gap: 6px; }
   .st-keyhead, .st-keyrow { grid-template-columns: 1fr 6em 6em; }

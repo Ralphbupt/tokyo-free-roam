@@ -5,6 +5,9 @@
 // Binary frames carry poses: little-endian, read with DataView, no alignment assumed.
 
 export const PROTOCOL_VERSION = 1;
+// close code: the server lets only signed-in players into rooms (REQUIRE_AUTH); sent after {"t":"denied","why":"signin"}.
+// Clients stay solo and do not reconnect until the player signs in.
+export const CLOSE_SIGNIN = 4006;
 
 export const OP_POSE = 1; // client -> server, one pose
 export const OP_SNAP = 2; // server -> client, the poses that changed since the last snapshot
