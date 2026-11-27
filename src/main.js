@@ -33,6 +33,7 @@ import { sunTimes } from './astro.js';
 import { DATASETS, datasetOf, frameOf, offsetIn, boxIn, inBox, boxDistance, latLonOf } from './datasets.js';
 import { District, worldColliders, worldSurfaces, worldObstacles } from './district.js';
 import { TileStream, loadTileIndex, tileDatasets, farTileBoxes, districtCost } from './tiles.js'; // the 1 km tiles between the districts
+import { WORLD } from './world-frame.js';
 import { Fader } from './fade.js'; // what streams in dissolves in
 // online play, start screen, settings and sign-in (all optional: see docs/PROTOCOL.md)
 import { device, chooseArea, trackedFetch, fetchBinary, showReady } from './start-screen.js';
@@ -1004,7 +1005,7 @@ function setCurrent(d, { quiet = false } = {}) {
   traffic = d.traffic;
   areaKey = d.key;
   if (quiet) return;
-  nav.setCity(d.city, d.graph, d.group);
+  nav.setCity(d.city, d.graph, d.group, d.offset);
   useTransit(d);
   if (festival) festival.area = d.key;
   mp?.setArea(d.key, d.offset);
@@ -1165,6 +1166,38 @@ function streamWorld(dt) {
   }
   loadDistrict(want);
 }
+// What the maps (nav.js) need of the world: every district's and the tiles' files for the map's pieces and the
+// railway network (map-engine.js), in this session's metres; where a destination may be; and the way to
+// another district where none stream (phones and tablets: the page reloads there, with the destination).
+function mapWorld() {
+  const at = (ds) => ({ ...offsetIn(wframe, ds), box: boxIn(wframe, ds) });
+  const tilesOn = !new URLSearchParams(location.search).has('notiles');
+  return {
+    init: {
+      t: 'init',
+      home: areaKey,
+      far: { url: `/cities/${areaKey}.far.json`, ox: 0, oz: 0 }, // (the first district's frame is the session's)
+      districts: DATASETS.map((ds) => { const o = at(ds); return { key: ds.key, url: `/cities/${ds.key}.json`, ox: o.x, oz: o.z, box: o.box }; }),
+      // (the tiles placed by the world frame's plain shift: within a metre of where tiles.js puts them)
+      tiles: tilesOn ? { index: '/tiles/v1/index.json', shift: offsetIn(wframe, WORLD) } : null,
+      transit: DATASETS.map((ds) => { const o = at(ds); return { url: `/cities/${ds.key}.transit.json`, ox: o.x, oz: o.z, box: o.box }; }),
+    },
+    districts: DATASETS.map((ds) => ({ key: ds.key, box: boxIn(wframe, ds) })),
+    shown: () => shownList(),
+    canGo: (x, z) => {
+      if (STREAMING) return inBox(worldBounds(), x, z, 1700) ? 'ok' : 'far'; // (player.js: bounds + 1.8 km)
+      if (inBox(current.box, x, z)) return 'ok';
+      const ds = DATASETS.find((q) => inBox(boxIn(wframe, q), x, z));
+      return ds ? { district: ds.key } : 'notile';
+    },
+    switchTo: (key, x, z) => {
+      const o = offsetIn(wframe, datasetOf(key)), u = new URL(location.href);
+      u.searchParams.set('area', key);
+      u.searchParams.set('dest', `${(x - o.x).toFixed(1)},${(z - o.z).toFixed(1)}`);
+      location.href = u;
+    },
+  };
+}
 // What showfx.js placeDrones needs of a district (its towers and tall buildings), in world metres.
 function worldView(d) {
   const o = d.offset, sh = (p) => p.map((v, i) => v + (i % 2 ? o.z : o.x));
@@ -1271,7 +1304,8 @@ async function boot() {
   festRow.innerHTML = '<i></i><b style="white-space:normal;overflow:visible;text-overflow:clip"></b>';
   tx(festRow.firstChild, () => t('fest.label')); // (i18n.js)
   $('status').append(festRow);
-  nav = new Nav(city, graph, first.group);
+  nav = new Nav(city, graph, first.group, mapWorld());
+  nav.destFromUrl(); // (a destination chosen on another district's map: Nav.choose, mapWorld switchTo)
   labels = new Labels(null, $('hud'));
   for (const d of shownList()) labels.addSet(d.key, d.city.places, d.offset);
   labels.enabled = settings().game?.labels !== false;
@@ -1455,7 +1489,7 @@ async function boot() {
 }
 
 frame();
-window.__build = '2026-11-28.3'; // changing this changes the bundle's file name (see docs: a bad cached copy of a hashed file can only be escaped by a new name)
+window.__build = '2026-11-28.4'; // changing this changes the bundle's file name (see docs: a bad cached copy of a hashed file can only be escaped by a new name)
 boot().catch((err) => {
   console.error(err);
   showCard(['failed', String(err.message || err)]);

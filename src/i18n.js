@@ -48,7 +48,7 @@ const S = {
   'start.nick.account': ['昵称（账号）', 'ニックネーム（アカウント）', 'Nickname (account)'],
   'start.signin': ['登录', 'ログイン', 'Sign in'],
   'start.feedback': ['反馈', 'フィードバック', 'Feedback'],
-  'start.touch': ['手机和平板上用手指飞行：左手拇指推摇杆前进，右边拖动画面四处看，按钮上升和下降。搜索或线路图点一下就能飞过去；只想看风景就点「自动观光」。', 'スマホやタブレットでは指で飛べます。左の親指でスティックを倒して進み、右側をドラッグして見回し、ボタンで上昇・下降。検索や路線図で選んだ場所へは自動で飛んでいきます。眺めるだけなら「自動観光」を。', 'On phones and tablets you fly with your fingers: left thumb on the stick to move, drag on the right to look, buttons to climb and sink. Pick a place in search or on the rail map and you fly there; or just watch with Auto tour.'],
+  'start.touch': ['手机和平板上用手指飞行：左手拇指推摇杆前进，右边拖动画面四处看，按钮上升和下降。搜索或在地图上点一下就能飞过去；只想看风景就点「自动观光」。', 'スマホやタブレットでは指で飛べます。左の親指でスティックを倒して進み、右側をドラッグして見回し、ボタンで上昇・下降。検索や地図で選んだ場所へは自動で飛んでいきます。眺めるだけなら「自動観光」を。', 'On phones and tablets you fly with your fingers: left thumb on the stick to move, drag on the right to look, buttons to climb and sink. Pick a place in search or on the map and you fly there; or just watch with Auto tour.'],
   'start.tour': ['步行和飞行需要键盘和鼠标。这里是观光模式：坐上一辆自动驾驶的车逛街，拖动画面四处看，也可以切到空中俯瞰。', '散歩・飛行にはキーボードとマウスが必要です。ここは観光モードです。自動運転の車で街をめぐり、ドラッグで見回し、空からの眺めにも切り替えられます。', 'Walking and flying need a keyboard and mouse. This is Tour mode: ride a self-driving car around the district, drag to look around, or switch to a view from the air.'],
   'ready.tour': ['点击开始观光', 'タップで観光スタート', 'Tap to start the tour'],
   'ready.touch': ['点一下开始飞行', 'タップで飛行スタート', 'Tap to start flying'],
@@ -128,7 +128,7 @@ const S = {
   // ---- touch flight (src/touch.js): phones and tablets
   'touch.menu': ['菜单', 'メニュー', 'Menu'],
   'touch.search': ['搜索', '検索', 'Search'],
-  'touch.map': ['线路图', '路線図', 'Rail map'],
+  'touch.map': ['地图', '地図', 'Map'],
   'touch.tour': ['自动观光', '自動観光', 'Auto tour'],
   'touch.up': ['上升', '上昇', 'Climb'],
   'touch.down': ['下降', '下降', 'Sink'],
@@ -136,7 +136,7 @@ const S = {
   'touch.hint.move': ['左手拇指：推动飞行，推出圈外加速', '左の親指：倒して飛ぶ・輪の外まで倒すと加速', 'Left thumb: push to fly, past the ring to speed up'],
   'touch.hint.look': ['右边拖动：四处看', '右側をドラッグ：見回す', 'Drag on the right: look around'],
   'touch.hint.updown': ['按住上升 / 下降', '押し続けて上昇・下降', 'Hold to climb / sink'],
-  'touch.hint.find': ['搜索地点或打开线路图，点一下就飞过去', '場所を検索するか路線図で選ぶと、そこへ飛んでいきます', 'Search a place or pick a station on the map to fly there'],
+  'touch.hint.find': ['搜索地点或在地图上点一下，就飞过去', '場所を検索するか地図で選ぶと、そこへ飛んでいきます', 'Search a place or tap the map to fly there'],
   // ---- HUD
   'hud.mode': ['模式', 'モード', 'Mode'],
   'hud.pos': ['位置', '位置', 'Position'],
@@ -190,10 +190,28 @@ const S = {
   'search.go': ['设为目的地', '目的地に設定', 'set as destination'],
   'search.cancel': ['取消', 'キャンセル', 'cancel'],
   // ---- the big map (T) and the railway and subway lines (nav.js, transit.js)
-  'map.title': ['铁路和地铁', '鉄道と地下鉄', 'Rail and subway'],
+  'map.title': ['东京地图', '東京マップ', 'Tokyo map'],
+  'map.lines': ['铁路和地铁', '鉄道と地下鉄', 'Rail and subway'],
   'map.city': ['在城市中显示线路和车站（飞行时）', '街の中にも路線と駅を表示（飛行中）', 'Show lines and stations in the city (when flying)'],
-  'map.hint': ['点击车站设为目的地 · {key} 或 Esc 关闭', '駅をクリックで目的地に設定 · {key} か Esc で閉じる', 'Click a station to go there · {key} or Esc to close'],
+  'map.hint': ['点击地图任意处设为目的地（靠近车站时选车站）· 拖动移动 · 滚轮缩放 · 点线路名突出显示 · {key} 或 Esc 关闭', '地図をクリックで目的地に設定（駅の近くなら駅）· ドラッグで移動 · ホイールで拡大縮小 · 路線名で強調表示 · {key} か Esc で閉じる', 'Click anywhere to set a destination (near a station: the station) · drag to move · scroll to zoom · pick a line to pick it out · {key} or Esc to close'],
   'map.hint.plain': ['{key} 或 Esc 关闭', '{key} か Esc で閉じる', '{key} or Esc to close'],
+  'map.g.metro': ['东京地铁', '東京メトロ', 'Tokyo Metro'],
+  'map.g.toei': ['都营地铁', '都営地下鉄', 'Toei Subway'],
+  'map.g.jr': ['JR', 'JR', 'JR'],
+  'map.g.other': ['其他铁路', 'その他の鉄道', 'Other railways'],
+  'map.zoomin': ['放大', '拡大', 'Zoom in'],
+  'map.zoomout': ['缩小', '縮小', 'Zoom out'],
+  'map.recenter': ['回到我的位置', '現在地に戻る', 'Back to where I am'],
+  'map.pin': ['{area}·地图选点', '{area}・地図の地点', 'Map pin · {area}'],
+  'map.pin.plain': ['地图选点', '地図の地点', 'Map pin'],
+  'map.switch': ['{name}在{area}。要切换到那个街区吗？页面会重新加载。', '{name}は{area}にあります。その街区に切り替えますか？ページを再読み込みします。', '{name} is in {area}. Switch to that district? The page reloads.'],
+  'map.switch.go': ['切换街区', '街区を切り替える', 'Switch district'],
+  'map.notile': ['街区之间的街道只在电脑上加载。在这台设备上可以去五个街区。', '街区のあいだの街はパソコンでのみ読み込まれます。この端末では5つの街区に行けます。', 'The streets between the districts load only on a computer. On this device you can visit the five districts.'],
+  'map.toofar': ['太远了：只能飞到街区和它们之间的地方', '遠すぎます：街区とそのあいだの地域にだけ飛べます', 'Too far: you can only fly over the districts and the land between them'],
+  'map.ok': ['好', 'OK', 'OK'],
+  'map.cancel': ['取消', 'キャンセル', 'Cancel'],
+  'r.kanda': ['神田·秋叶原·上野', '神田・秋葉原・上野', 'Kanda · Akihabara · Ueno'],
+  'r.aoyama': ['青山·外苑', '青山・外苑', 'Aoyama · Gaien'],
   'nav.arrived': ['已到达 {name}', '{name} に到着', 'Arrived at {name}'],
   'list.sep': ['、', '、', ', '],
   // ---- sky and weather (sky.js)
@@ -225,7 +243,7 @@ const S = {
   'guide.move': ['{0}{1}{2}{3} 移动 · 鼠标转视角，朝哪看就往哪飞', '{0}{1}{2}{3} で移動・マウスで視点。見ている方向へ飛びます', '{0}{1}{2}{3} to move, the mouse to look. You fly where you look'],
   'guide.fly': ['{0} 落地步行，再按一次起飞', '{0} で着地して歩く。もう一度押すと飛び立ちます', '{0} to land and walk, again to take off'],
   'guide.search': ['{0} 搜索地点或车站，设为目的地', '{0} で場所や駅を探して目的地に', '{0} to find a place or station to head for'],
-  'guide.map': ['{0} 打开铁路和地铁地图', '{0} で鉄道・地下鉄の路線図', '{0} for the rail and subway map'],
+  'guide.map': ['{0} 打开东京地图（含铁路和地铁）', '{0} で東京の地図（鉄道・地下鉄つき）', '{0} for the map of Tokyo, with the rail and subway lines'],
   'guide.menu': ['{0} 菜单和设置 · {1} 全部按键', '{0} でメニューと設定・{1} でキー一覧', '{0} for the menu and settings, {1} for all keys'],
   'guide.skip': ['跳过', 'スキップ', 'Skip'],
   // ---- online (net.js, multiplayer.js, net-hud.js)
@@ -269,6 +287,15 @@ export function t(key, vars) {
 }
 export const L = (zh, ja, en) => [zh, ja, en][I[current]] ?? zh;
 export const has = (key) => key in S;
+// a string in every language at once ({ zh, ja, en }), for something that keeps its name (a map pin);
+// vars may hold keys of this table, said in the same language
+export function tAll(key, vars = {}) {
+  const out = {};
+  LANGS.forEach((l, i) => {
+    out[l] = (S[key]?.[i] ?? key).replace(/\{(\w+)\}/g, (_, k) => (S[vars[k]] ? S[vars[k]][i] : vars[k] ?? ''));
+  });
+  return out;
+}
 export const stringCount = () => Object.keys(S).length;
 export const allStrings = () => S;
 
