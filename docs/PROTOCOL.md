@@ -20,8 +20,8 @@ The HTTP API base is the room URL with `ws`→`http` and the trailing `/ws` remo
 | Path | |
 | --- | --- |
 | `GET /health` | optional: liveness for monitoring. |
-| `GET /api/status` | `{ multiplayer: bool, areas: [..], auth: { google: "<public OAuth client id or empty>", mock: bool }, requireAuth: bool, feedback: bool }`. `multiplayer:false` = kill switch: the client stays offline without opening a socket. `requireAuth:true` = only signed-in players may join rooms: a client without a session stays solo (and says why) instead of connecting. `feedback`: whether `POST /api/feedback` is available. CORS-enabled. |
-| `GET /ws?area=<district>&shard=<0..15>` | WebSocket upgrade into one room. Districts: `shibuya shinjuku tower marunouchi asakusa`. |
+| `GET /api/status` | `{ multiplayer: bool, areas: [..], auth: { google: "<public OAuth client id or empty>", mock: bool }, requireAuth: bool, feedback: bool }`. `multiplayer:false` = kill switch: the client stays offline without opening a socket. `requireAuth:true` = only signed-in players may join rooms: a client without a session stays solo (and says why) instead of connecting. `feedback`: whether `POST /api/feedback` is available. A server with a world room adds `world: true`, `"world"` in `areas`, and `worldFrame: {lat0, lon0, mx, mz}` (see *World room*). CORS-enabled. |
+| `GET /ws?area=<district>&shard=<0..15>` | WebSocket upgrade into one room. Districts: `shibuya shinjuku tower marunouchi asakusa`. On a server with a world room, also `area=world`, and every district URL leads into the same world room (see *World room*). |
 | `POST /auth/google`, `POST /auth/refresh`, `GET/PUT/DELETE /me`, `GET /nick?name=` | optional accounts (below). |
 | `POST /api/feedback` | optional: a player's feedback (below). |
 
@@ -33,7 +33,7 @@ Text frames are JSON control messages; binary frames are poses. All numbers in b
 
 | Message | Notes |
 | --- | --- |
-| `{"t":"hello","v":1,"name":"…","colour":0..11,"av":0..15?,"token":"…?"}` | must be the first message (servers drop connections that do not send it within 10 s). `token`: a session from `/auth/*`; the server then uses the account's nickname and marks it verified. `av` (optional): the avatar shown on foot and on the sword, an index into the client's cast (`src/avatars.js` `PICKABLE`: 0 shiba, 1 lucky cat, 2 daruma, 3 fox mask, 4 lantern; up to `AVATAR_SLOTS` = 16); a client draws its default (the shiba) for an index it does not know. |
+| `{"t":"hello","v":1,"name":"…","colour":0..11,"av":0..15?,"token":"…?","frame":"world"?}` | `frame` (optional, world room only): `"world"` = this client's poses and event positions are in the world frame even on a district URL. Must be the first message (servers drop connections that do not send it within 10 s). `token`: a session from `/auth/*`; the server then uses the account's nickname and marks it verified. `av` (optional): the avatar shown on foot and on the sword, an index into the client's cast (`src/avatars.js` `PICKABLE`: 0 shiba, 1 lucky cat, 2 daruma, 3 fox mask, 4 lantern; up to `AVATAR_SLOTS` = 16); a client draws its default (the shiba) for an index it does not know. |
 | binary **POSE**, 28 bytes | at most ~12–16 per second, only while moving (see layout). |
 | `{"t":"ping","c":<client ms>}` | every 15 s; answered with `pong`. |
 | `{"t":"time","mode":"real\|day\|dusk\|night"}` | ask the room for a time of day (`TIME_MODES`). |
@@ -46,12 +46,13 @@ Text frames are JSON control messages; binary frames are poses. All numbers in b
 
 | Message | Notes |
 | --- | --- |
-| `{"t":"welcome","v":1,"id","name","colour","av","vf","now":<server ms>,"cap","world":{…},"players":[{id,name,colour,av,vf}]}` | then one binary SNAP with everyone's latest pose. `name` may differ from the one asked for (cleaned, or replaced if reserved). `vf:1` = signed-in name. |
-| `{"t":"join",id,name,colour,av,vf}` / `{"t":"leave",id}` | |
+| `{"t":"welcome","v":1,"id","name","colour","av","vf","now":<server ms>,"cap","world":{…},"players":[{id,name,colour,av,vf}]}` | then one binary SNAP with everyone's latest pose. `name` may differ from the one asked for (cleaned, or replaced if reserved). `vf:1` = signed-in name. A world room lists only the players near the client and adds `frame`, `online`, `aoi` (see *World room*). |
+| `{"t":"join",id,name,colour,av,vf}` / `{"t":"leave",id}` | A world room sends these when someone comes into or goes out of the client's range too; those carry `"aoi":1` (the player is still online, just far away). |
+| `{"t":"online","n":<total>,"near":<shown>}` | world room only, only to world-frame clients: the room's online total (all world shards) and how many of them this client is shown; at most every 10 s, when it changed. |
 | binary **SNAP** | poses that changed since the previous snapshot, at most ~15 per second. |
 | `{"t":"pong","c","s":<server ms>}` | clock sync: offset = s − (c + now)/2 (keep the fastest round trip). |
 | `{"t":"world","serverTime","timeMode","weather","by"}` | what the room shares besides players: the server's clock (ms), the time of day, and the weather (an object from the server's weather fetcher, or `null`; servers fetch it, browsers never call a weather API). Sent in the welcome (`world`) and whenever it changes; `busy:1` = a time request refused (too soon). The light show and fireworks set `night`. |
-| `{"t":"ev",…,"from":id}` | an event relayed (validated) to everyone, sender included. |
+| `{"t":"ev",…,"from":id}` | an event relayed (validated) to everyone, sender included. A world room relays it by distance instead (see *World room*). |
 | `{"t":"full"}` then close 4001 | room full: try `shard+1`. |
 | `{"t":"denied","why":"signin"}` then close 4006 (`CLOSE_SIGNIN`) | the server requires sign-in and the `hello` had no valid session `token`. Clients stay solo and do not retry until the player signs in. |
 
@@ -88,8 +89,26 @@ Everything below is the server's job; the client does not rely on any of it bein
 - avatar: `av` kept only if it is an integer 0 ≤ av < 16 (`AVATAR_SLOTS`); anything else (missing, a string, out of range) becomes 0. It is relayed in `welcome` (own and others') and `join`.
 - names: NFKC, letters/digits/space/`_-.·・ー` only, ≤ 16 characters; reserved words (admin, staff, 运营, 公式 …) refused; nickname of a signed-in account cannot be used by a guest. Clients render names as plain text only.
 - strikes: malformed or forbidden messages count; after 40 the connection is closed.
-- caps: players per room (50 by default), then the next shard.
+- caps: players per room (50 by default; a world room 100), then the next shard. A world room also sends one client at most 64 players (the nearest).
 - an origin allow-list for WebSocket upgrades and account writes; a kill switch.
+
+## World room (optional)
+
+A server may put the whole city into **one world room** (per shard) instead of a room per district, and show each player only the players near them. Clients written for district rooms keep working unchanged: the server translates for them.
+
+**The world frame.** Metres, +x east, +z south, y up, north-aligned like the district frames, with its origin at **35.6855 N, 139.7525 E** and one pair of metres per degree: `mx = 111320 · cos(35.6855°) = 90417.575` per degree of longitude, `mz = 110574` per degree of latitude. A point (lat, lon) is `x = (lon − 139.7525) · mx`, `z = −(lat − 35.6855) · mz`. `/api/status` repeats these as `worldFrame`; a client should check them against its own and stay on its district frame (or offline) if they differ.
+
+**Choosing the frame.** A client that connects with `area=world` (or says `"frame":"world"` in its hello) speaks the world frame: its POSEs, and the positions in its `show` (`o`) and fireworks (`a[1..3]`) events, are world coordinates, and so is everything it receives. A client on a district URL without `frame` is a *legacy* client: it speaks its district's frame (origin = the district's centre, `lat0/lon0/mx/mz` in the district's city file); the server converts its poses and event positions to the world frame (`x_w = ox + x·sx`, `z_w = oz + z·sz`, velocities scaled by the same `sx`, `sz`; y, yaw and pitch unchanged) and converts everything sent to it back. Legacy and world-frame clients see each other at the right places. The welcome's `frame` says which frame the server uses for this client.
+
+**Who is shown.** The server buckets players into 500 m cells and, about twice a second, works out who each client is shown: players within **2 km** (the client walking or driving) or **5 km** (flying), kept until 1.15 times that, and beyond that for 10 s more while within 1.5 times that (so people do not flicker at the edge); at most **64** players (the nearest; ones already shown count as half as far). A player without a pose is not shown to others, except that a legacy client counts as standing at its district's spawn until its first pose. When someone comes into range the client gets `{"t":"join",…,"aoi":1}` (no `aoi` if that player connected less than 10 s ago) followed by a SNAP with their latest pose; when they go out of range, `{"t":"leave","id","aoi":1}`. A leave without `aoi` means the player left the room. SNAPs carry only the players shown: those nearer than 500 m at the full rate, those farther on every 2nd tick, beyond 2 km on every 4th (a pose flagged rest or teleport always goes at once, and a skipped latest pose is still sent on a later tick).
+
+**Welcome.** `players` lists only the players shown at that moment (for a world-frame client usually none: it is shown people once it has sent its first pose). Added fields: `frame` (`"world"` or the district), `online` (players in all world shards), `aoi: {walk, drive, fly, out, max}` (the radii in metres, the keep factor, the cap).
+
+**Events by distance** from where they happen: horn 300 m and emote 500 m from the sender; light show and fireworks 8 km from their `o` / `a[1..3]`; other `fx` 2 km. The sender always gets its own event. The time of day and the weather (`world` messages) stay room-wide, as do the event rate limits.
+
+**Shards and caps.** `GET /ws?area=world&shard=n`; a full world room answers `full` / 4001 as before and the client tries `shard+1`. A legacy client's `area=<district>&shard=n` is the world room's shard n.
+
+What a new client sends: `GET /ws?area=world&shard=0`, `{"t":"hello","v":1,…,"frame":"world"}`, POSEs and events in world coordinates. What it should do with what it gets: treat `join`/`leave` with `aoi:1` as "came into / went out of view" (keep the name in a roster if it shows one, no toast), show `online.n` (and `online.near`) as the player count, and draw only who it has had a `join` for.
 
 ## Accounts (optional)
 
