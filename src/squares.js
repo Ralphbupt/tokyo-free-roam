@@ -66,6 +66,15 @@ const GINZA = { marunouchi: { road: /^中央通り$/, from: [528, 361], to: [-32
 
 const cache = new WeakMap();
 export function planSquares(city, street, colliders) {
+  const steps = planSquaresSteps(city, street, colliders);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+// The same in steps (a generator: each yield is a pause in the work), for a district built between frames
+// (src/district.js, through street-furniture.js planStreetSteps).
+export function* planSquaresSteps(city, street, colliders) {
   if (cache.has(city)) return cache.get(city);
   const key = city.meta.key;
   const out = { items: [], trees: [], cars: [], lights: [], stats: {} };
@@ -85,7 +94,23 @@ export function planSquares(city, street, colliders) {
         if (occ[j * W + i] === 0 || v === 1) occ[j * W + i] = v;
       }
   };
-  for (const a of city.areas) if (a.k !== 'plaza' && a.k !== 'pier') fillRing(a.p, 3, a.o);
+  // (the same as fillRing, with a pause every few columns: a river or a park can span the whole district)
+  const fillRingSteps = function* (p, v, holes = null) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
+    let work = 0;
+    for (let i = Math.max(0, ix(x0)); i <= Math.min(W - 1, ix(x1)); i++) {
+      for (let j = Math.max(0, iz(z0)); j <= Math.min(H - 1, iz(z1)); j++) {
+        const x = cx(i), z = cz(j);
+        if (!inRing(x, z, p) || holes?.some((h) => inRing(x, z, h))) continue;
+        if (occ[j * W + i] === 0 || v === 1) occ[j * W + i] = v;
+      }
+      work += (Math.min(H - 1, iz(z1)) - Math.max(0, iz(z0)) + 1) * (p.length + (holes ? holes.reduce((n, h) => n + h.length, 0) : 0));
+      if (work > 4e6) { work = 0; yield 'squares: areas'; }
+    }
+  };
+  for (const a of city.areas) if (a.k !== 'plaza' && a.k !== 'pier') yield* fillRingSteps(a.p, 3, a.o);
+  yield 'squares: areas';
   const capsule = (ax, az, bx, bz, r, v) => {
     for (let i = Math.max(0, ix(Math.min(ax, bx) - r)); i <= Math.min(W - 1, ix(Math.max(ax, bx) + r)); i++)
       for (let j = Math.max(0, iz(Math.min(az, bz) - r)); j <= Math.min(H - 1, iz(Math.max(az, bz) + r)); j++) {
@@ -94,7 +119,9 @@ export function planSquares(city, street, colliders) {
         if (Math.hypot(x - ax - dx * t, z - az - dz * t) < r) occ[j * W + i] = Math.max(occ[j * W + i] === 1 ? 1 : 0, v);
       }
   };
+  let n = 0;
   for (const r of city.roads) {
+    if (++n % 600 === 0) yield 'squares: roads';
     if (r.k === 1) continue;
     for (let i = 0; i + 3 < r.p.length; i += 2) {
       if (r.y && Math.max(r.y[i / 2], r.y[i / 2 + 1]) > 0.3) continue;
@@ -102,7 +129,13 @@ export function planSquares(city, street, colliders) {
     }
   }
   for (const t of city.rails?.t || []) for (let i = 0; i + 3 < t.p.length; i += 2) capsule(t.p[i], t.p[i + 1], t.p[i + 2], t.p[i + 3], 3.5, 4);
-  for (const bl of city.buildings) if (!(bl.m > 3)) fillRing(bl.p, 1, bl.o);
+  yield 'squares: rails';
+  n = 0;
+  for (const bl of city.buildings) {
+    if (++n % 2500 === 0) yield 'squares: buildings';
+    if (!(bl.m > 3)) fillRing(bl.p, 1, bl.o);
+  }
+  yield 'squares: buildings';
 
   // the zones to dress
   const zone = new Int32Array(W * H).fill(-1);
@@ -145,6 +178,7 @@ export function planSquares(city, street, colliders) {
     }, zt);
   }
 
+  yield 'squares: zones';
   // distance (m) from each free cell to the nearest non-free one (two-pass chamfer)
   const dist = new Float32Array(W * H);
   for (let k = 0; k < W * H; k++) dist[k] = occ[k] ? 0 : 1e6;
@@ -160,6 +194,7 @@ export function planSquares(city, street, colliders) {
       if (i < W - 1 && j > 0) d = Math.min(d, dist[k - W + 1] + D2);
       dist[k] = d;
     }
+  yield 'squares: chamfer';
   for (let j = H - 1; j >= 0; j--)
     for (let i = W - 1; i >= 0; i--) {
       const k = j * W + i;
@@ -281,6 +316,7 @@ export function planSquares(city, street, colliders) {
     for (const [x, z, yaw] of pl.benches) if (!at(x, z).occ && free(x, z, 1)) { add('bench', x, 0, z, yaw); take(x, z, 1); }
   }
 
+  yield 'squares: station';
   // ---- every zone: rows of trees round the edges, planters, benches and lamp columns between them
   const counts = { trees: 0, planters: 0, benches: 0, lamps: 0, bollards: 0 };
   for (let j = 0; j < H; j += 1)
@@ -304,6 +340,7 @@ export function planSquares(city, street, colliders) {
         else if (r < 0.72 && Math.abs(gi + gj) % 2 === 0) { add('lampColumn', x, 0, z, 0); take(x, z, 0.8); out.lights.push(x, z, 6, 0.95, 0.85, 0.66); counts.lamps++; }
       }
     }
+  yield 'squares: dressing';
   // bollards where a zone meets a carriageway, a pace apart, leaving the crossings open
   const crossings = [];
   for (const r of city.roads) if (r.k === 2) for (let i = 0; i < r.p.length; i += 2) crossings.push(r.p[i], r.p[i + 1]);
@@ -334,6 +371,7 @@ export function planSquares(city, street, colliders) {
     }
   }
 
+  yield 'squares: bollards';
   // ---- Ginza: Chuo-dori's close-set lamp columns and planters, and its shop windows' light on the pavement
   const gz = GINZA[key];
   if (gz) {

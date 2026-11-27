@@ -35,6 +35,11 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   const sword = new SelfSword(scene, COLOURS[me.colour], avatarKey(me.avatar));
   const avatars = avatarSystem(scene);
   let net = null, started = false, sendT = 0, still = 0, rested = true, lastMode = '', lastSent = null;
+  // The room is the district's (one room per district: docs/PROTOCOL.md); what goes over the wire is in that
+  // district's metres. Flying into another district switches rooms (mp.setArea): off is where that
+  // district's origin lies in the world (src/datasets.js), so world = room + off.
+  let off = { x: 0, z: 0 };
+  const toRoom = (p) => (off.x || off.z ? { ...p, x: p.x - off.x, z: p.z - off.z } : p);
   const pose = { mode: 'fly', vehicle: null, flags: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0, steer: 0 };
   const RIGS = 3, rigs = []; // the nearest remote cars, drawn in full (car-rig.js)
   const near = [];
@@ -85,7 +90,10 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       }
       ui.refresh(net?.id);
     };
-    net.onSnap = (s) => remote.receive(s, net?.id);
+    net.onSnap = (s) => {
+      if (off.x || off.z) for (const q of s.players) { q.x += off.x; q.z += off.z; }
+      remote.receive(s, net?.id);
+    };
     net.onWorld = (m) => {
       if (m.busy) return ui.toast(t('mp.busyTime'));
       mp.world = m;
@@ -93,14 +101,33 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     };
     net.onEvent = (m) => {
       const who = remote.players.get(m.from);
-      if (m.k === 'show' && m.from !== net?.id) mp.onShow(new THREE.Vector3(...m.o), new THREE.Vector3(...m.d), who?.name);
-      else if (m.k === 'fx' && m.f === FX_FIREWORKS && m.from !== net?.id && m.a.length === 5) mp.onFireworks({ seed: m.a[0], at: m.a.slice(1, 4), yaw: m.a[4] });
+      if (m.k === 'show' && m.from !== net?.id) mp.onShow(new THREE.Vector3(m.o[0] + off.x, m.o[1], m.o[2] + off.z), new THREE.Vector3(...m.d), who?.name);
+      else if (m.k === 'fx' && m.f === FX_FIREWORKS && m.from !== net?.id && m.a.length === 5) mp.onFireworks({ seed: m.a[0], at: [m.a[1] + off.x, m.a[2], m.a[3] + off.z], yaw: m.a[4] });
       else if (m.k === 'emote') remote.emote(m.from, m.e);
       else if (m.k === 'horn' && who?.view) honk(who.view, camera.position);
     };
     net.start();
-    window.addEventListener('pagehide', () => net.stop());
+    if (!mp.hooked) window.addEventListener('pagehide', () => net?.stop());
+    mp.hooked = true;
   }
+
+  // Into another district's room: leave this one, join that one (the next update joins, as at the start).
+  // offset: where its origin lies in the world.
+  mp.setArea = (key, offset = { x: 0, z: 0 }) => {
+    if (key === area) return;
+    area = key;
+    off = { x: offset.x, z: offset.z };
+    mp.area = key;
+    if (net) {
+      net.stop();
+      net = null;
+      started = false;
+      remote.clear();
+      ui.refresh?.(null);
+    }
+    lastSent = null;
+  };
+  mp.area = area;
 
   // what we look like to the others, from the player (and the car they drive)
   function readPose() {
@@ -163,12 +190,12 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       if (sendT >= 1 / SEND_HZ && (changed || p.mode !== lastMode)) {
         // a jump (search's teleport, entering a car) is not motion: say so, so nobody sees us glide there
         if (lastSent && Math.hypot(p.x - lastSent.x, p.z - lastSent.z) > 320 * Math.max(sendT, 0.05) + 10) p.flags |= FLAG_TELEPORT;
-        net.pose(p);
+        net.pose(toRoom(p));
         lastSent = { ...p };
         lastMode = p.mode;
         sendT = 0;
       } else if (!rested && still > 0.25) {
-        net.pose({ ...p, vx: 0, vy: 0, vz: 0, flags: p.flags | FLAG_REST }); // stopped: the last word
+        net.pose(toRoom({ ...p, vx: 0, vy: 0, vz: 0, flags: p.flags | FLAG_REST })); // stopped: the last word
         rested = true;
       }
       remote.update(dt, net.now(), camera, env.uNight.value);
@@ -207,11 +234,11 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   };
   // K: the same fireworks show for everyone (same seed, site and direction)
   mp.shareFireworks = (seed, at, yaw) => {
-    if (mp.online) net.event('fx', { f: FX_FIREWORKS, a: [seed, at[0], at[1], at[2], yaw] });
+    if (mp.online) net.event('fx', { f: FX_FIREWORKS, a: [seed, at[0] - off.x, at[1], at[2] - off.z, yaw] });
   };
   // G: tell the room where the light was fired from
   mp.shareShow = (from, dir) => {
-    if (mp.online) net.event('show', { o: [from.x, from.y, from.z], d: [dir.x, dir.y, dir.z] });
+    if (mp.online) net.event('show', { o: [from.x - off.x, from.y, from.z - off.z], d: [dir.x, dir.y, dir.z] });
   };
 
   // keys only multiplayer uses (codes after the player's key bindings): returns true when handled

@@ -81,7 +81,8 @@ function geometryOf(d, list, vStart, tStart) {
 
 // Adds the LOD2 buildings to the scene, one mesh per 500 m square (as the extruded ones), drawn with
 // `material` (the building material) and casting sun shadows. Returns the number of triangles.
-export function addLod2(scene, buffer, material) {
+// keep(x, z): which buildings to draw, by their first corner (district.js), or every one
+export function addLod2(scene, buffer, material, keep = null) {
   const d = decodeLod2(buffer);
   const P = d.head.polygons, vStart = new Uint32Array(P), tStart = new Uint32Array(P);
   for (let p = 0, v = 0, t = 0; p < P; p++) {
@@ -92,6 +93,7 @@ export function addLod2(scene, buffer, material) {
   }
   const chunks = new Map();
   for (const b of d.head.buildings) {
+    if (keep && b.pn && !keep(d.pos[3 * vStart[b.p0]], d.pos[3 * vStart[b.p0] + 2])) continue;
     if (!chunks.has(b.chunk)) chunks.set(b.chunk, []);
     chunks.get(b.chunk).push(b);
   }

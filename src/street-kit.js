@@ -141,6 +141,7 @@ let atlasTexture = null;
 export function streetAtlas() {
   if (!atlasTexture && typeof document !== 'undefined') {
     atlasTexture = new THREE.TextureLoader().load(atlasUrl(ATLAS.url));
+    atlasTexture.userData.shared = true; // (one copy for every district: src/district.js never frees it)
     atlasTexture.anisotropy = 8;
     atlasTexture.colorSpace = THREE.NoColorSpace;
   }

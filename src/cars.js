@@ -249,10 +249,11 @@ const UNPAINTED = [1, 1, 1];
 const m4 = new THREE.Matrix4(), s4 = new THREE.Matrix4(), tint = new THREE.Color();
 const HIDE = new THREE.Matrix4().makeScale(0, 0, 0);
 const tiltM = new THREE.Matrix4();
+// (a car may carry ox, oz: the offset of the district whose traffic it is, src/district.js)
 const place = (c) => {
   m4.makeRotationY(-c.h);
   if (c.pitch) m4.multiply(tiltM.makeRotationX(c.pitch));
-  return m4.setPosition(c.x, c.y || 0, c.z);
+  return m4.setPosition(c.x + (c.ox || 0), c.y || 0, c.z + (c.oz || 0));
 };
 
 export class Cars {
@@ -299,7 +300,8 @@ export class Cars {
     this.lights.count = 0;
     this.lights.frustumCulled = false;
     scene.add(this.lights);
-    this.chunks = new Map();
+    this.chunks = new Map(); // the parked cars of the first set (tag '')
+    this.chunkSets = new Map([['', this.chunks]]); // tag -> chunks: one set per district (world metres)
     this.parkedCount = 0;
     this.closeSet = new Set();
     this.closeList = [];
@@ -364,9 +366,11 @@ export class Cars {
     return loaded;
   }
 
-  // list: [{ x, z, h, type, tint }]
-  buildParked(list) {
+  // list: [{ x, z, h, type, tint }] in world metres; tag: whose they are (a district's key), for dropParked
+  buildParked(list, tag = '') {
     const groups = new Map();
+    const chunks = this.chunkSets.get(tag) || new Map();
+    this.chunkSets.set(tag, chunks);
     for (const car of list) {
       const k = Math.floor(car.x / CHUNK) * 4096 + Math.floor(car.z / CHUNK);
       let chunk = groups.get(k);
@@ -396,16 +400,35 @@ export class Cars {
         this.scene.add(mesh);
         chunk.types[type] = mesh;
       }
-      this.chunks.set(k, chunk);
+      chunks.set(k, chunk);
     }
-    this.parkedCount = list.length;
+    this.parkedCount = 0;
+    for (const set of this.chunkSets.values()) for (const c of set.values()) this.parkedCount += c.n;
+  }
+
+  // Take a set of parked cars away (a district that is unloaded), and free their meshes.
+  dropParked(tag) {
+    const chunks = this.chunkSets.get(tag);
+    if (!chunks) return;
+    for (const chunk of chunks.values())
+      for (const mesh of Object.values(chunk.types)) {
+        mesh.removeFromParent();
+        mesh.dispose();
+      }
+    for (const car of this.closeSet) if (car.chunk && [...chunks.values()].includes(car.chunk)) this.closeSet.delete(car);
+    this.closeList = this.closeList.filter((car) => this.closeSet.has(car));
+    if (tag === '') chunks.clear();
+    else this.chunkSets.delete(tag);
+    this.parkedCount = 0;
+    for (const set of this.chunkSets.values()) for (const c of set.values()) this.parkedCount += c.n;
   }
 
   updateParked(cam) {
-    for (const chunk of this.chunks.values()) {
-      const show = Math.hypot(chunk.x - cam.x, cam.y, chunk.z - cam.z) < FAR;
-      for (const mesh of Object.values(chunk.types)) mesh.visible = show;
-    }
+    for (const chunks of this.chunkSets.values())
+      for (const chunk of chunks.values()) {
+        const show = Math.hypot(chunk.x - cam.x, cam.y, chunk.z - cam.z) < FAR;
+        for (const mesh of Object.values(chunk.types)) mesh.visible = show;
+      }
     if (++this.tick % 12 === 0) this.refreshCloseUps(cam);
   }
 
@@ -429,12 +452,13 @@ export class Cars {
     out.length = 0;
     const i0 = Math.floor((x - r) / CHUNK), i1 = Math.floor((x + r) / CHUNK);
     const j0 = Math.floor((z - r) / CHUNK), j1 = Math.floor((z + r) / CHUNK);
-    for (let i = i0; i <= i1; i++)
-      for (let j = j0; j <= j1; j++) {
-        const chunk = this.chunks.get(i * 4096 + j);
-        if (!chunk) continue;
-        for (const car of chunk.cars) if (!car.gone && (car.x - x) ** 2 + (car.z - z) ** 2 < r * r) out.push(car);
-      }
+    for (const chunks of this.chunkSets.values())
+      for (let i = i0; i <= i1; i++)
+        for (let j = j0; j <= j1; j++) {
+          const chunk = chunks.get(i * 4096 + j);
+          if (!chunk) continue;
+          for (const car of chunk.cars) if (!car.gone && (car.x - x) ** 2 + (car.z - z) ** 2 < r * r) out.push(car);
+        }
     return out;
   }
 
@@ -459,7 +483,7 @@ export class Cars {
     for (const w of Object.values(this.wheelMeshes)) w.count = 0;
     let lamps = 0, shades = 0;
     for (const c of this.closeList.length ? cars.concat(this.closeList) : cars) {
-      const d2 = (c.x - cam.x) ** 2 + (c.z - cam.z) ** 2 + cam.y * cam.y;
+      const d2 = (c.x + (c.ox || 0) - cam.x) ** 2 + (c.z + (c.oz || 0) - cam.z) ** 2 + cam.y * cam.y;
       const close = d2 < NEAR * NEAR;
       const model = this.models[c.type], pair = this.dynamic[c.type];
       const paint = close && model.ownColour ? UNPAINTED : c.tint;

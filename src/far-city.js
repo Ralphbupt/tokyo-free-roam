@@ -29,6 +29,7 @@ const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
 
 // What a PLATEAU outline and height becomes: a building record as city.json has them (see tools/build-city.mjs:
 // c colour, s seed 0..999, st facade style, g glass, rc roof colour).
+// (x, z: world metres, so the same building looks the same whichever district's far city draws it)
 function lookOf(h, x, z) {
   const ix = Math.round(x), iz = Math.round(z);
   const r = hash(ix, iz), r2 = hash(iz + 7, ix - 3), r3 = hash(ix * 3 + 1, iz * 5 + 2);
@@ -52,11 +53,24 @@ function lookOf(h, x, z) {
 const SECTORS = 12;
 const RINGS = [2000, 6000, Infinity];
 
-function farBuildings(scene, far, bounds, lamps) {
+// Which of the other districts' boxes a point lies in, as a key ('' for none, '2', '1,3'): the far city's
+// buildings, lamps and crowns inside a district's box are hidden while that district is drawn in full.
+const bucketOf = (boxes, x, z) => {
+  let k = '';
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i].box;
+    if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) k += (k ? ',' : '') + i;
+  }
+  return k;
+};
+
+async function farBuildings(scene, far, bounds, lamps, opts) {
   const { h, n, p } = far.buildings;
+  const { boxes, ox, oz, slice } = opts;
   const groups = new Map();
   let at = 0;
   for (let i = 0; i < h.length; i++) {
+    if (i % 4000 === 3999) await slice();
     const ring = new Array(2 * n[i]);
     let x = 0, z = 0;
     for (let k = 0; k < n[i]; k++) {
@@ -71,19 +85,28 @@ function farBuildings(scene, far, bounds, lamps) {
     if (d < 4000 && h[i] < 25 && hash(i, 77) < 0.5 && n[i] > 2) {
       const ax = ring[2] - ring[0], az = ring[3] - ring[1], bx = ring[ring.length - 2] - ring[0], bz = ring[ring.length - 1] - ring[1];
       const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1;
-      let ox = -(ax / la + bx / lb), oz = -(az / la + bz / lb);
-      const lo = Math.hypot(ox, oz) || 1;
-      lamps.push(cx + (ox / lo) * 3, 6, cz + (oz / lo) * 3);
+      const lx = -(ax / la + bx / lb), lz = -(az / la + bz / lb);
+      const lo = Math.hypot(lx, lz) || 1;
+      lamps.push(cx + (lx / lo) * 3, 6, cz + (lz / lo) * 3);
     }
     const sector = Math.floor(((Math.atan2(cz, cx) / (2 * Math.PI) + 1) % 1) * SECTORS);
-    const key = RINGS.findIndex((r) => d < r) * SECTORS + sector;
+    // (which district box it stands in goes by its middle, as the districts' own files were cut: tools/plateau.mjs)
+    let bucket = '';
+    if (boxes.length) {
+      let mx = 0, mz = 0;
+      for (let k = 0; k < ring.length; k += 2) { mx += ring[k]; mz += ring[k + 1]; }
+      bucket = bucketOf(boxes, (2 * mx) / ring.length, (2 * mz) / ring.length);
+    }
+    const key = (RINGS.findIndex((r) => d < r) * SECTORS + sector) + '|' + bucket;
     let list = groups.get(key);
     if (!list) groups.set(key, (list = []));
-    list.push({ p: ring, h: h[i], ...lookOf(h[i], cx, cz), d });
+    list.bucket = bucket;
+    list.push({ p: ring, h: h[i], ...lookOf(h[i], cx + ox, cz + oz), d });
   }
   const material = buildingMaterial();
   const meshes = [];
   for (const list of groups.values()) {
+    await slice();
     // nearest the district first: seen from in or over it, nearer walls then hide what is behind them
     // before the (costly) facade shader runs for it
     list.sort((a, b) => a.d - b.d);
@@ -111,6 +134,7 @@ function farBuildings(scene, far, bounds, lamps) {
     };
     for (const attribute of Object.values(mesh.geometry.attributes)) attribute.onUpload(free);
     mesh.geometry.index.onUpload(free);
+    mesh.userData.bucket = list.bucket;
     scene.add(mesh);
     meshes.push(mesh);
   }
@@ -169,7 +193,7 @@ function valueNoise(x, z, scale, salt) {
   return (h(ix, iz) * (1 - u) + h(ix + 1, iz) * u) * (1 - v) + (h(ix, iz + 1) * (1 - u) + h(ix + 1, iz + 1) * u) * v;
 }
 
-function farCanopy(far, triKind, bounds) {
+async function farCanopy(far, triKind, bounds, boxes = [], slice = async () => {}) {
   const R = CANOPY_REACH;
   // the cells a little stretched so that the box edges are grid lines
   const SX = (bounds.x1 - bounds.x0) / Math.round((bounds.x1 - bounds.x0) / CANOPY_CELL);
@@ -199,12 +223,15 @@ function farCanopy(far, triKind, bounds) {
     }
   };
   raster(far.green, (t) => (CANOPY[triKind[t]] ? triKind[t] + 1 : 0));
+  await slice();
   raster(far.water, () => 0);
+  await slice();
 
   // the crown height at each grid point (0: open ground)
   const height = new Float32Array(nx * nz);
   const edge = (x, z) => Math.hypot(Math.max(bounds.x0 - x, 0, x - bounds.x1), Math.max(bounds.z0 - z, 0, z - bounds.z1));
-  for (let i = 0; i < nx; i++)
+  for (let i = 0; i < nx; i++) {
+    if (i % 64 === 63) await slice();
     for (let j = 0; j < nz; j++) {
       const k = kind[i * nz + j];
       if (!k) continue;
@@ -218,10 +245,11 @@ function farCanopy(far, triKind, bounds) {
       const fade = Math.min(1, (R - d) / CANOPY_FADE);
       height[i * nz + j] = c.height * (0.6 + 0.3 * valueNoise(x, z, 15, 9) + 0.32 * hash(i, j)) * fade * fade * (3 - 2 * fade);
     }
+  }
 
   // the cells that have any crown, two triangles each; the grid points jittered so no rows show
   const index = new Int32Array(nx * nz).fill(-1);
-  const pos = [], col = [], idx = [];
+  const pos = [], col = [], idxOf = new Map(); // triangles by bucket (bucketOf)
   const vertex = (i, j) => {
     const g = i * nz + j;
     if (index[g] >= 0) return index[g];
@@ -247,25 +275,42 @@ function farCanopy(far, triKind, bounds) {
     col.push(Math.min(255, c.colour[0] * tone), Math.min(255, c.colour[1] * tone), Math.min(255, c.colour[2] * tone));
     return (index[g] = pos.length / 3 - 1);
   };
-  for (let i = 0; i + 1 < nx; i++)
+  for (let i = 0; i + 1 < nx; i++) {
+    if (i % 64 === 63) await slice();
     for (let j = 0; j + 1 < nz; j++) {
       const a = i * nz + j, b = a + nz;
       if (!(height[a] > 0 || height[a + 1] > 0 || height[b] > 0 || height[b + 1] > 0)) continue;
       const mx = gx0 + (i + 0.5) * SX, mz = gz0 + (j + 0.5) * SZ;
       if (mx > bounds.x0 && mx < bounds.x1 && mz > bounds.z0 && mz < bounds.z1) continue;
       const v00 = vertex(i, j), v01 = vertex(i, j + 1), v10 = vertex(i + 1, j), v11 = vertex(i + 1, j + 1);
+      const bucket = boxes.length ? bucketOf(boxes, mx, mz) : '';
+      let idx = idxOf.get(bucket);
+      if (!idx) idxOf.set(bucket, (idx = []));
       idx.push(v00, v01, v10, v10, v01, v11);
     }
-  if (!idx.length) return null;
+  }
+  if (!idxOf.size) return [];
+  // one geometry for the shape (normals from every triangle), then one mesh per bucket sharing its buffers
+  const all = [].concat(...idxOf.values());
+  const big = pos.length / 3 > 65535;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   geo.setAttribute('aColor', new THREE.BufferAttribute(new Uint8Array(col), 3, true));
-  geo.setIndex(new THREE.BufferAttribute(pos.length / 3 > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
+  geo.setIndex(new THREE.BufferAttribute(big ? new Uint32Array(all) : new Uint16Array(all), 1));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, flatMaterial({ surface: 6 }));
-  mesh.name = 'Far tree crowns';
-  geo.computeBoundingSphere();
-  return mesh;
+  const material = flatMaterial({ surface: 6 });
+  const meshes = [];
+  for (const [bucket, idx] of idxOf) {
+    const g = new THREE.BufferGeometry();
+    for (const name of ['position', 'aColor', 'normal']) g.setAttribute(name, geo.attributes[name]);
+    g.setIndex(new THREE.BufferAttribute(big ? new Uint32Array(idx) : new Uint16Array(idx), 1));
+    g.computeBoundingSphere();
+    const mesh = new THREE.Mesh(g, material);
+    mesh.name = 'Far tree crowns';
+    mesh.userData.bucket = bucket;
+    meshes.push(mesh);
+  }
+  return meshes;
 }
 
 const ROAD = [74, 76, 81];
@@ -323,10 +368,11 @@ function farRoads(scene, far, lamps) {
 }
 
 // The lamps: the same points as the district's street lights, sized for whatever picture is being drawn.
-function farLamps(scene, lamps) {
+function farLamps(scene, lamps, bucket = '') {
   const lampGeo = new THREE.BufferGeometry();
   lampGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(lamps), 3));
   const lights = new THREE.Points(lampGeo, lightsMaterial());
+  lights.userData.bucket = bucket;
   lights.name = 'Far street lights';
   lights.frustumCulled = false;
   const size = new THREE.Vector2();
@@ -542,9 +588,21 @@ function skytree(x, z) {
 
 // ---------------------------------------------------------------- everything
 // far: the parsed .far.json. Returns what it made (for measuring and for the console).
-export async function addFarCity(scene, city, far, onProgress = () => {}) {
+// opts (for a world of several districts, src/datasets.js): offset { x, z } where this far city's district
+// sits in the world (its meshes go in group.root, placed there); boxes: [{ key, box }] the other districts'
+// boxes in this district's metres, whose far buildings, lamps, crowns and towers are kept apart so that they
+// can be hidden while that district is drawn in full (setShown); slice: an async breath between steps.
+export async function addFarCity(scene, city, far, onProgress = () => {}, opts = {}) {
   const bounds = city.meta.bounds;
-  const group = { buildings: [], ground: [], towers: [] };
+  const boxes = opts.boxes || [], slice = opts.slice || tick;
+  const ox = opts.offset?.x || 0, oz = opts.offset?.z || 0;
+  const root = new THREE.Group();
+  root.name = `Far city of ${far.meta?.key || city.meta.key}`;
+  root.position.set(ox, 0, oz);
+  root.visible = !opts.hidden; // (built out of sight, to be swapped for another far city at once: main.js)
+  scene.add(root);
+  scene = root;
+  const group = { root, buildings: [], ground: [], towers: [], crowns: [], lamps: [] };
   onProgress('铺设远处的城市…');
   // green, in the order the file gives (big areas first, smaller ones inside them drawn over them)
   const kinds = far.greenKinds, triKind = new Uint8Array(far.green.length / 6);
@@ -562,16 +620,25 @@ export async function addFarCity(scene, city, far, onProgress = () => {}) {
   const ground = farGround(scene, bounds, far.meta.reach);
   const roads = farRoads(scene, far, lamps);
   group.ground.push(ground, green, water, roads);
-  const crowns = farCanopy(far, triKind, bounds);
-  if (crowns) {
-    scene.add(crowns);
-    group.crowns = crowns;
+  await slice();
+  for (const mesh of await farCanopy(far, triKind, bounds, boxes, slice)) {
+    scene.add(mesh);
+    group.crowns.push(mesh);
   }
-  await tick();
+  await slice();
   onProgress(`建造远处的楼宇 ${far.buildings.h.length.toLocaleString()} 栋…`);
-  await tick();
-  group.buildings = farBuildings(scene, far, bounds, lamps);
-  group.ground.push(farLamps(scene, lamps));
+  await slice();
+  group.buildings = await farBuildings(scene, far, bounds, lamps, { boxes, ox, oz, slice });
+  // the lamps, a set per bucket
+  const byBucket = new Map();
+  for (let i = 0; i < lamps.length; i += 3) {
+    const k = boxes.length ? bucketOf(boxes, lamps[i], lamps[i + 2]) : '';
+    let l = byBucket.get(k);
+    if (!l) byBucket.set(k, (l = []));
+    l.push(lamps[i], lamps[i + 1], lamps[i + 2]);
+  }
+  for (const [k, l] of byBucket) group.lamps.push(farLamps(scene, l, k));
+  group.ground.push(...group.lamps);
   // A tower inside this district is drawn in full by src/towers.js; the skyline silhouette is for the others.
   const b0 = city.meta.bounds;
   for (const t of far.towers) {
@@ -579,9 +646,30 @@ export async function addFarCity(scene, city, far, onProgress = () => {}) {
     const mesh = t.id === 'tokyo-tower' ? tokyoTower(t.x, t.z) : t.id === 'skytree' ? skytree(t.x, t.z) : null;
     if (!mesh) continue;
     mesh.name = t.id === 'tokyo-tower' ? 'Tokyo Tower' : 'Tokyo Skytree';
+    mesh.userData.bucket = boxes.length ? bucketOf(boxes, t.x, t.z) : '';
     scene.add(mesh);
     group.towers.push(mesh);
   }
-  group.stats = { buildings: far.buildings.h.length, lamps: lamps.length / 3, crownTriangles: group.crowns ? group.crowns.geometry.index.count / 3 : 0 };
+  group.boxes = boxes;
+  group.stats = { buildings: far.buildings.h.length, lamps: lamps.length / 3, crownTriangles: group.crowns.reduce((n, m) => n + m.geometry.index.count / 3, 0) };
   return group;
+}
+
+// Which of a far city's meshes to draw. settings: { on (graphics.far), range (graphics.farRange, m from the
+// district's box) }; shown: the keys of the districts drawn in full right now (their boxes' far buildings,
+// lamps, crowns and towers are hidden).
+export function showFarCity(group, bounds, { on = true, range = Infinity, shown = new Set() } = {}) {
+  const hiddenBucket = (k) => !!k && k.split(',').some((i) => shown.has(group.boxes[+i]?.key));
+  for (const m of group.ground) m.visible = on && !hiddenBucket(m.userData.bucket);
+  for (const m of group.crowns.concat(group.towers)) m.visible = on && !hiddenBucket(m.userData.bucket);
+  for (const m of group.buildings) m.visible = on && !hiddenBucket(m.userData.bucket) && Math.hypot(Math.max(bounds.x0 - m.position.x, 0, m.position.x - bounds.x1), Math.max(bounds.z0 - m.position.z, 0, m.position.z - bounds.z1)) < range;
+}
+
+// Free everything a far city made.
+export function disposeFarCity(group) {
+  group.root.removeFromParent();
+  group.root.traverse((o) => {
+    o.geometry?.dispose();
+    o.material?.dispose();
+  });
 }

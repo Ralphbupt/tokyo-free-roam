@@ -128,6 +128,7 @@ export class Trees {
     }
     [this.sprays, this.impostors] = results.map((r) => r.value);
     for (const map of [this.sprays, this.impostors]) {
+      map.userData.shared = true; // (the same two atlases for every district's trees)
       map.flipY = false;
       map.colorSpace = THREE.NoColorSpace;
       map.anisotropy = map === this.sprays ? 4 : 1;
@@ -212,7 +213,7 @@ export class Trees {
 
       // Taller crowns often hide several shorter crowns in the same overhead pixels.
       list.sort((a, b) => this.heights[b] - this.heights[a]);
-      const geo = instanced(plane, list.length);
+      const geo = instanced(this.plane || (this.plane = plane.clone()), list.length); // (each district its own: src/district.js frees it)
       const bounds = new THREE.Box3();
       for (let slot = 0; slot < list.length; slot++) {
         const i = list[slot], h = this.heights[i];
@@ -237,7 +238,8 @@ export class Trees {
       const coreMaterial = treeMaterial('core', this.sprays), detailMaterial = treeMaterial('detail', this.sprays);
       this.materials.push(coreMaterial, detailMaterial);
       this.local = MODELS.map((_, i) => {
-        const { core, detail } = treeGeometry(i);
+        // (copies: the shapes are made once, but each district's trees own their buffers, to free them with it)
+        const shapes = treeGeometry(i), core = shapes.core.clone(), detail = shapes.detail.clone();
         const make = (source, material, name) => {
           const mesh = new THREE.Mesh(instanced(source, 0, true), material);
           mesh.name = name;

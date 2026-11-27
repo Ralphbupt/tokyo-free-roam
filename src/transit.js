@@ -37,10 +37,12 @@ export function norm(s) {
 }
 
 export class Transit {
-  constructor(data, city) {
+  // offset: where the district's origin lies in the world (src/datasets.js); its lines are drawn in its group
+  constructor(data, city, offset = { x: 0, z: 0 }) {
     this.lines = data.lines;
     this.stations = data.stations;
     this.city = city;
+    this.offset = offset;
     this.mode = 'map';
     // each segment's bounding box, so the minimap draws only what it shows
     for (const l of this.lines)
@@ -199,7 +201,7 @@ export class Transit {
           varying vec3 vColor;
           varying float vAcross;
           void main() {
-            vec3 p = position;
+            vec3 p = (modelMatrix * vec4(position, 1.0)).xyz; // (the district's group: src/district.js)
             float d = distance(cameraPosition, p);
             float w = clamp(d * 0.011, 3.5, 60.0); // about six pixels wide at any distance
             p.xz += aSide.xy * w * 0.5;
@@ -256,10 +258,21 @@ export class Transit {
         el.append(dot);
       }
       this.root.append(el);
-      return { st, el, at: new THREE.Vector3(st.sx, 0, st.sz), w: 0, shown: false };
+      return { st, el, at: new THREE.Vector3(st.sx + this.offset.x, 0, st.sz + this.offset.z), w: 0, shown: false };
     });
     this.relabel();
     this.v = new THREE.Vector3();
+  }
+
+  // gone with its district (main.js): the in-city lines and the names
+  dispose() {
+    this.root?.remove();
+    if (this.group) {
+      this.group.removeFromParent();
+      this.group.children[0].geometry.dispose();
+      for (const m of this.group.children) m.material.dispose();
+    }
+    this.mode = 'off';
   }
 
   relabel() {

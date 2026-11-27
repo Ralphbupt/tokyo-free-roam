@@ -139,6 +139,21 @@ export class Nav {
     return hits.slice(0, 8).map((h) => h.p);
   }
 
+  // Another district becomes the one the player is in (flying across Tokyo: main.js): its map, its places,
+  // its streets for routes. scene: where the destination beam goes (the district's group).
+  setCity(city, graph, scene) {
+    this.city = city;
+    this.graph = graph;
+    this.transit = null;
+    this.setDestination(null);
+    this.route = null;
+    this._drawCityMap();
+    if (scene && this.beacon.parent !== scene) scene.add(this.beacon);
+    this.famous = this.city.places.filter((p) => p.pin && p.zh).slice(0, 3);
+    this.relabel?.();
+    if (this.mapOpen) this._drawBigMap();
+  }
+
   // the railway and subway network (transit.js), once it has loaded: its stations become places to search for
   setTransit(transit) {
     this.transit = transit;
@@ -152,10 +167,10 @@ export class Nav {
     let results = [], index = 0;
     // a few of this district's sights, as examples of what to type
     // (names in the chosen language, src/i18n.js; the search itself matches English, Japanese and Chinese)
-    const famous = this.city.places.filter((p) => p.pin && p.zh).slice(0, 3);
-    const examples = () => famous.map(placeName).join(t('list.sep'));
+    this.famous = this.city.places.filter((p) => p.pin && p.zh).slice(0, 3);
+    const examples = () => this.famous.map(placeName).join(t('list.sep'));
     this.relabel = () => {
-      input.placeholder = famous.length ? t('search.ph.ex', { ex: examples() }) : t('search.ph');
+      input.placeholder = this.famous.length ? t('search.ph.ex', { ex: examples() }) : t('search.ph');
       render();
     };
     const render = () => {
@@ -194,7 +209,7 @@ export class Nav {
       if (!results.length && input.value.trim()) {
         const li = document.createElement('li');
         li.className = 'none';
-        li.textContent = famous.length ? t('search.none', { ex: examples() }) : t('search.none.plain');
+        li.textContent = this.famous.length ? t('search.none', { ex: examples() }) : t('search.none.plain');
         list.append(li);
       }
     };

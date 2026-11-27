@@ -790,7 +790,7 @@ function styleOnce() {
 // cars ({ x, z, h, vx, vz, len }).
 export function carBump(x, y, z, cars) {
   for (const c of cars) {
-    const dx = x - c.x, dz = z - c.z;
+    const dx = x - c.x - (c.ox || 0), dz = z - c.z - (c.oz || 0); // (ox, oz: a streamed district's traffic, main.js)
     if (dx * dx + dz * dz > 100 || Math.abs((c.y || 0) - y) > 2) continue;
     let vx = c.vx, vz = c.vz;
     if (vx === undefined) {

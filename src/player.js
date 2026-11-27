@@ -164,7 +164,9 @@ export class Player {
     const keys = this._axes();
     const pad = this.active ? this.pad() : null;
     const input = this.autopilot ? this.autopilot(v, dt) : pad || { f: keys.f, r: keys.r, handbrake: this.active && this.key('Space'), boost: keys.boost };
-    v.update(dt, input, this.colliders, this.solids ? this.solids(v) : [], this.bounds, this.surfaces, this.obstacles);
+    // (driveColliders: one district's own solids, whose grid drive.js reads; main.js sets it, as the player's
+    // colliders answer for every loaded district at once)
+    v.update(dt, input, this.driveColliders || this.colliders, this.solids ? this.solids(v) : [], this.bounds, this.surfaces, this.obstacles);
     this.speed = Math.abs(v.speed);
 
     // the camera (drive-cam.js); the mouse swings the chase view round, and once you stop touching it (and
