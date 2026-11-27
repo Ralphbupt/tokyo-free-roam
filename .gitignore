@@ -9,6 +9,8 @@ data/raw/
 # the 1 km tiles between the districts (stage C): built by `npm run tiles:build`, shipped as a GitHub Release
 # asset, never committed
 public/tiles/
+# its archive for that release (npm run tiles:pack)
+release/
 
 # the generated models as they come from the generator (large); the game uses the small ones beside them
 public/models/*/raw/

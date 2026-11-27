@@ -96,8 +96,11 @@ function seasonFromUrl() {
 
 export class Trees {
   // data: city.trees (x, z, size, ...); kinds: city.treeKinds (one per tree) or nothing
-  constructor(scene, data, kinds = null) {
+  // shareShapes: draw from the one cached copy of each tree shape instead of a copy of its own (the 1 km
+  // tiles, src/tiles.js: a copy is about 17 MB, more than a tile's own buildings)
+  constructor(scene, data, kinds = null, { shareShapes = false } = {}) {
     this.scene = scene;
+    this.shareShapes = shareShapes;
     this.count = Math.floor(data.length / 3);
     this.data = data;
     const layout = treeLayout(data, kinds);
@@ -239,7 +242,7 @@ export class Trees {
       this.materials.push(coreMaterial, detailMaterial);
       this.local = MODELS.map((_, i) => {
         // (copies: the shapes are made once, but each district's trees own their buffers, to free them with it)
-        const shapes = treeGeometry(i), core = shapes.core.clone(), detail = shapes.detail.clone();
+        const shapes = treeGeometry(i), core = this.shareShapes ? shapes.core : shapes.core.clone(), detail = this.shareShapes ? shapes.detail : shapes.detail.clone();
         const make = (source, material, name) => {
           const mesh = new THREE.Mesh(instanced(source, 0, true), material);
           mesh.name = name;
@@ -280,7 +283,11 @@ export class Trees {
     }
     if (list.length > batch.capacity) {
       batch.capacity = Math.max(32, Math.ceil(list.length * 1.25));
-      mesh.geometry.dispose();
+      // (free only its own per-tree buffers: the shape's are shared with whatever else draws that shape)
+      const old = mesh.geometry;
+      for (const name of Object.keys(batch.source.attributes)) old.deleteAttribute(name);
+      old.setIndex(null);
+      old.dispose();
       mesh.geometry = instanced(batch.source, batch.capacity, true);
     }
     const geo = mesh.geometry;

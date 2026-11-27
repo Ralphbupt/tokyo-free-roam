@@ -29,6 +29,8 @@ jobs:
       - run: node tools/test-astro.mjs
       - name: Current Tokyo weather (kept if the fetch fails)
         run: node tools/weather-fetch.mjs --out public/weather.json || echo "weather fetch failed; using the checked-in file"
+      - name: The tiles between the districts (GitHub Release tiles-v1; the build goes on without them if there is none)
+        run: npm run data:pull
       - name: Build
         run: npm run build
         env:

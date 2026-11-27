@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { env, setNight, skyMaterial, bakeClouds, bakeStreetLight } from './shaders.js';
+import { env, setNight, skyMaterial, bakeClouds, bakeStreetLight, buildingMaterial } from './shaders.js';
 import { groundPlane } from './city.js';
 import { Player } from './player.js';
 import { Cars, parkCars } from './cars.js';
@@ -32,6 +32,8 @@ import { sunTimes } from './astro.js';
 // the city as datasets streamed in and out while flying (src/datasets.js, src/district.js)
 import { DATASETS, datasetOf, frameOf, offsetIn, boxIn, inBox, boxDistance, latLonOf } from './datasets.js';
 import { District, worldColliders, worldSurfaces, worldObstacles } from './district.js';
+import { TileStream, loadTileIndex, tileDatasets, farTileBoxes, districtCost } from './tiles.js'; // the 1 km tiles between the districts
+import { Fader } from './fade.js'; // what streams in dissolves in
 // online play, start screen, settings and sign-in (all optional: see docs/PROTOCOL.md)
 import { device, chooseArea, trackedFetch, fetchBinary, showReady } from './start-screen.js';
 import { DRIVING, setPreset, settings, onSettings, remapKey, applyEngine, openSettings, settingsOpen, onSettingsClose, skipFrame, idling, fpsCapNow, speedText, setSetting, keyName } from './settings.js';
@@ -147,7 +149,11 @@ let current = null, firstDistrict = null;
 const shown = new Set(); // keys of the districts drawn now (ready and in the scene)
 let far = null; // the far city drawn now: { key, group, bounds }
 const lightScale = { value: 1 }; // the street lights' point size, shared by every district's lights (scaleLights)
-const shownList = () => districts.filter((d) => d.state === 'ready' && shown.has(d.key));
+let tiles = null; // the tiles between the districts (tiles.js), when the site has them
+const shownList = () => {
+  const list = districts.filter((d) => d.state === 'ready' && shown.has(d.key));
+  return tiles ? list.concat(tiles.shown()) : list;
+};
 const aim = new THREE.Vector3();
 // Fire a ball of light where the camera is looking; the show only reads at night, so night falls with the first shot.
 function fireLight(from, dir) {
@@ -792,6 +798,13 @@ function tick(dt, pose, fine = false) {
     people.draw(crowd, dt, camera.position);
     if (mp && !fine) mp.update(dt, loose.length ? allTraffic.concat(loose) : allTraffic); // (cars: avatars on foot hop out of their way)
     if (!fine && !pose) streamWorld(dt); // districts in and out as the player flies (below)
+    if (!fine) {
+      fader?.update(dt); // what streams in dissolves in (fade.js)
+      // tiles let go: the light map baked once for all of them, and one freed per frame (each frees by
+      // walking the scene for buffers still in use: several in one frame was a 50-80 ms stall)
+      if (bakeSoon) { bakeSoon = false; bakeLights(); }
+      if (freeing.length) freeing.shift()();
+    }
     // sound follows what the player is doing
     if (v && v.impact > 1.5 && env.uTime.value - lastThud > 0.18) {
       lastThud = env.uTime.value;
@@ -852,7 +865,10 @@ let streamOn = false; // (from the end of boot)
 let shared = null; // what every district shares (boot): { landmarkModels, cars }
 const solids3d = worldColliders(shownList); // every loaded district's buildings, for the player and the labels
 let showFar = () => {}, drawCounts = () => {}, redrawBrand = () => {};
-const stream = { log: [], loading: null, farBuilding: null, timer: 0, jobs: 0 };
+const stream = { log: [], loading: null, farBuilding: null, timer: 0, jobs: 0, wanted: false };
+let fader = null; // (boot)
+let bakeSoon = false;
+const freeing = []; // tiles gone from the picture, to free (one a frame)
 const note = (msg) => {
   stream.log.push([Math.round(performance.now()), msg]);
   if (stream.log.length > 300) stream.log.shift();
@@ -900,6 +916,7 @@ function bakeLights() {
 function refreshShown() {
   for (const d of districts) for (const si of d.standIns) si.mesh.visible = !shown.has(si.key);
   showFar(settings().graphics);
+  fader?.reassert(); // (what is dissolving away stays until it has)
 }
 // A district that has finished loading goes into the scene, all in one frame.
 function attachDistrict(d) {
@@ -907,7 +924,7 @@ function attachDistrict(d) {
   d.world.lights.material.uniforms.uScale = lightScale;
   d.world.lights.visible = night > 0.02;
   d.traffic.density = settings().graphics.traffic;
-  for (const p of festivalPlaces(d.city.meta)) d.city.places.push(p); // (searchable with F: 花火)
+  if (!d.ds.tile) for (const p of festivalPlaces(d.city.meta)) d.city.places.push(p); // (searchable with F: 花火)
   const o = d.offset;
   cars.buildParked(o.x || o.z ? d.parked.map((c) => ({ ...c, x: c.x + o.x, z: c.z + o.z })) : d.parked, d.key); // (one Cars draws every district's: world metres)
   scene.add(d.group);
@@ -928,6 +945,39 @@ function detachDistrict(d) {
   refreshShown();
   bakeLights();
   note(`unloaded ${d.key} in ${Math.round(performance.now() - t0)} ms (${d.kept} shared geometries kept)`);
+}
+// Coming and going with a dissolve (fade.js): a district or tile that has finished loading dissolves in while
+// the far city's buildings it replaces dissolve out, pixel for pixel; a tile let go dissolves out while they
+// come back. The old side's buildings are drawn with a material of their own while they do.
+const farMeshes = () => (far ? far.group.buildings : []).concat(...districts.map((d) => d.standIns.map((s) => s.mesh)));
+async function arrive(d) {
+  const prepared = fader ? await fader.prepare(d.group, 0) : null;
+  if (d.state !== 'ready') throw new Error('cancelled');
+  const before = farMeshes().filter((m) => m.visible);
+  attachDistrict(d);
+  if (!prepared) return;
+  const olds = before.filter((m) => !m.visible), material = olds.length ? buildingMaterial() : null;
+  fader.start(prepared, { olds: olds.map((mesh) => ({ mesh, material })), done: () => { material?.dispose(); refreshShown(); } });
+}
+async function leave(d, done) {
+  const prepared = fader ? await fader.prepare(d.group, 1) : null;
+  const before = new Set(farMeshes().filter((m) => m.visible));
+  shown.delete(d.key);
+  labels?.removeSet(d.key);
+  cars.dropParked(d.key);
+  refreshShown();
+  bakeSoon = true;
+  const gone = () => {
+    d.group.visible = false;
+    freeing.push(() => {
+      d.dispose(scene);
+      done();
+      note(`unloaded ${d.key}`);
+    });
+  };
+  if (!prepared) return gone();
+  const olds = farMeshes().filter((m) => m.visible && !before.has(m)), material = olds.length ? buildingMaterial() : null;
+  fader.start(prepared, { dir: -1, olds: olds.map((mesh) => ({ mesh, material })), done: () => { material?.dispose(); gone(); refreshShown(); } });
 }
 // The railway and subway network of a district (transit.js): its stations to search for, its lines on the maps.
 let transitFor = null;
@@ -977,7 +1027,7 @@ async function buildFar(d, data, { slice, warm = false }) {
   const boxes = DATASETS.filter((x) => x.key !== d.key).map((x) => {
     const b = boxIn(wframe, x);
     return { key: x.key, box: { x0: b.x0 - d.offset.x, x1: b.x1 - d.offset.x, z0: b.z0 - d.offset.z, z1: b.z1 - d.offset.z } };
-  });
+  }).concat(tiles ? farTileBoxes(tiles.all, wframe, d) : []); // (each tile's box, less the districts': tiles.js)
   const group = await addFarCity(scene, d.city, data, () => {}, { offset: d.offset, boxes, slice, hidden: true });
   if (warm) await warmUp(d, group.root);
   group.root.visible = false;
@@ -1019,7 +1069,7 @@ async function loadDistrict(ds) {
     await d.load({ shared, exclude, slice: frameSlice(), fetchBinary });
     await warmUp(d);
     if (d.state !== 'ready') throw new Error('cancelled');
-    attachDistrict(d);
+    await arrive(d);
     note(`ready ${ds.key} ${Math.round(performance.now() - t0)} ms`);
   } catch (err) {
     if (err.message !== 'cancelled') console.warn('district', ds.key, err);
@@ -1087,7 +1137,7 @@ function streamWorld(dt) {
   // in another district once ENTER_IN m inside it and out of the current one's box (a border is not crossed
   // back and forth; where boxes overlap the player stays in the one they came from until they leave it)
   if (!inBox(current.box, p.x, p.z, 0))
-    for (const d of shownList()) if (d !== current && inBox(d.box, p.x, p.z, -ENTER_IN)) { setCurrent(d); break; }
+    for (const d of shownList()) if (d !== current && !d.ds.tile && inBox(d.box, p.x, p.z, -ENTER_IN)) { setCurrent(d); break; }
   const distOf = (ds) => boxDistance(boxIn(wframe, ds), p.x, p.z);
   // the far city is the current district's own
   if (far?.key !== current.key && !stream.farBuilding && !stream.loading) {
@@ -1101,9 +1151,12 @@ function streamWorld(dt) {
   }
   // a load no longer wanted stops
   if (stream.loading && distOf(stream.loading.ds) > KEEP_TILL) stream.loading.state = 'gone';
-  if (stream.loading || stream.farBuilding) return;
-  const want = DATASETS.filter((ds) => !districts.some((d) => d.key === ds.key) && distOf(ds) < LOAD_AT).sort((a, b) => distOf(a) - distOf(b))[0];
-  if (!want) return;
+  const want = stream.loading || stream.farBuilding ? null : DATASETS.filter((ds) => !districts.some((d) => d.key === ds.key) && distOf(ds) < LOAD_AT).sort((a, b) => distOf(a) - distOf(b))[0];
+  // (tiles and districts share one budget: tiles further off than this district make room for it, tiles.js)
+  stream.wanted = !!want && (!tiles || tiles.makeRoom(districtCost(want.key), distOf(want), p, false, true));
+  tiles?.update(p); // the tiles around the player: never while a district that can come is wanted or loading
+  if (!stream.wanted || tiles?.busy()) return;
+  if (tiles && !tiles.makeRoom(districtCost(want.key), distOf(want), p)) return;
   if (districts.length >= MAX_FULL) {
     // make room: the furthest one that may go, if it is further than the one wanted
     const victim = districts.filter((d) => d.state === 'ready' && d !== current && d.key !== far?.key).sort((a, b) => distOf(b.ds) - distOf(a.ds))[0];
@@ -1157,6 +1210,8 @@ async function boot() {
   wframe = frameOf(datasetOf(areaKey));
   // the rest of Tokyo around the district (tools/far-city.mjs); without it the city just ends at the box
   const farReq = trackedFetch(`/cities/${areaKey}.far.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  // the tiles between the districts, if this site has them (tiles.js; ?notiles: without)
+  const tileIndexReq = STREAMING && !new URLSearchParams(location.search).has('notiles') ? loadTileIndex() : Promise.resolve(null);
   const brandSub = $('brand-sub');
   const drawBrand = () => (brandSub.textContent = t('brand.sub', { area: t(`d.${areaKey}`) }));
   drawBrand();
@@ -1370,6 +1425,17 @@ async function boot() {
 
   // The rest of Tokyo around the district (far-city.js), built after the start card is up: the card comes
   // half a second sooner, and the far city is there a moment later (before window.__game, which the tools wait for).
+  fader = new Fader(renderer, scene, camera);
+  const tileIndex = await tileIndexReq, tileSets = tileIndex ? tileDatasets(tileIndex, datasetOf(areaKey)) : [];
+  if (tileSets.length)
+    tiles = new TileStream(tileSets, {
+      wframe, shared, scene, fetchBinary, slice: () => frameSlice(), warm: (d) => warmUp(d), arrive, leave,
+      districts: () => districts, districtBusy: () => !!(stream.loading || stream.farBuilding), districtWanted: () => stream.wanted,
+      // (districts a nearer tile may send away: not the one the player is in, nor the one whose far city is drawn)
+      districtVictims: (p) => districts.filter((d) => d.state === 'ready' && d !== current && d.key !== far?.key)
+        .map((d) => ({ dist: boxDistance(d.box, p.x, p.z), cost: districtCost(d.key), go: () => detachDistrict(d) })),
+      density: () => settings().graphics.traffic,
+    });
   await buildFar(first, await farReq, { slice: () => new Promise((r) => setTimeout(r)) });
   farCity = far?.group || null;
 
@@ -1384,12 +1450,12 @@ async function boot() {
   window.__game = { tour, touch, pause, labels, shadow, quality, setPreset, settings, mp, looker, settingsOpen, THREE, renderer, scene, camera, player, tick, viewport, nightNow, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, towers, signs, street, bridges, rails, lightShow, fireLight, fireFireworks, festival, goWatchFireworks, nearestFestival, loose, directorUI, carRig, driveNow, resetCar, DriveSim, driveWorld, driveShot, director, recorder, record, post, models, treeModels, enterCar, farCity, setNight: (v) => skyCtl.setMode(v ? 'night' : 'day'), sky: skyCtl, startWeatherFeed, get weatherFeed() { return weatherFeed; },
     // the world of several districts (src/datasets.js, src/district.js): what is loaded, which one the player
     // is in, the far city drawn now, and the streaming (stream.log: what it did and when)
-    districts, get current() { return current; }, get far() { return far; }, frame: wframe, shown, stream, transit };
+    districts, get current() { return current; }, get far() { return far; }, frame: wframe, shown, stream, transit, tiles, fader };
   streamOn = STREAMING;
 }
 
 frame();
-window.__build = '2026-11-28.2'; // changing this changes the bundle's file name (see docs: a bad cached copy of a hashed file can only be escaped by a new name)
+window.__build = '2026-11-28.3'; // changing this changes the bundle's file name (see docs: a bad cached copy of a hashed file can only be escaped by a new name)
 boot().catch((err) => {
   console.error(err);
   showCard(['failed', String(err.message || err)]);
