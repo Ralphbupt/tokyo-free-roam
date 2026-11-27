@@ -34,3 +34,4 @@ __pycache__/
 *.log
 .wrangler/
 docs/x-thread-draft.md
+docs/x-post-ja.md

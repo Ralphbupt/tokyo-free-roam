@@ -91,7 +91,20 @@ const ACTIONS = [
   { g: 'gLook', code: 'LookUp', def: ['', ''], lookDef: ['ArrowUp', ''], label: ['视角向上', '視点 上', 'Look up'] },
   { g: 'gLook', code: 'LookDown', def: ['', ''], lookDef: ['ArrowDown', ''], label: ['视角向下', '視点 下', 'Look down'] },
 ];
-if (!DRIVING) for (const a of ACTIONS) { if (a.code === 'KeyE' || a.code === 'KeyN') delete a.short; if (a.code === 'KeyV') a.short = 1; }
+if (!DRIVING) {
+  // no car keys anywhere (the key list, the settings page), and labels without their driving half
+  for (const code of ['KeyN', 'KeyR']) ACTIONS.splice(ACTIONS.findIndex((a) => a.code === code), 1);
+  const relabel = {
+    KeyW: ['前进', '前進', 'Forward'], KeyS: ['后退', '後退', 'Back'], KeyA: ['向左', '左', 'Left'], KeyD: ['向右', '右', 'Right'],
+    ShiftLeft: ['加速 · 奔跑', 'ブースト・ダッシュ', 'Boost · Run'], Space: ['上升 · 步行时跳', '上昇・ジャンプ', 'Up · Jump'],
+    KeyE: ['飞行时上升', '上昇（飛行中）', 'Up (flying)'], KeyC: ['步行时切换第一 / 第三人称 · 飞行时下降', '視点切替（徒歩）・下降（飛行）', 'Walking: 1st / 3rd person · Down (flying)'],
+  };
+  for (const a of ACTIONS) {
+    if (relabel[a.code]) a.label = relabel[a.code];
+    if (a.code === 'KeyE') delete a.short;
+    if (a.code === 'KeyV') a.short = 1;
+  }
+}
 const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 // a row's default keys: with keyboard look on, the arrows leave the movement rows for the look rows
 function defOf(a) {
@@ -271,7 +284,7 @@ export function renderHelp() {
   const pad = document.createElement('span');
   pad.className = 'more';
   pad.textContent = L('手柄：右扳机油门 · 左扳机刹车 · 左摇杆转向 · A 手刹 · Y 视角 · X 回到路上', 'ゲームパッド：RT アクセル · LT ブレーキ · 左スティック ハンドル · A サイドブレーキ · Y 視点 · X 道路に戻る', 'Gamepad: RT throttle · LT brake · left stick steer · A handbrake · Y view · X back on the road');
-  items.push(pad);
+  if (DRIVING) items.push(pad);
   const esc = document.createElement('span');
   esc.className = 'more';
   esc.append(kb('Escape'), L(' 菜单 · 释放鼠标', ' メニュー · マウス解放', ' Menu / release mouse'));
