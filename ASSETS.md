@@ -18,6 +18,8 @@ Code is MIT. Everything in the repository that is not code is listed below with 
 | 广告海报 | `assets/ads.png` | 来自上游项目，由 `tools/make_ads.py` 用程序画出，品牌名是编的 | CC BY 4.0 |
 | 东京塔、晴空塔、东京站等地标 | `src/` 里的代码 | 按公开的尺寸用代码搭建，没有使用第三方模型 | 随代码，MIT |
 | 玩家形象（柴犬、猫、达摩、狐面、灯笼） | `src/avatars.js` | 用代码搭建 | 随代码，MIT |
+| 星表（夜空里的恒星） | `public/stars.bin` | 耶鲁亮星星表第五版 Yale Bright Star Catalogue, 5th Revised Ed.（Hoffleit & Warren 1991，NASA ADC / CDS 星表 V/50），取自 [Smithsonian TDC](http://tdc-www.harvard.edu/catalogs/bsc5.html)，由 `tools/stars.mjs` 取 V ≤ 5.0 的 1,630 颗星、按自行推到 2026 年 | 美国政府资助的科学星表，未声明版权，按公有领域使用。署名：Hoffleit & Warren, *The Bright Star Catalogue*, 5th Revised Ed., Yale University Observatory / NASA ADC (1991) |
+| 行星位置的轨道根数 | `src/astro.js` | JPL 的 [Approximate Positions of the Planets](https://ssd.jpl.nasa.gov/planets/approx_pos.html)（E. M. Standish）表 1 | 公开的科学数据 |
 | 天气快照 | `public/weather.json` | [Open-Meteo](https://open-meteo.com/) 的接口，由 `tools/weather-fetch.mjs` 取得 | 数据为 CC BY 4.0；Open-Meteo 的免费接口限非商业用途 |
 | 镜头和剪辑表 | `shots/` | 本项目 | 随代码，MIT |
 | 制作过程文章 | `docs/making-of.md` | 上游项目讲曼哈顿版制作过程的文章，配图在上游仓库 | CC BY 4.0（上游的授权） |

@@ -1,4 +1,5 @@
-// Where the sun and the moon stand over Tokyo at a given moment, and how much of the moon is lit.
+// Where the sun and the moon stand over Tokyo at a given moment, and how much of the moon is lit; at the end,
+// the stars' frame (precession, sidereal time) and the planets Mercury to Saturn (src/stars.js draws them).
 // Pure functions, no three.js: used by the browser (src/sky.js), by node tests (tools/test-astro.mjs) and by
 // the bake (tools/bake-shots.mjs).
 //
@@ -199,4 +200,97 @@ export function skyAtMoment(date, time, lat, lon) {
       towers: s.alt < 1 && hours >= 12 ? 1 : s.alt < 1 ? 0.12 : 0,
     },
   };
+}
+
+// ---- the stars' frame: J2000 equatorial directions to the local sky (for src/stars.js and the tests)
+// Directions as unit vectors: equatorial (x to RA 0h, y to RA 6h, z to the north pole); local (x east, y up,
+// z south), the game's frame. Matrices: 9 numbers, row by row (out = M v).
+const mul3 = (a, b) => {
+  const o = new Array(9);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) o[r * 3 + c] = a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c];
+  return o;
+};
+// precession from the mean equator and equinox of J2000 to those of the date (IAU 1976: Lieske's zeta, z,
+// theta; Meeus ch. 21). Proper motion is not here: tools/stars.mjs moves each star to 2026.0.
+export function precessionMatrix(t) {
+  const T = centuries(julian(t)), as = 1 / 3600;
+  const zeta = (2306.2181 * T + 0.30188 * T * T + 0.017998 * T * T * T) * as;
+  const z = (2306.2181 * T + 1.09468 * T * T + 0.018203 * T * T * T) * as;
+  const th = (2004.3109 * T - 0.42665 * T * T - 0.041833 * T * T * T) * as;
+  const Rz = (a) => [cos(a), -sin(a), 0, sin(a), cos(a), 0, 0, 0, 1];
+  const Ry = (a) => [cos(a), 0, -sin(a), 0, 1, 0, sin(a), 0, cos(a)];
+  return mul3(Rz(z), mul3(Ry(th), Rz(zeta)));
+}
+// the equator of date to the local sky at (lat, lon), by the mean sidereal time
+export function horizonMatrix(t, lat, lon) {
+  const lst = sidereal(julian(t)) + lon, cl = cos(lst), sl = sin(lst), cp = cos(lat), sp = sin(lat);
+  return [-sl, cl, 0, cp * cl, cp * sl, sp, sp * cl, sp * sl, -cp];
+}
+// J2000 to the local sky (no refraction: src/stars.js adds it on the GPU)
+export function starMatrix(t, lat, lon) {
+  return mul3(horizonMatrix(t, lat, lon), precessionMatrix(t));
+}
+// a local direction to { alt, az } (degrees; azimuth from north, clockwise)
+export function altAz(v) {
+  return { alt: asin(v[1]), az: wrap(atan2(v[0], -v[2])) };
+}
+export const radec = (raDeg, decDeg) => [cos(decDeg) * cos(raDeg), cos(decDeg) * sin(raDeg), sin(decDeg)];
+export const apply3 = (m, v) => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
+
+// ---- the planets, Mercury to Saturn: JPL's "Approximate Positions of the Planets" (E. M. Standish), table 1
+// (Keplerian elements and rates on the J2000 ecliptic, fitted to 1800-2050): heliocentric errors of
+// arcminutes at most (Saturn's the worst, 10'), well under a degree seen from the earth.
+// https://ssd.jpl.nasa.gov/planets/approx_pos.html  [a au, e, I, L, long. perihelion, long. node] + rates / century
+const ELEMENTS = {
+  mercury: [[0.38709927, 0.20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593], [0.00000037, 0.00001906, -0.00594749, 149472.67411175, 0.16047689, -0.12534081]],
+  venus: [[0.72333566, 0.00677672, 3.39467605, 181.9790995, 131.60246718, 76.67984255], [0.0000039, -0.00004107, -0.0007889, 58517.81538729, 0.00268329, -0.27769418]],
+  earth: [[1.00000261, 0.01671123, -0.00001531, 100.46457166, 102.93768193, 0], [0.00000562, -0.00004392, -0.01294668, 35999.37244981, 0.32327364, 0]],
+  mars: [[1.52371034, 0.0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891], [0.00001847, 0.00007882, -0.00813131, 19140.30268499, 0.44441088, -0.29257343]],
+  jupiter: [[5.202887, 0.04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909], [-0.00011607, -0.00013253, -0.00183714, 3034.74612775, 0.21252668, 0.20469106]],
+  saturn: [[9.53667594, 0.05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448], [-0.0012506, -0.00050991, 0.00193609, 1222.49362201, -0.41897216, -0.28867794]],
+};
+// heliocentric position on the J2000 ecliptic, au
+function heliocentric(name, T) {
+  const [e0, r] = ELEMENTS[name];
+  const [a, e, I, L, wbar, node] = e0.map((v, i) => v + r[i] * T);
+  const w = wbar - node;
+  let M = ((L - wbar) % 360 + 540) % 360 - 180;
+  let E = M + (e / R) * sin(M);
+  for (let k = 0; k < 8; k++) E -= (E - (e / R) * sin(E) - M) / (1 - e * cos(E));
+  const xp = a * (cos(E) - e), yp = a * Math.sqrt(1 - e * e) * sin(E);
+  const cw = cos(w), sw = sin(w), cn = cos(node), sn = sin(node), ci = cos(I), si = sin(I);
+  return [
+    (cw * cn - sw * sn * ci) * xp + (-sw * cn - cw * sn * ci) * yp,
+    (cw * sn + sw * cn * ci) * xp + (-sw * sn + cw * cn * ci) * yp,
+    sw * si * xp + cw * si * yp,
+  ];
+}
+// apparent visual magnitude from the distances (au) and the phase angle i (degrees): the Astronomical Almanac's
+// formulas before 2018 (Hilton 2005); Saturn's rings by their tilt to us (B, from the planet's pole)
+const MAGNITUDE = {
+  mercury: (i) => -0.42 + 0.038 * i - 0.000273 * i * i + 0.000002 * i * i * i,
+  venus: (i) => -4.4 + 0.0009 * i + 0.000239 * i * i - 0.00000065 * i * i * i,
+  mars: (i) => -1.52 + 0.016 * i,
+  jupiter: (i) => -9.4 + 0.005 * i,
+  saturn: (i) => -8.88 + 0.044 * i,
+};
+export const PLANETS = ['mercury', 'venus', 'mars', 'jupiter', 'saturn'];
+// Geocentric directions (J2000 equatorial unit vectors, as the stars), magnitudes and distances at time t.
+// (Light time, aberration and nutation left out: hundredths of a degree.)
+export function planetPositions(t) {
+  const T = centuries(julian(t)), eps = 23.43928;
+  const earth = heliocentric('earth', T);
+  return PLANETS.map((name) => {
+    const p = heliocentric(name, T), g = [p[0] - earth[0], p[1] - earth[1], p[2] - earth[2]];
+    const delta = Math.hypot(...g), rs = Math.hypot(...p), re = Math.hypot(...earth);
+    const phase = Math.acos(Math.max(-1, Math.min(1, (rs * rs + delta * delta - re * re) / (2 * rs * delta)))) / R;
+    const dir = [g[0] / delta, (g[1] * cos(eps) - g[2] * sin(eps)) / delta, (g[1] * sin(eps) + g[2] * cos(eps)) / delta];
+    let mag = MAGNITUDE[name](phase) + 5 * Math.log10(rs * delta);
+    if (name === 'saturn') {
+      const pole = [cos(83.537) * cos(40.589), cos(83.537) * sin(40.589), sin(83.537)]; // (IAU, J2000)
+      const sB = Math.abs(pole[0] * dir[0] + pole[1] * dir[1] + pole[2] * dir[2]);
+      mag += -2.6 * sB + 1.25 * sB * sB;
+    }
+    return { name, dir, mag, distance: delta, phase };
+  });
 }
