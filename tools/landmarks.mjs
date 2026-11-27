@@ -153,6 +153,41 @@ export const LANDMARKS = {
     { id: 'oshiagestation', ja: '押上駅', zh: '押上站', en: 'Oshiage Station', lat: 35.71040, lon: 139.81320, place: true },
     { id: 'asakusa', ja: '浅草', zh: '浅草', en: 'Asakusa', lat: 35.71250, lon: 139.79500, place: true },
   ],
+  // The land between the districts (tools/world.mjs gaps), built only as 1 km tiles. A REGION run takes every
+  // entry of every list here that stands in its box (they are all by latitude and longitude), so these appear
+  // in whichever tiles hold them. Points from the OSM ways and nodes of the places (2026-11-28).
+  between: [
+    // Ueno
+    { id: 'uenostation', ja: '上野駅', zh: '上野站', en: 'Ueno Station', lat: 35.71380, lon: 139.77740, place: true, pin: true },
+    { id: 'uenopark', ja: '上野恩賜公園', zh: '上野恩赐公园', en: 'Ueno Park', lat: 35.71550, lon: 139.77300, place: true, pin: true },
+    { id: 'shinobazu', ja: '不忍池', zh: '不忍池', en: 'Shinobazu Pond', lat: 35.71200, lon: 139.77050, place: true },
+    { id: 'tnm', ja: '東京国立博物館', zh: '东京国立博物馆', en: 'Tokyo National Museum', lat: 35.71880, lon: 139.77650, place: true },
+    { id: 'ameyoko', ja: 'アメ横', zh: '阿美横丁', en: 'Ameyoko', lat: 35.70950, lon: 139.77470, place: true, pin: true },
+    { id: 'okachimachistation', ja: '御徒町駅', zh: '御徒町站', en: 'Okachimachi Station', lat: 35.70750, lon: 139.77480, place: true },
+    // Akihabara and Kanda
+    { id: 'akihabara', ja: '秋葉原電気街', zh: '秋叶原电器街', en: 'Akihabara Electric Town', lat: 35.69950, lon: 139.77140, place: true, pin: true },
+    { id: 'akihabarastation', ja: '秋葉原駅', zh: '秋叶原站', en: 'Akihabara Station', lat: 35.69840, lon: 139.77310, place: true },
+    { id: 'manseibashi', ja: '万世橋', zh: '万世桥', en: 'Manseibashi Bridge', lat: 35.69750, lon: 139.77050, place: true },
+    { id: 'kandagawa', ja: '神田川', zh: '神田川', en: 'Kanda River', lat: 35.69850, lon: 139.76800, place: true },
+    { id: 'kandamyojin', ja: '神田明神', zh: '神田明神', en: 'Kanda Myojin', lat: 35.70200, lon: 139.76790, place: true },
+    { id: 'yushimaseido', ja: '湯島聖堂', zh: '汤岛圣堂', en: 'Yushima Seido', lat: 35.70050, lon: 139.76600, place: true },
+    { id: 'nikolaido', ja: 'ニコライ堂', zh: '尼古拉堂', en: 'Holy Resurrection Cathedral (Nikolai-do)', lat: 35.69750, lon: 139.76550, place: true },
+    { id: 'ochanomizustation', ja: '御茶ノ水駅', zh: '御茶水站', en: 'Ochanomizu Station', lat: 35.69950, lon: 139.76500, place: true },
+    { id: 'kandastation', ja: '神田駅', zh: '神田站', en: 'Kanda Station', lat: 35.69180, lon: 139.77090, place: true },
+    { id: 'kanda', ja: '神田', zh: '神田', en: 'Kanda', lat: 35.69400, lon: 139.76950, place: true, pin: true },
+    // Aoyama and Gaien
+    { id: 'jingugaien', ja: '明治神宮外苑', zh: '明治神宫外苑', en: 'Meiji Jingu Gaien', lat: 35.67650, lon: 139.71800, place: true, pin: true },
+    { id: 'gaienicho', ja: '外苑いちょう並木', zh: '外苑银杏大道', en: 'Gaien Ginkgo Avenue', lat: 35.67480, lon: 139.71850, place: true, pin: true },
+    { id: 'nationalstadium', ja: '国立競技場', zh: '国立竞技场', en: 'Japan National Stadium', lat: 35.67780, lon: 139.71450, place: true, pin: true },
+    { id: 'kaigakan', ja: '聖徳記念絵画館', zh: '圣德纪念绘画馆', en: 'Meiji Memorial Picture Gallery', lat: 35.67950, lon: 139.71830, place: true },
+    { id: 'jingustadium', ja: '明治神宮野球場', zh: '明治神宫球场', en: 'Meiji Jingu Stadium', lat: 35.67450, lon: 139.71700, place: true },
+    { id: 'aoyamadori', ja: '青山通り', zh: '青山大道', en: 'Aoyama-dori', lat: 35.67000, lon: 139.72000, place: true, pin: true },
+    { id: 'minamiaoyama', ja: '南青山', zh: '南青山', en: 'Minami-Aoyama', lat: 35.66450, lon: 139.71750, place: true },
+    { id: 'aoyamabochi', ja: '青山霊園', zh: '青山灵园', en: 'Aoyama Cemetery', lat: 35.66650, lon: 139.72250, place: true },
+    { id: 'omotesandostation', ja: '表参道駅', zh: '表参道站', en: 'Omotesando Station', lat: 35.66530, lon: 139.71230, place: true },
+    { id: 'gaienmaestation', ja: '外苑前駅', zh: '外苑前站', en: 'Gaiemmae Station', lat: 35.67050, lon: 139.71770, place: true },
+    { id: 'aoyamaitchome', ja: '青山一丁目駅', zh: '青山一丁目站', en: 'Aoyama-itchome Station', lat: 35.67280, lon: 139.72400, place: true },
+  ],
 };
 
 // Chinese names for other places OSM names only in Japanese (matched against the OSM name). OSM's own

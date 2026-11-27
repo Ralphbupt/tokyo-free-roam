@@ -21,6 +21,7 @@
 // neighbour. All choices are hashed from the building, so a rebuild puts the same sign in the same place.
 
 import { existsSync, readFileSync } from 'node:fs';
+import { AREAS } from './area.mjs';
 
 export const SIGN_ZONES = {
   shibuya: [
@@ -62,6 +63,32 @@ export const SIGN_ZONES = {
     { id: 'azabujuban', lat: 35.6560, lon: 139.7365, r: 160, blade: 0.5, flat: 0.3, bill: 0.1, style: 'shop' },
     { id: 'zojoji', lat: 35.6574, lon: 139.7483, r: 220, quiet: true },
   ],
+  // The land between the districts (tools/world.mjs gaps), built only as tiles: a REGION run takes every zone
+  // of this table that stands in its box. Shop names come from the sign atlas and are all invented.
+  between: [
+    // Akihabara: the electric town on Chuo-dori from Manseibashi to Suehirocho, a wall of signboards and
+    // screens on both sides, lit store fronts; the station's east side calmer
+    { id: 'akiba', lat: 35.6997, lon: 139.7717, r: 290, blade: 1.6, flat: 0.85, bill: 0.45, screens: 10, screenR: 230, perBuilding: 2, stack: true, style: 'electric' },
+    { id: 'akibachuo', road: /中央通り/, lat: 35.7003, lon: 139.7713, r: 430, blade: 1.5, flat: 0.8, bill: 0.35, screens: 4, facades: 10, facadeR: 380, style: 'electric' },
+    { id: 'akibaeast', lat: 35.6985, lon: 139.7750, r: 150, blade: 0.5, flat: 0.4, bill: 0.2, screens: 2, screenR: 110, style: 'shop' },
+    // Kanda: izakaya under and beside the tracks north of the station
+    { id: 'kanda', lat: 35.6930, lon: 139.7712, r: 190, blade: 1.0, flat: 0.5, bill: 0.25, style: 'shop' },
+    { id: 'ogawamachi', road: /靖国通り/, lat: 35.6955, lon: 139.7660, r: 450, blade: 0.6, flat: 0.35, bill: 0.2, style: 'shop' },
+    // Ueno: Ameyoko along the tracks from Okachimachi to Ueno, the station's busy front, the bars of Yushima;
+    // the park and its museums dark
+    { id: 'ameyoko', lat: 35.7100, lon: 139.7746, r: 230, blade: 1.4, flat: 0.6, bill: 0.3, style: 'market' },
+    { id: 'uenofront', lat: 35.7108, lon: 139.7738, r: 140, blade: 0.8, flat: 0.5, bill: 0.35, screens: 3, screenR: 120, style: 'shop' },
+    { id: 'okachimachi', lat: 35.7070, lon: 139.7740, r: 160, blade: 0.9, flat: 0.45, bill: 0.25, style: 'shop' },
+    { id: 'yushima', lat: 35.7078, lon: 139.7703, r: 170, blade: 1.1, flat: 0.5, bill: 0.25, style: 'neon' },
+    { id: 'uenopark', lat: 35.7160, lon: 139.7725, r: 480, quiet: true },
+    // Aoyama: restrained, the fashion houses along Aoyama-dori and the Omotesando side (lit store fronts,
+    // few signboards); Jingu Gaien and Aoyama Cemetery dark
+    { id: 'aoyamadori', road: /青山通り/, lat: 35.6690, lon: 139.7195, r: 650, blade: 0.35, flat: 0.2, bill: 0.05, facades: 8, facadeR: 600, style: 'elegant' },
+    { id: 'omotesandoeast', road: /表参道/, lat: 35.6650, lon: 139.7140, r: 260, blade: 0.4, flat: 0.25, bill: 0, facades: 4, facadeR: 260, style: 'elegant' },
+    { id: 'gaienmae', lat: 35.6705, lon: 139.7178, r: 140, blade: 0.5, flat: 0.3, bill: 0.15, style: 'shop' },
+    { id: 'gaien', lat: 35.6770, lon: 139.7165, r: 480, quiet: true },
+    { id: 'aoyamabochi', lat: 35.6660, lon: 139.7220, r: 330, quiet: true },
+  ],
   asakusa: [
     // very little: a few signs round the station and on Kokusai-dori; the temple stays dark and warm
     { id: 'station', lat: 35.7108, lon: 139.7975, r: 110, blade: 0.45, flat: 0.25, bill: 0.15, screens: 1, screenR: 70, style: 'old' },
@@ -71,9 +98,18 @@ export const SIGN_ZONES = {
 };
 // the scatter along main roads outside the zones
 const BASE = { shibuya: 0.12, shinjuku: 0.12, marunouchi: 0.08, tower: 0.1, asakusa: 0.03 }; // (Asakusa: a temple town, kept calm)
+// (a REGION of tiles: each district's scatter inside its box, this outside them all)
+const BASE_BOXES = Object.fromEntries(Object.entries(AREAS).map(([k, a]) => [k, a.bbox]));
+const BASE_BETWEEN = 0.1;
 
 // which shops each style draws from (categories in public/signs/signs.json), and how often
 const MIX = {
+  // Akihabara: arcades, manga and net cafes, ticket shops and drugstores, eateries for the crowds (no
+  // electronics-shop signboards in the atlas yet: the electric town's own shops are the screens and the
+  // billboards of the zone, see SIGN_ZONES.between)
+  electric: { play: 4, cafe: 3, food: 2.5, drug: 2, karaoke: 1.5, service: 1.5, izakaya: 1 },
+  // Ameyoko: a market street along the tracks, food stalls, drugstores, standing bars
+  market: { food: 4, drug: 3, izakaya: 3, cafe: 1, service: 1 },
   neon: { bar: 4, karaoke: 3, izakaya: 3, play: 2, food: 2, cafe: 1, drug: 0.5, service: 0.5 },
   shop: { izakaya: 3, karaoke: 2, food: 3, drug: 1.5, cafe: 1.5, clinic: 1.5, service: 2, play: 1, bar: 1 },
   elegant: { elegant: 6 },
@@ -156,15 +192,20 @@ class Grid {
 // ---------------------------------------------------------------- placement
 // buildings, roads: as city.json has them. outlines: the OSM/PLATEAU records with tags (rec.t,
 // rec.poly.outer as [[x, z], ...]). landmarkIds: city.landmarks' ids by index. rails: city.rails or null.
-export function placeSigns({ area, buildings, roads, outlines, landmarkIds, rails, X, Z }) {
+// raw: the folder holding lod2.json. region: a REGION of 1 km tiles (tools/world.mjs) rather than a district:
+// every zone of every district and gap that stands in it applies, and the scatter along main roads is that of
+// the district a building stands in (BASE), or BASE_BETWEEN outside them all.
+export function placeSigns({ area, raw = `data/raw/${area}`, region = false, buildings, roads, outlines, landmarkIds, rails, X, Z }) {
   const sheet = JSON.parse(readFileSync('public/signs/signs.json', 'utf8'));
   const byCat = { v: {}, h: {}, b: [] };
   for (const t of sheet.tiles) {
     if (t.kind === 'b') byCat.b.push(t);
     else (byCat[t.kind][t.cat] ||= []).push(t);
   }
-  const zones = (SIGN_ZONES[area] || []).map((z) => ({ ...z, x: X(z.lon), z: Z(z.lat) }));
-  const base = BASE[area] ?? 0.1;
+  const zones = (region ? Object.values(SIGN_ZONES).flat() : SIGN_ZONES[area] || []).map((z) => ({ ...z, x: X(z.lon), z: Z(z.lat) }));
+  const areaBase = BASE[area] ?? 0.1;
+  const baseBoxes = region ? Object.entries(BASE_BOXES).map(([k, b]) => ({ v: BASE[k], x0: X(b.west), x1: X(b.east), z0: Z(b.north), z1: Z(b.south) })) : [];
+  const baseAt = (x, z) => (region ? baseBoxes.find((b) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1)?.v ?? BASE_BETWEEN : areaBase);
 
   // buildings to keep clear of, and buildings that carry nothing
   const bGrid = new Grid(32);
@@ -205,7 +246,7 @@ export function placeSigns({ area, buildings, roads, outlines, landmarkIds, rail
   // Its upright surfaces (data/raw/<area>/lod2.json) are gathered here: on such a building a sign goes only
   // where a real wall stands close behind it, and is moved onto that wall (`onReal`).
   const l2Grid = new Grid(16);
-  const l2File = `data/raw/${area}/lod2.json`;
+  const l2File = `${raw}/lod2.json`;
   if (buildings.some((b) => b.l2) && existsSync(l2File)) {
     for (const L of JSON.parse(readFileSync(l2File, 'utf8')).buildings || []) {
       for (const [, v] of L.s || []) {
@@ -562,6 +603,7 @@ export function placeSigns({ area, buildings, roads, outlines, landmarkIds, rail
       const main = f.s.k === 0 && f.s.w >= 9;
       const z = zone?.zn;
       const w = zone ? zone.f : 0;
+      const base = baseAt(mx, mz);
       const bladeRate = z ? Math.max(z.blade * w, main ? base : 0) : main && b.h <= 50 ? base : 0;
       const style = z && w > 0.2 ? z.style : 'calm';
       const lit = []; // colours of what went on this wall, for the light it throws on the street

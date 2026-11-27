@@ -16,13 +16,30 @@ import { plateauIn } from './plateau.mjs';
 // ---------- PLATEAU outlines inside the area ----------
 const { buildings: found, read, copies } = await plateauIn(AREA.bbox);
 const elements = [];
+// A REGION's tiles (tools/world.mjs) are cut from runs over different boxes, so there a building's id is a
+// hash of its own outline and height, not its place in the list: the same building gets the same id, and so
+// the same colour, style and signs (all seeded from it in build-city.mjs and signage.mjs), in every run.
+// The districts keep their ids (1e9 + index), so their files stay exactly as they are.
+const geometryId = (b) => {
+  let h = 2166136261;
+  const mix = (v) => {
+    h = Math.imul(h ^ (v | 0), 16777619);
+    h ^= h >>> 15;
+  };
+  for (const [la, lo] of b.ring) {
+    mix(Math.round(la * 1e7) % 1e9);
+    mix(Math.round(lo * 1e7) % 1e9);
+  }
+  mix(Math.round(b.h * 10));
+  return 1e10 + (h >>> 0);
+};
 for (const b of found) {
   const geometry = b.ring.map(([la, lo]) => ({ lat: la, lon: lo }));
   const a = geometry[0], z = geometry[geometry.length - 1];
   if (a.lat !== z.lat || a.lon !== z.lon) geometry.push({ ...a });
   if (geometry.length < 4) continue;
   // Ids feed the per-building random choices in build-city.mjs; plateauIn returns a stable order.
-  elements.push({ type: 'way', id: 1e9 + elements.length, tags: { building: 'yes', height: b.h.toFixed(1) }, geometry });
+  elements.push({ type: 'way', id: AREA.region ? geometryId(b) : 1e9 + elements.length, tags: { building: 'yes', height: b.h.toFixed(1) }, geometry });
 }
 
 // ---------- carry OSM tags over ----------

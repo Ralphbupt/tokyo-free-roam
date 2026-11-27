@@ -240,8 +240,8 @@ function hits(o, d, a, b, c) {
   return (e2x * qx + e2y * qy + e2z * qz) * inv > 1e-4;
 }
 
-export async function applyLod2({ area, buildings, landmarks = [], towers = [], outFile }) {
-  const src = `data/raw/${area}/lod2.json`;
+// src: the lod2.json to read (a district's by default; a REGION's or a tile's otherwise)
+export async function applyLod2({ area, src = `data/raw/${area}/lod2.json`, buildings, landmarks = [], towers = [], outFile }) {
   if (!existsSync(src)) {
     console.log(`lod2: no ${src} (run AREA=${area} node tools/lod2.mjs), none used`);
     return null;
