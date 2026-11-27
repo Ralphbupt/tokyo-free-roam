@@ -38,7 +38,7 @@ export class Player {
     this.chaseZoom = 1;
     this.flyMul = 1;
     this.lookBack = false;
-    this.prefs = { flyPitchMove: false, autoCentre: true, centreDelay: 2 };
+    this.prefs = { flyPitchMove: true, autoCentre: true, centreDelay: 2 };
     this.reverseT = 0;
     this.autopilot = null; // (car, dt) -> input: someone else drives (src/tour.js); the keys and pad are ignored
   }
