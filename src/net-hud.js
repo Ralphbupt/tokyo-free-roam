@@ -1,4 +1,5 @@
-// The multiplayer corner of the HUD: who is here (a count, and the list on Tab), the connection's state,
+// The multiplayer corner of the HUD: who is here (a count, and the list on Tab; in a world room the online total
+// and the list of those nearby), the connection's state,
 // and short notices (someone joined, an emote sent). Names are always set as text, never as HTML.
 import './net-hud.css';
 import { COLOURS } from './net-protocol.js';
@@ -33,6 +34,7 @@ export class NetHud {
     this.toasts.className = 'mp-toasts';
     hud.append(this.el, this.toasts);
     this.me = null;
+    this.total = null; // players online in the whole world room (its online messages); null in a district room
     this.statsT = 0;
     onLang(() => this.relabel());
   }
@@ -53,8 +55,10 @@ export class NetHud {
     this.me = { id: m.id, name: m.name, colour: m.colour, vf: m.vf };
   }
   refresh(selfId) {
+    // in a world room the server tells the total (total), and the list holds only the players near us
     const n = this.remote.players.size + (this.me ? 1 : 0);
-    this.count.textContent = t('mp.count', { n });
+    if (this.total != null) this.count.textContent = t('mp.countNear', { n: Math.max(this.total, n), near: this.remote.players.size });
+    else this.count.textContent = t('mp.count', { n });
     this.list.replaceChildren();
     const row = (p, mine) => {
       const li = document.createElement('li');

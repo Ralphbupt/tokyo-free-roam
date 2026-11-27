@@ -1296,7 +1296,7 @@ async function boot() {
     const c = s.controls;
     p.prefs = { flyPitchMove: c.flyPitchMove, autoCentre: c.autoCentre, centreDelay: c.centreDelay };
   });
-  mp = createMultiplayer({ scene, camera, player: p, area: areaKey, hud: $('hud'), env, rig: () => new CarRig(scene, cars, lightScale) });
+  mp = createMultiplayer({ scene, camera, player: p, area: areaKey, hud: $('hud'), env, frame: wframe, rig: () => new CarRig(scene, cars, lightScale) });
   // (a district entered before the room was made: its room)
   if (current !== firstDistrict) mp.setArea(current.key, current.offset);
   // what the room shares: the time of day (and later the weather: w.weather, for the sky agent)
@@ -1389,7 +1389,7 @@ async function boot() {
 }
 
 frame();
-window.__build = '2026-11-28.1'; // changing this changes the bundle's file name (see docs: a bad cached copy of a hashed file can only be escaped by a new name)
+window.__build = '2026-11-28.2'; // changing this changes the bundle's file name (see docs: a bad cached copy of a hashed file can only be escaped by a new name)
 boot().catch((err) => {
   console.error(err);
   showCard(['failed', String(err.message || err)]);

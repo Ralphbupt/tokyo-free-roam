@@ -231,6 +231,7 @@ const S = {
   // ---- online (net.js, multiplayer.js, net-hud.js)
   'mp.title': ['多人联机', 'マルチプレイ', 'Online'],
   'mp.count': ['在线 {n} 人', 'オンライン {n} 人', '{n} online'],
+  'mp.countNear': ['在线 {n} 人 · 附近 {near} 人', 'オンライン {n} 人 · 近く {near} 人', '{n} online · {near} nearby'],
   'mp.me': ['（我）', '（自分）', ' (you)'],
   'mp.verified': ['已登录的昵称', 'ログイン済みの名前', 'Signed-in name'],
   'mp.room': ['{n} 号房', 'ルーム {n}', 'Room {n}'],
