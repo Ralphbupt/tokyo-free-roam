@@ -147,6 +147,25 @@ kbd {
 #search li.on, #search li:hover { background: rgba(255, 215, 106, 0.18); }
 #search li.none { opacity: 0.6; cursor: default; background: none; }
 #search p { margin: 8px 2px 0; font-size: 11px; opacity: 0.7; }
+/* a station: the lines that stop there, under its name */
+#search li.st { flex-wrap: wrap; row-gap: 1px; }
+#search li small { flex-basis: 100%; font-size: 11px; opacity: 0.8; white-space: normal; line-height: 1.6; }
+#search li small i, #bigmap li i { display: inline-block; width: 9px; height: 9px; margin: 0 4px 1px 0; border-radius: 50%; vertical-align: middle; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45); }
+#search li small span { white-space: nowrap; margin-right: 10px; }
+
+/* the big map (T, nav.js) */
+#bigmap { position: fixed; inset: 0; display: none; background: rgba(8, 12, 18, 0.72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+#bigmap.show { display: block; }
+#bigmap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#bigmap aside { right: 24px; top: 24px; width: 260px; max-height: calc(100% - 48px); overflow-y: auto; font-size: 12px; }
+#bigmap aside b { display: block; font-size: 15px; margin-bottom: 6px; }
+#bigmap ul { list-style: none; margin: 0 0 10px; padding: 0; }
+#bigmap li { padding: 1px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#bigmap li i { width: 18px; height: 5px; border-radius: 3px; margin-right: 7px; }
+#bigmap label { display: flex; gap: 6px; align-items: flex-start; cursor: pointer; margin-bottom: 8px; }
+#bigmap label input { margin-top: 2px; }
+#bigmap aside p { margin: 0; opacity: 0.65; font-size: 11px; }
+@media (max-width: 900px) { #bigmap aside { top: auto; bottom: 16px; right: 16px; left: 16px; width: auto; max-height: 34%; } }
 
 #prompt {
   position: absolute;

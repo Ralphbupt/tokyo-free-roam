@@ -1,6 +1,6 @@
 # Tokyo Free Roam
 
-Tokyo in the browser. Drive, walk or fly through five districts built from surveyed building data, at Tokyo's real time of day and weather, with other people in the same streets.
+Tokyo in the browser. Walk or fly through five districts built from surveyed building data, at Tokyo's real time of day and weather, with other people in the same streets.
 
 **Play: https://tokyo.liko.page** · [中文说明](README.zh-CN.md)
 
@@ -9,7 +9,7 @@ Tokyo in the browser. Drive, walk or fly through five districts built from surve
 - **Five districts**, each about 3 km across: Shibuya, Shinjuku, Tokyo Tower / Roppongi, Marunouchi / Tokyo Station, Asakusa / Skytree. The rest of Tokyo is drawn out to 16 km as a low-detail far city.
 - **Real shapes**: building footprints and heights from [Project PLATEAU](https://www.mlit.go.jp/plateau/) (MLIT), real roof shapes for several hundred landmarks and towers, roads, rails and parks from OpenStreetMap.
 - **Real sky**: the sun, moon, lights and weather follow Tokyo right now. Every evening there are fireworks festivals at several sites.
-- **Three ways to move**: drive (left-hand traffic, signals, other cars), walk as a small mascot, or fly on a sword.
+- **Two ways to move**: walk as a small mascot, or fly. The streets have left-hand traffic and signals; driving yourself is switched off for now while it is reworked (`?drive` turns it on for testing).
 - **Shared world**: one room per district. The client is open source; the room server is not part of this repository, but its wire protocol is documented in [docs/PROTOCOL.md](docs/PROTOCOL.md), so you can write your own.
 - **A film pipeline**: the same city exports to Blender and renders with Cycles (`tools/blender_*.py`, `tools/render/`).
 
@@ -44,6 +44,7 @@ You only need this to change the districts or the generators. It needs the PLATE
 
 ```bash
 AREA=shinjuku npm run data     # OSM → PLATEAU buildings → public/cities/shinjuku.json
+AREA=shinjuku npm run data:transit   # stations and rail/subway lines only → public/cities/shinjuku.transit.json
 ```
 
 Districts are latitude/longitude boxes in `tools/area.mjs`. Coordinates everywhere are metres, +x east, +z south, y up, origin at the box centre.

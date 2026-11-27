@@ -1,6 +1,6 @@
 # 东京漫游 Tokyo Free Roam
 
-浏览器里的东京。五个区按实测楼体数据搭成，可以开车、步行或御剑飞行；时间和天气跟随东京此刻的实况，同一个区里的人能互相看到。
+浏览器里的东京。五个区按实测楼体数据搭成，可以步行或飞行；时间和天气跟随东京此刻的实况，同一个区里的人能互相看到。
 
 **在线玩：https://tokyo.liko.page** · [English](README.md)
 
@@ -9,7 +9,7 @@
 - **五个区**，每个约 3 公里见方：涩谷、新宿、东京塔/六本木、丸之内/东京站、浅草/晴空塔。核心区之外的东京用低细节远景铺到 16 公里。
 - **真实造型**：楼的轮廓和高度来自国土交通省 [Project PLATEAU](https://www.mlit.go.jp/plateau/)，几百栋地标和高楼用了真实屋顶造型；道路、铁路、公园来自 OpenStreetMap。
 - **真实天空**：太阳、月亮、灯光、天气都跟随东京现在的状态。每晚有几处花火大会。
-- **三种移动方式**：开车（靠左行驶，有红绿灯和车流）、步行（一个小吉祥物）、御剑飞行。
+- **两种移动方式**：步行（一个小吉祥物）或飞行。街上有靠左行驶的车流和红绿灯；自己开车的功能暂时关闭，正在重做（网址加 `?drive` 可以打开测试）。
 - **联机**：每个区一个房间。客户端开源；房间服务器不在这个仓库里，但通信协议写在 [docs/PROTOCOL.md](docs/PROTOCOL.md)，可以自己实现。
 - **成片流程**：同一座城市可以导出到 Blender，用 Cycles 光线追踪渲染（`tools/blender_*.py`、`tools/render/`）。
 
@@ -44,6 +44,7 @@ npm run dev        # http://localhost:5183/?area=shibuya
 
 ```bash
 AREA=shinjuku npm run data     # OSM → PLATEAU 楼体 → public/cities/shinjuku.json
+AREA=shinjuku npm run data:transit   # 只重做车站和铁路、地铁线路 → public/cities/shinjuku.transit.json
 ```
 
 区域是 `tools/area.mjs` 里的经纬度方框。所有坐标用米，+x 向东，+z 向南，y 向上，原点是方框中心。
