@@ -34,10 +34,12 @@ import { DATASETS, datasetOf, frameOf, offsetIn, boxIn, inBox, boxDistance, latL
 import { District, worldColliders, worldSurfaces, worldObstacles } from './district.js';
 // online play, start screen, settings and sign-in (all optional: see docs/PROTOCOL.md)
 import { device, chooseArea, trackedFetch, fetchBinary, showReady } from './start-screen.js';
-import { DRIVING, setPreset, settings, onSettings, remapKey, applyEngine, openSettings, settingsOpen, onSettingsClose, skipFrame, speedText, setSetting, keyName } from './settings.js';
+import { DRIVING, setPreset, settings, onSettings, remapKey, applyEngine, openSettings, settingsOpen, onSettingsClose, skipFrame, idling, fpsCapNow, speedText, setSetting, keyName } from './settings.js';
 import { setFeedbackContext } from './feedback.js'; // (first of the UI modules: it starts keeping console errors)
 import { createPauseMenu } from './pause-menu.js';
 import { createTour } from './tour.js';
+import { createTouch } from './touch.js';
+import { createGuide } from './guide.js';
 import { createSky, applyUrl } from './sky.js';
 import { createWeatherFeed, WEATHER_SOURCE_DEFAULT } from './weather.js';
 import './auth.js';
@@ -61,9 +63,9 @@ function showCard(next = card) {
   const [kind, arg] = card;
   if (kind === 'load') overlayText.textContent = t(arg);
   else if (kind === 'progress') overlayText.textContent = progress(arg);
-  else if (kind === 'ready' && device.tour) {
+  else if (kind === 'ready' && (device.tour || device.touch)) {
     overlayTitle.textContent = t(`d.${areaKey}`);
-    overlayText.textContent = t('ready.tour'); // (Tour mode: a tap starts the self-driving car)
+    overlayText.textContent = t(device.touch ? 'ready.touch' : 'ready.tour'); // (a tap starts flying, or the self-driving car)
   } else if (kind === 'ready') {
     overlayTitle.textContent = t(`d.${areaKey}`);
     overlayText.replaceChildren(t('ready.click'), document.createElement('br'));
@@ -134,6 +136,7 @@ let mp = null; // other players and what the room shares (multiplayer.js); offli
 let looker = null; // mouse capture, look, wheel zoom, arrow-key and right-stick look (look.js)
 let skyCtl = null; // the real Tokyo sky: time, sun, moon, weather (sky.js)
 let tour = null; // Tour mode on phones and tablets, or ?tour=1 (tour.js): a self-driving car, no keyboard needed
+let touch = null; // touch flight on phones and tablets (touch.js): joystick, drag to look, search and map buttons
 // ---- the world: one frame for the session (the first district's), and the districts loaded in it
 // (src/datasets.js, src/district.js). `current` is the one the player is in: the map, the search, the
 // rail lines, the festivals, the room and the address follow it; the globals city, world, trees, street,
@@ -401,6 +404,7 @@ function start() {
   audio.unlock();
   pauseMenu?.hide();
   overlay.classList.add('hidden');
+  if (touch) return touch.begin(); // (no mouse capture: fingers fly and look)
   if (tour) return tour.begin(); // (no mouse capture: a finger drags the view)
   looker?.lock(); // raw mouse where the browser offers it; if refused, dragging with a button held looks
 }
@@ -416,7 +420,7 @@ function pause() {
 }
 overlay.addEventListener('click', start); // (a click outside the menu; the menu's own clicks stop at the menu)
 canvas.addEventListener('click', () => {
-  if (player && !locked() && !tour) start();
+  if (player && !locked() && !tour && !touch) start();
 });
 document.addEventListener('pointerlockchange', () => {
   if (!player) return;
@@ -435,7 +439,7 @@ window.addEventListener('keydown', (ev) => {
     return;
   }
   // Tour mode: no keyboard controls (Esc still pauses on a desktop testing it with ?tour=1)
-  if (tour && player.active) {
+  if (tour?.running && player.active) {
     if (e.code === 'Escape') pause();
     return;
   }
@@ -617,7 +621,7 @@ const quality = {
     const seconds = (typical * 30) / 1000;
     // the time a frame may take: a sixtieth of a second, or longer under a frame-rate cap (settings.js),
     // which must not read as slow frames
-    const cap = settings().graphics?.fpsCap, budget = Math.max(1000 / 60, cap ? 1000 / cap : 0);
+    const cap = fpsCapNow(), budget = Math.max(1000 / 60, cap ? 1000 / cap : 0);
     const gpu = this.gpuTimes.length >= 3 ? this.gpuTimes.sort((x, y) => x - y)[this.gpuTimes.length >> 1] : null;
     this.gpuTimes.length = 0;
     // (a GPU busy far less than the frame: the processor or the browser is what is slow)
@@ -644,11 +648,14 @@ const quality = {
 };
 function frame() {
   requestAnimationFrame(frame);
-  if (skipFrame()) return; // the frame-rate cap (settings.js)
-  const elapsed = clock.getDelta(), dt = Math.min(elapsed, 0.05);
+  // the frame-rate cap (settings.js); with a card, the map or a menu over the city, or the window in the
+  // background, only a few frames a second: the world still keeps time, in steps of up to 0.05 s
+  if (skipFrame(!overlay.classList.contains('hidden') || nav?.mapOpen || nav?.searching || settingsOpen())) return;
+  const elapsed = clock.getDelta(), steps = idling() ? Math.min(4, Math.max(1, Math.ceil(elapsed / 0.05))) : 1, dt = Math.min(elapsed / steps, 0.05);
   if (recorder && recorder.busy) return; // the recorder steps and draws the game itself
   // (a long gap is the tab coming back or the city loading, not a slow frame)
-  if (world && elapsed < 0.25 && !document.hidden) quality.frame(elapsed * 1000);
+  if (world && elapsed < 0.25 && !document.hidden && !idling()) quality.frame(elapsed * 1000);
+  for (let i = 1; i < steps; i++) tick(dt);
   tick(dt);
   quality.gpu.begin();
   post.render();
@@ -686,6 +693,7 @@ function tick(dt, pose, fine = false) {
       player.update(dt);
       if (!pose && streamOn) keepOnStreets();
       if (tour && !pose) tour.camera(dt); // Tour mode: the aerial view, and a wider lens in portrait
+      if (touch && !pose) touch.update(dt); // touch flight: the automatic flight to a place chosen
     }
     if (mp && !pose) mp.chase(dt); // flying in the sword view: the camera sits behind the sword
     if (!pose && camera.fov !== lensNow) scaleLights(); // the driving cameras widen the lens with speed
@@ -838,7 +846,7 @@ function tick(dt, pose, fine = false) {
 // land, and walking stops at the edge of the streets (toggleMode, keepOnStreets).
 // Off on phones and tablets (Tour mode drives in one district) and with ?nostream.
 // (and with ?drive: a driven car knows only the first district's streets and walls)
-const STREAMING = !device.tour && !DRIVING && !new URLSearchParams(location.search).has('nostream');
+const STREAMING = !device.tour && !device.touch && !DRIVING && !new URLSearchParams(location.search).has('nostream');
 const LOAD_AT = 1800, KEEP_TILL = 3000, MAX_FULL = 2, ENTER_IN = 40; // m
 let streamOn = false; // (from the end of boot)
 let shared = null; // what every district shares (boot): { landmarkModels, cars }
@@ -1322,17 +1330,19 @@ async function boot() {
   autoTune({ quality, settings, setPreset, onSettings, busy: () => recorder.busy });
   pauseMenu = createPauseMenu({ resume: start });
   onSettingsClose(() => {
-    if (overlay.classList.contains('hidden') && !tour) start();
+    if (overlay.classList.contains('hidden') && !tour?.running) start();
     else if (paused()) pauseMenu.focus();
   });
   // Tour mode (phones and tablets, or ?tour=1): the self-driving car starts on the first tap
-  if (device.tour) tour = createTour({ player: p, camera, canvas, looker, city, graph, traffic, placeCar: (x, z) => driveNow({ x, z }), resetCar, scaleLights });
+  if (device.tour || device.touch) tour = createTour({ player: p, camera, canvas, looker, city, graph, traffic, placeCar: (x, z) => driveNow({ x, z }), resetCar, scaleLights, ...(device.touch && { fly: () => touch.endTour(), menu: pause }) });
+  if (device.touch) touch = createTouch({ player: p, camera, looker, nav, tour, pause, toWorld: (x, z) => ({ x: x + current.offset.x, z: z + current.offset.z }), colliders: solids3d });
+  createGuide({ player: p, nav, paused }); // the first-visit guide (guide.js: once, keyboard and mouse only)
   // what the feedback dialog attaches (feedback.js shows it to the player before sending)
   setFeedbackContext(() => ({
     area: areaKey,
     // (in the metres of the district the player is in, as everything else about a district)
     pos: p.vehicle ? [p.vehicle.x, p.vehicle.y || 0, p.vehicle.z] : [p.pos.x - current.offset.x, p.pos.y, p.pos.z - current.offset.z],
-    mode: p.mode, tour: !!tour, preset: settings().graphics.preset, scale: post.scale,
+    mode: touch && !tour.running ? `touch-${p.mode}` : p.mode, tour: !!tour?.running, preset: settings().graphics.preset, scale: post.scale,
     fps: fpsRing.length ? fpsRing.reduce((a, b) => a + b, 0) / fpsRing.length : fps, online: !!mp?.online,
   }));
 
@@ -1371,7 +1381,7 @@ async function boot() {
 
   performance.mark('tokyo:ready');
   // handy for debugging from the console
-  window.__game = { tour, pause, labels, shadow, quality, setPreset, settings, mp, looker, settingsOpen, THREE, renderer, scene, camera, player, tick, viewport, nightNow, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, towers, signs, street, bridges, rails, lightShow, fireLight, fireFireworks, festival, goWatchFireworks, nearestFestival, loose, directorUI, carRig, driveNow, resetCar, DriveSim, driveWorld, driveShot, director, recorder, record, post, models, treeModels, enterCar, farCity, setNight: (v) => skyCtl.setMode(v ? 'night' : 'day'), sky: skyCtl, startWeatherFeed, get weatherFeed() { return weatherFeed; },
+  window.__game = { tour, touch, pause, labels, shadow, quality, setPreset, settings, mp, looker, settingsOpen, THREE, renderer, scene, camera, player, tick, viewport, nightNow, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, towers, signs, street, bridges, rails, lightShow, fireLight, fireFireworks, festival, goWatchFireworks, nearestFestival, loose, directorUI, carRig, driveNow, resetCar, DriveSim, driveWorld, driveShot, director, recorder, record, post, models, treeModels, enterCar, farCity, setNight: (v) => skyCtl.setMode(v ? 'night' : 'day'), sky: skyCtl, startWeatherFeed, get weatherFeed() { return weatherFeed; },
     // the world of several districts (src/datasets.js, src/district.js): what is loaded, which one the player
     // is in, the far city drawn now, and the streaming (stream.log: what it did and when)
     districts, get current() { return current; }, get far() { return far; }, frame: wframe, shown, stream, transit };
@@ -1379,7 +1389,7 @@ async function boot() {
 }
 
 frame();
-window.__build = '2026-11-27.3'; // changing this changes the bundle's file name (see docs: a bad cached copy of a hashed file can only be escaped by a new name)
+window.__build = '2026-11-28.1'; // changing this changes the bundle's file name (see docs: a bad cached copy of a hashed file can only be escaped by a new name)
 boot().catch((err) => {
   console.error(err);
   showCard(['failed', String(err.message || err)]);

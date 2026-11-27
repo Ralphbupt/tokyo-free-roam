@@ -1,6 +1,6 @@
 // The start screen: what this device can do, the district picker, the nickname, and the loading bar.
 //
-//   device                 { webgl2, touchOnly, small, lowEnd }: checked once, when this module loads; without
+//   device                 { webgl2, touchOnly, small, lowEnd, touch, tour }: checked once, when this module loads; without
 //                          WebGL2 the overlay says so (main.js stops before making a renderer)
 //   chooseArea()           the district: ?area= if valid, else the picker (also remembers it in the URL)
 //   trackedFetch(url)      fetch() that moves the loading bar (a drop-in for the city-data fetches)
@@ -29,10 +29,12 @@ export const device = (() => {
   const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
   const small = Math.min(innerWidth, innerHeight) < 560;
   const lowEnd = small || touchOnly || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
-  // Tour mode (src/tour.js): touch-only devices ride a self-driving car; ?tour=1 forces it (testing), ?tour=0 never
-  const q = new URLSearchParams(location.search).get('tour');
-  const tour = q === '1' || (q !== '0' && touchOnly);
-  return { webgl2, touchOnly, small, lowEnd: !!lowEnd, tour };
+  // touch flight (src/touch.js): touch-only devices fly with a joystick, Auto tour (src/tour.js) a button away;
+  // ?touch=1 forces it (testing on a desktop), ?touch=0 never. ?tour=1: the old Tour mode only (no flying).
+  const qs = new URLSearchParams(location.search), q = qs.get('tour'), qt = qs.get('touch');
+  const tour = q === '1';
+  const touch = !tour && q !== '0' && (qt === '1' || (qt !== '0' && touchOnly));
+  return { webgl2, touchOnly, small, lowEnd: !!lowEnd, tour, touch };
 })();
 
 const card = () => document.querySelector('#overlay .card');
@@ -199,11 +201,11 @@ export function chooseArea() {
     }
     const row = profileRow();
     let warn = null;
-    // phones and tablets: say plainly what they get (Tour mode), and that the rest needs a keyboard and mouse
-    if (device.tour || device.small) {
+    // phones and tablets: say plainly how they play (touch flight, Auto tour)
+    if (device.tour || device.touch || device.small) {
       warn = document.createElement('p');
       warn.className = 'ss-warn';
-      tx(warn, () => t(device.tour ? 'start.touch' : 'start.warn'));
+      tx(warn, () => t(device.touch ? 'start.touch' : device.tour ? 'start.tour' : 'start.warn'));
     }
     c.append(...(warn ? [warn] : []), grid, row, attribution()); // (the phone's note first: it says what the phone gets)
   });

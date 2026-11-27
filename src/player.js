@@ -279,11 +279,13 @@ export class Player {
 
   _axes() {
     const a = this.active;
+    // (this.stick: touch.js's joystick and climb / sink buttons, -1..1, added to the keys')
+    const s = a && this.stick, clamp = (v) => Math.max(-1, Math.min(1, v));
     return {
-      f: a ? (this.key('KeyW') || this.key('ArrowUp') ? 1 : 0) - (this.key('KeyS') || this.key('ArrowDown') ? 1 : 0) : 0,
-      r: a ? (this.key('KeyD') || this.key('ArrowRight') ? 1 : 0) - (this.key('KeyA') || this.key('ArrowLeft') ? 1 : 0) : 0,
-      u: a ? (this.key('Space') || this.key('KeyE') ? 1 : 0) - (this.key('KeyQ') || this.key('KeyC') ? 1 : 0) : 0,
-      boost: a && (this.key('ShiftLeft') || this.key('ShiftRight')),
+      f: a ? clamp((this.key('KeyW') || this.key('ArrowUp') ? 1 : 0) - (this.key('KeyS') || this.key('ArrowDown') ? 1 : 0) + (s ? s.f : 0)) : 0,
+      r: a ? clamp((this.key('KeyD') || this.key('ArrowRight') ? 1 : 0) - (this.key('KeyA') || this.key('ArrowLeft') ? 1 : 0) + (s ? s.r : 0)) : 0,
+      u: a ? clamp((this.key('Space') || this.key('KeyE') ? 1 : 0) - (this.key('KeyQ') || this.key('KeyC') ? 1 : 0) + (s ? s.u : 0)) : 0,
+      boost: a && (this.key('ShiftLeft') || this.key('ShiftRight') || !!(s && s.boost)),
     };
   }
 

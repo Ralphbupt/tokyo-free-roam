@@ -1,7 +1,9 @@
 // What the graphics card is, and how long it really spends on a frame.
 //
-//   gpuClass(gl?)        'discrete' | 'integrated' | 'software' | 'unknown', from the renderer's name
-//                        (WEBGL_debug_renderer_info). Used only to choose a starting quality preset.
+//   gpuClass(gl?)        'discrete' | 'laptop' | 'apple' | 'integrated' | 'software' | 'unknown', from the
+//                        renderer's name (WEBGL_debug_renderer_info). Used only to choose a starting quality
+//                        preset (and sent with feedback). gpuClass.wasHigh: whether the rule before settings
+//                        version 7 started this card at 高 (Apple Pro/Max chips, laptop GeForces): settings.js
 //   atlasUrl(url)        the URL to fetch a texture atlas from (WebP in the built game)
 //   gpuTimer(renderer)   { begin(), end(), ms }: the GPU time of the work between begin() and end(), from
 //                        EXT_disjoint_timer_query_webgl2 where the browser has it (Chrome on desktop; not
@@ -28,12 +30,17 @@ export function gpuClass(gl = null) {
   } catch { /* no WebGL */ }
   const n = name.toLowerCase();
   if (/swiftshader|llvmpipe|softpipe|software|basic render/.test(n)) cached = 'software';
-  // Apple: the base chips are like a good integrated card; Pro, Max and Ultra like a discrete one
-  else if (/apple m\d+ (pro|max|ultra)/.test(n)) cached = 'discrete';
-  else if (/^apple gpu$/.test(n)) cached = 'unknown'; // (Safari does not say which)
-  else if (/apple|intel|uhd|iris|hd graphics|mali|adreno|powervr|videocore|radeon\(tm\) graphics|radeon graphics|vega \d+ graphics|radeon \d{3}m/.test(n)) cached = 'integrated';
+  // Apple, every chip: Pro and Max ones are fast, but in a laptop (most of them) 高 at 60 frames a second
+  // runs the fans, and the picture at 中 on a Retina screen is still drawn above the window's own pixels
+  else if (/apple/.test(n)) cached = 'apple';
+  else if (/intel|uhd|iris|hd graphics|mali|adreno|powervr|videocore|radeon\(tm\) graphics|radeon graphics|vega \d+ graphics|radeon \d{3}m/.test(n)) cached = 'integrated';
+  // a laptop's own GeForce or Radeon: fast, and loud
+  else if (/(nvidia|geforce|rtx|gtx|radeon).*(laptop|max-q|mobile|\d{3,4}m\b)/.test(n)) cached = 'laptop';
   else if (/nvidia|geforce|quadro|rtx|gtx|radeon|amd/.test(n)) cached = 'discrete';
   else cached = 'unknown';
+  // (before settings version 7: Apple M Pro/Max/Ultra counted as discrete, "Apple GPU" as unknown, laptop
+  // cards as discrete; all of them started at 高)
+  gpuClass.wasHigh = cached === 'laptop' || (cached === 'apple' && (/apple m\d+ (pro|max|ultra)/.test(n) || /^apple gpu$/.test(n)));
   return cached;
 }
 
@@ -57,7 +64,7 @@ export function autoTune({ quality, settings, setPreset, onSettings, busy = () =
     if (document.hidden || busy() || (quality.measured || 0) === seen) return;
     seen = quality.measured;
     ran++;
-    const cap = settings().graphics.fpsCap, budget = Math.max(1000 / 60, cap ? 1000 / cap : 0);
+    const g = settings().graphics, cap = g.powerSave ? Math.min(g.fpsCap || 30, 30) : g.fpsCap, budget = Math.max(1000 / 60, cap ? 1000 / cap : 0);
     slow = !quality.lower() && quality.typical > budget * 1.8 ? slow + 1 : 0;
     const next = ORDER[ORDER.indexOf(ours) + 1];
     if (slow >= 4 && next && steps < 2) {

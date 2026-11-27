@@ -264,9 +264,16 @@ void showLook(float i, out vec3 a, out vec3 b) {
 }
 // Light from street lamps, signs and screens at night (bakeStreetLight). It comes from lamp height: full on
 // the ground, fading up the walls, weaker on faces that do not look up.
+// The map's alpha is the light spilling out of the shop fronts (shopSpill): warm white, on the ground and up
+// the lowest storeys only (a low roof right beside the shop that lights it stays dark).
+#define SPILL_COL vec3(1.0, 0.88, 0.72)
 vec3 streetLight(vec3 wp, vec3 n) {
   if (uNight <= 0.001) return vec3(0.0);
-  vec3 l = texture2D(uStreet, (wp.xz - uStreetBox.xy) * uStreetBox.zw).rgb;
+  vec4 m = texture2D(uStreet, (wp.xz - uStreetBox.xy) * uStreetBox.zw);
+  vec3 l = m.rgb;
+  float up = max(n.y, 0.0);
+  float spill = m.a * mix(exp(-max(wp.y - 3.0, 0.0) / 4.0), exp(-max(wp.y - 0.3, 0.0) / 1.2), up);
+  l += SPILL_COL * spill;
   l /= 1.0 + 0.55 * max(l.r, max(l.g, l.b)); // where many lamps overlap (junctions, Times Square) the eye has adapted: no burnt-out patches
   return l * (uNight * exp(-max(wp.y - 5.0, 0.0) / 7.0) * (0.5 + 0.5 * n.y)) + (uFwCount > 0 ? fireworkLight(wp, n) : vec3(0.0));
 }
@@ -363,6 +370,10 @@ env.uStreet = { value: streetTarget.texture };
 env.uStreetBox = { value: new THREE.Vector4(0, 0, 1, 1) }; // the map's corner (x, z) and 1 / its size
 // bounds: { x0, x1, z0, z1 } in metres. lights: [x, z, height above the ground (m), red, green, blue, ...]:
 // a lamp lights the ground under it at its colour and less further out, as a bare lamp at that height would.
+// A negative height is shop light spilling out of a ground floor (shopSpill() below): its strength (red)
+// goes into the map's alpha, which streetLight() keeps to the ground and the lowest storeys, so that it
+// never lights the roofs of the low buildings it comes from. The colour of the map stays the lamps' and
+// signs' alone (cars, rain and the sky's glow read it as before).
 export function bakeStreetLight(renderer, bounds, lights) {
   const count = lights.length / 6, margin = 80;
   const x0 = bounds.x0 - margin, z0 = bounds.z0 - margin, w = bounds.x1 - bounds.x0 + 2 * margin, d = bounds.z1 - bounds.z0 + 2 * margin;
@@ -375,39 +386,77 @@ export function bakeStreetLight(renderer, bounds, lights) {
   geometry.setAttribute('aColour', new THREE.InterleavedBufferAttribute(data, 3, 3));
   geometry.instanceCount = count;
   const material = new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true,
+    depthTest: false, depthWrite: false, transparent: true,
+    // plain sums, the alpha too (AdditiveBlending would weight the colour by alpha and square the alpha)
+    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+    blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
     uniforms: { uBox: { value: new THREE.Vector4(x0, z0, 1 / w, 1 / d) } },
     vertexShader: /* glsl */ `
       attribute vec3 aPlace, aColour;
       uniform vec4 uBox;
       varying vec2 vAt;
-      varying vec3 vColour;
+      varying vec4 vColour;
       void main() {
         vAt = position.xy * 6.0;                       // in lamp heights from the foot of the lamp
-        vColour = aColour;
-        vec2 xz = aPlace.xy + vAt * aPlace.z;
+        float spill = step(aPlace.z, 0.0);
+        vColour = mix(vec4(aColour, 0.0), vec4(0.0, 0.0, 0.0, aColour.r), spill);
+        vec2 xz = aPlace.xy + vAt * abs(aPlace.z);
         gl_Position = vec4((xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vAt;
-      varying vec3 vColour;
+      varying vec4 vColour;
       void main() {
         float d2 = dot(vAt, vAt);
         float edge = max(1.0 - d2 / 36.0, 0.0);
-        gl_FragColor = vec4(vColour * pow(1.0 + d2, -1.5) * edge * edge, 1.0);
+        gl_FragColor = vColour * pow(1.0 + d2, -1.5) * edge * edge;
       }`,
   });
   const quads = new THREE.Mesh(geometry, material);
   quads.frustumCulled = false;
   const before = renderer.getRenderTarget(), colour = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
   renderer.setRenderTarget(streetTarget);
-  renderer.setClearColor(0x000000, 1);
+  renderer.setClearColor(0x000000, 0);
   renderer.clear();
   renderer.render(quads, new THREE.Camera());
   renderer.setClearColor(colour, alpha);
   renderer.setRenderTarget(before);
   geometry.dispose();
   material.dispose();
+}
+
+// Shop light spilling onto the pavement: every ground floor is a lit shop front, lobby or doorway at night
+// (buildingMaterial), so each wall of a building throws a soft pool along its foot. Sources every SPILL_STEP m,
+// SPILL_OUT m out from the wall, in bakeStreetLight's terms (negative height: spill). A wall in four stays
+// dark (shuttered, a blank side), the rest vary; small low buildings (houses) give less.
+// buildings: city.json's ({ p: outline [x, z, ...], h }); returns [x, z, -height, strength, 0, 0, ...].
+const SPILL_STEP = 6, SPILL_OUT = 1.2, SPILL_H = 5, SPILL_K = 0.5;
+export function shopSpill(buildings) {
+  const out = [];
+  const rnd = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  for (const b of buildings) {
+    const p = b.p, n = p.length / 2;
+    if (n < 3 || !(b.h > 2.5)) continue;
+    let area = 0;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; area += p[2 * i] * p[2 * j + 1] - p[2 * j] * p[2 * i + 1]; }
+    area /= 2;
+    const turn = area > 0 ? 1 : -1; // (+x east, +z south: a positive area runs so that (dz, -dx) points out)
+    const small = Math.abs(area) < 160 && b.h < 10 ? 0.45 : 1;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, x0 = p[2 * i], z0 = p[2 * i + 1], dx = p[2 * j] - x0, dz = p[2 * j + 1] - z0;
+      const len = Math.hypot(dx, dz);
+      if (len < 3) continue;
+      const h = rnd(x0 + 0.37 * z0, dx - dz);
+      if (h < 0.25) continue;
+      const k = SPILL_K * small * (0.55 + 0.6 * (h - 0.25) / 0.75);
+      const nx = (dz / len) * turn, nz = (-dx / len) * turn, count = Math.max(1, Math.round(len / SPILL_STEP));
+      for (let c = 0; c < count; c++) {
+        const t = (c + 0.5) / count;
+        out.push(x0 + dx * t + nx * SPILL_OUT, z0 + dz * t + nz * SPILL_OUT, -SPILL_H, k * (len / count / SPILL_STEP), 0, 0);
+      }
+    }
+  }
+  return out;
 }
 
 // ---------- the sky, as a function: the dome draws it and glass mirrors it ----------
