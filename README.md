@@ -4,6 +4,8 @@ Tokyo in the browser. Drive, walk or fly through five districts built from surve
 
 **Play: https://tokyo.liko.page** · [中文说明](README.zh-CN.md)
 
+> A fork of [manhattan-free-roam](https://github.com/huangserva/manhattan-free-roam) by huangserva (MIT), rebuilt from Manhattan into Tokyo: new city data, left-hand traffic, real time and weather, multiplayer.
+
 - **Five districts**, each about 3 km across: Shibuya, Shinjuku, Tokyo Tower / Roppongi, Marunouchi / Tokyo Station, Asakusa / Skytree. The rest of Tokyo is drawn out to 16 km as a low-detail far city.
 - **Real shapes**: building footprints and heights from [Project PLATEAU](https://www.mlit.go.jp/plateau/) (MLIT), real roof shapes for several hundred landmarks and towers, roads, rails and parks from OpenStreetMap.
 - **Real sky**: the sun, moon, lights and weather follow Tokyo right now. Every evening there are fireworks festivals at several sites.
