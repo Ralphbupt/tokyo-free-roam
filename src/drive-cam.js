@@ -82,13 +82,14 @@ export class DriveCam {
       const ref = car.h + wrap(vel - car.h) * (car.speed >= 0 ? 0.45 : 0) + (opts.orbit || 0);
       if (this.yaw === undefined || fresh) this.yaw = ref, this.yawVel = 0;
       // a critically damped spring: the camera swings round after the car, never overshooting
-      const w = mode === 'high' ? 2.6 : 4.2, err = wrap(ref - this.yaw);
+      // (slow enough that a tap of A or D turns the car and not the picture: the view comes round only in a held turn)
+      const w = mode === 'high' ? 2.6 : opts.calm ? 2.2 : 4.2, err = wrap(ref - this.yaw);
       this.yawVel += (w * w * err - 2 * w * this.yawVel) * dt;
       if (fresh) this.yawVel = 0;
       this.yaw = wrap(this.yaw + this.yawVel * dt);
       const dx = Math.sin(this.yaw), dz = -Math.cos(this.yaw);
       // look into the bend: the aim leads the car by its turn rate
-      const lead = clamp((car.yawRate || 0) * 0.5, -0.38, 0.38);
+      const lead = opts.calm ? clamp((car.yawRate || 0) * 0.15, -0.12, 0.12) : clamp((car.yawRate || 0) * 0.5, -0.38, 0.38); // (calm, the player's own car: a small look into the turn; more made people queasy. Film shots keep the livelier camera)
       const ax = Math.sin(car.h + lead), az = -Math.cos(car.h + lead);
       const pivotY = car.y + 1.25 * size;
       let dist, height;
@@ -117,7 +118,7 @@ export class DriveCam {
       tz = car.z + az * reach;
       ty = car.y + (mode === 'high' ? 0 : 0.95 * size);
       // the lens widens with speed
-      fov = mode === 'high' ? 55 : 58 + 16 * smooth(5, 40, v) + (opts.boost ? 4 : 0);
+      fov = mode === 'high' ? 55 : 58 + (opts.calm ? 6 : 16) * smooth(5, 40, v) + (opts.boost ? (opts.calm ? 2 : 4) : 0); // (calm: the lens barely widens with speed; a strong widening is a common cause of motion sickness)
     } else if (mode === 'hood' || mode === 'bumper') {
       // fixed to the car: it moves with the body, so the springs show as a gentle sway
       const b = car.body || { roll: 0, pitch: 0, lift: 0 };
