@@ -1,0 +1,11 @@
+[{"name":"j1-tower-day","pos":[-77.8,3,722],"yaw":105.5,"pitch":-3,"fov":60},
+{"name":"j2-tower-day","pos":[-516,3,-329.9],"yaw":159.9,"pitch":-3,"fov":60},
+{"name":"j3-tower-day","pos":[277.9,3,-650.5],"yaw":21.9,"pitch":-3,"fov":60},
+{"name":"j4-tower-day","pos":[505.8,3,-756],"yaw":-66.5,"pitch":-3,"fov":60},
+{"name":"j5-tower-day","pos":[777.2,3,-788.3],"yaw":-158.2,"pitch":-3,"fov":60},
+{"name":"j6-tower-day","pos":[1189.9,3,634.2],"yaw":-83.4,"pitch":-3,"fov":60},
+{"name":"j7-tower-night","pos":[421.3,3,718.8],"yaw":2.4,"pitch":-3,"fov":60,"night":true},
+{"name":"j8-tower-night","pos":[-881.9,3,-445.4],"yaw":-47.7,"pitch":-3,"fov":60,"night":true},
+{"name":"film-opening-0","time":0.48,"pos":[-470.73,465.91,1119.71],"yaw":44.99999999999999,"pitch":-24.980612341055608,"fov":50,"night":false},
+{"name":"film-opening-1","time":5.23,"pos":[-322.75,416.84,960.11],"yaw":44.99999999999999,"pitch":-14.304986771779747,"fov":50,"night":false},
+{"name":"film-opening-2","time":9.93,"pos":[-170.44,370.13,800.46],"yaw":44.99999999999997,"pitch":-8.017934006936322,"fov":50,"night":false}]

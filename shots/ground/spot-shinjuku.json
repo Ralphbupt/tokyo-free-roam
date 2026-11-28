@@ -1,0 +1,3 @@
+[{"name":"spot-west-plaza-low","pos":[-690,6,140],"yaw":270,"pitch":-5,"fov":60},
+{"name":"spot-west-plaza-top","pos":[-640,110,200],"yaw":290,"pitch":-50,"fov":55},
+{"name":"spot-west-night","pos":[-690,6,140],"yaw":270,"pitch":-5,"fov":60,"night":true}]

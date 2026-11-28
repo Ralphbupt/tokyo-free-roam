@@ -1,0 +1,6 @@
+[{"name":"film-station-day-0","time":0,"pos":[58,50,-262],"yaw":72.00000000000004,"pitch":-5,"fov":55,"night":false},
+{"name":"film-station-day-1","time":2.29,"pos":[59.63,49.02,-230.33],"yaw":78.5336773519736,"pitch":-4.6742477152933475,"fov":55,"night":false},
+{"name":"film-station-day-2","time":4.52,"pos":[61.23,48.06,-199.35],"yaw":84.92136597943814,"pitch":-4.353404588107075,"fov":55,"night":false},
+{"name":"film-ginza-night-0","time":2.03,"pos":[345.37,219.29,585.57],"yaw":-139.00000000000003,"pitch":-18.101999999999997,"fov":55,"night":true},
+{"name":"film-ginza-night-1","time":4.31,"pos":[317.61,162.14,631.29],"yaw":-139,"pitch":-14.83671428571428,"fov":55,"night":true},
+{"name":"film-ginza-night-2","time":6.55,"pos":[290.46,106.25,676],"yaw":-139,"pitch":-11.64285714285713,"fov":55,"night":true}]

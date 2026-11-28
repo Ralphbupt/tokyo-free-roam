@@ -1,0 +1,71 @@
+[
+ {
+  "name": "high-aerial",
+  "pos": [
+   -633,
+   300,
+   1105
+  ],
+  "yaw": 50,
+  "pitch": -12,
+  "fov": 70,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "film-opening",
+  "pos": [
+   -471,
+   466,
+   1120
+  ],
+  "yaw": 45,
+  "pitch": -25,
+  "fov": 50,
+  "night": false,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "film-tower-orbit-dusk",
+  "pos": [
+   771,
+   163,
+   -61
+  ],
+  "yaw": 230,
+  "pitch": 0.5,
+  "fov": 55,
+  "night": true,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "film-tower-orbit-night",
+  "pos": [
+   771,
+   163,
+   -61
+  ],
+  "yaw": 230,
+  "pitch": 0.5,
+  "fov": 55,
+  "night": true,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "film-finale",
+  "pos": [
+   -170,
+   300,
+   1040
+  ],
+  "yaw": 37,
+  "pitch": 5,
+  "fov": 55,
+  "night": true,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ }
+]

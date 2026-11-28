@@ -1,0 +1,8 @@
+[{"name":"j1-asakusa-day","pos":[523,3,-273.7],"yaw":50.7,"pitch":-3,"fov":60},
+{"name":"j2-asakusa-day","pos":[-152,3,230.5],"yaw":-60.9,"pitch":-3,"fov":60},
+{"name":"j3-asakusa-day","pos":[-547.8,3,878.9],"yaw":-3,"pitch":-3,"fov":60},
+{"name":"j4-asakusa-day","pos":[-431.9,3,598],"yaw":108.5,"pitch":-3,"fov":60},
+{"name":"j5-asakusa-day","pos":[923.5,3,-944.8],"yaw":58.5,"pitch":-3,"fov":60},
+{"name":"j6-asakusa-day","pos":[632.9,3,828.3],"yaw":175.4,"pitch":-3,"fov":60},
+{"name":"j7-asakusa-night","pos":[1012.7,3,-586.7],"yaw":70.9,"pitch":-3,"fov":60,"night":true},
+{"name":"j8-asakusa-night","pos":[-433.2,3,-914.7],"yaw":-176.1,"pitch":-3,"fov":60,"night":true}]

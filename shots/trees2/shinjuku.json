@@ -1,0 +1,14 @@
+[
+{
+"name": "k01-film-kabukicho-night",
+"pos": [
+51,
+5,
+-278
+],
+"yaw": 12,
+"pitch": 3,
+"fov": 60,
+"night": true
+}
+]

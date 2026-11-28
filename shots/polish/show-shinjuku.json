@@ -1,0 +1,1 @@
+[{"name":"show-shinjuku","pos":[-140,600,1900],"yaw":0,"pitch":-8,"fov":60,"night":true,"bursts":[[-500,200,10],[0,-300,8]],"drones":{"text":"TOKYO","centre":[-140,860,600],"yaw":0,"width":1200,"from":[112,492],"then":{"text":"東京","at":16},"ago":8}}]

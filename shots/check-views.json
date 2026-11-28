@@ -1,0 +1,7 @@
+[
+  { "name": "01-overview", "pos": [300, 520, 2100], "yaw": 352, "pitch": -17, "fov": 50 },
+  { "name": "02-scramble", "pos": [560, 300, 1500], "yaw": 322, "pitch": -24, "fov": 50 },
+  { "name": "03-park", "pos": [150, 220, 350], "yaw": 325, "pitch": -18, "fov": 50 },
+  { "name": "04-street", "pos": [-45, 9, 770], "yaw": 0, "pitch": 6, "fov": 60 },
+  { "name": "05-night", "pos": [560, 300, 1500], "yaw": 322, "pitch": -24, "fov": 50, "night": true }
+]

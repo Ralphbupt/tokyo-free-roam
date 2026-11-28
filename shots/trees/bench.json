@@ -1,0 +1,7 @@
+[
+{"name":"bench-meiji-oblique","pos":[250,300,-450],"yaw":324,"pitch":-24,"fov":55,"bench":true},
+{"name":"bench-meiji-top","pos":[-280,900,-880],"yaw":0,"pitch":-89.5,"fov":60,"bench":true},
+{"name":"bench-in-forest","pos":[-60,6,-1000],"yaw":200,"pitch":0,"fov":60,"bench":true},
+{"name":"bench-omotesando-street","pos":[600,8,-160],"yaw":120,"pitch":-2,"fov":60,"bench":true},
+{"name":"bench-boundary","pos":[-150,250,-850],"yaw":0,"pitch":-16,"fov":55,"bench":true}
+]

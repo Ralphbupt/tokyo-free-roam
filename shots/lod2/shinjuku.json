@@ -1,0 +1,102 @@
+[
+ {
+  "name": "film-orbit-0",
+  "pos": [
+   -397,
+   330,
+   243
+  ],
+  "yaw": 280,
+  "pitch": -12,
+  "fov": 55
+ },
+ {
+  "name": "film-orbit-1",
+  "pos": [
+   -405,
+   330,
+   90
+  ],
+  "yaw": 260,
+  "pitch": -12,
+  "fov": 55
+ },
+ {
+  "name": "film-orbit-2",
+  "pos": [
+   -450,
+   330,
+   -60
+  ],
+  "yaw": 240,
+  "pitch": -12,
+  "fov": 55
+ },
+ {
+  "name": "tocho-close",
+  "pos": [
+   -560,
+   230,
+   420
+  ],
+  "yaw": 309.2,
+  "pitch": -12.8,
+  "fov": 50
+ },
+ {
+  "name": "tocho-low",
+  "pos": [
+   -650,
+   40,
+   330
+  ],
+  "yaw": 306,
+  "pitch": 23.8,
+  "fov": 60
+ },
+ {
+  "name": "cocoon-close",
+  "pos": [
+   -240,
+   150,
+   -170
+  ],
+  "yaw": 229.5,
+  "pitch": -10.5,
+  "fov": 50
+ },
+ {
+  "name": "parktower",
+  "pos": [
+   -740,
+   190,
+   780
+  ],
+  "yaw": 312.4,
+  "pitch": -4.5,
+  "fov": 50
+ },
+ {
+  "name": "skyline-east",
+  "pos": [
+   0,
+   300,
+   300
+  ],
+  "yaw": 285.9,
+  "pitch": -13.9,
+  "fov": 50
+ },
+ {
+  "name": "night-aerial",
+  "pos": [
+   -150,
+   380,
+   650
+  ],
+  "yaw": 315,
+  "pitch": -19.8,
+  "fov": 50,
+  "night": true
+ }
+]

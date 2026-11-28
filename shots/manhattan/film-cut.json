@@ -1,0 +1,24 @@
+{
+  "fps": 60,
+  "size": [2560, 1440],
+  "fadeIn": 0.5,
+  "fadeOut": 1.2,
+  "clips": [
+    { "file": "renders/film/01-dive-in.cut.mp4" },
+    { "file": "renders/film/02-empire-whip.cut.mp4" },
+    { "file": "renders/film/03-avenue-run.cut.mp4" },
+    { "file": "renders/film/05-park-burst.cut.mp4" },
+    { "file": "renders/film/08-bridge-run.cut.mp4" },
+    { "file": "renders/film/09-night-skyline.cut.mp4", "dissolve": 0.8 },
+    { "file": "renders/film/10-night-times-square-skim.cut.mp4" },
+    { "file": "renders/film/11-night-street.cut.mp4" },
+    { "file": "renders/film/01-light-show-ignition.cut.mp4" },
+    { "file": "renders/film/02-light-show-canyon.cut.mp4" },
+    { "file": "renders/film/03-light-show-finale.cut.mp4" }
+  ],
+  "title": {
+    "text": "曼哈顿漫游",
+    "sub": "Midtown Manhattan · 浏览器里的开放城市",
+    "tail": 4
+  }
+}

@@ -1,0 +1,68 @@
+[
+ {
+  "name": "01-overview",
+  "pos": [
+   300,
+   520,
+   2100
+  ],
+  "yaw": 352,
+  "pitch": -17,
+  "fov": 50,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "02-scramble",
+  "pos": [
+   560,
+   300,
+   1500
+  ],
+  "yaw": 322,
+  "pitch": -24,
+  "fov": 50,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "03-park",
+  "pos": [
+   150,
+   220,
+   350
+  ],
+  "yaw": 325,
+  "pitch": -18,
+  "fov": 50,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "04-street",
+  "pos": [
+   -45,
+   9,
+   770
+  ],
+  "yaw": 0,
+  "pitch": 6,
+  "fov": 60,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "05-night",
+  "pos": [
+   560,
+   300,
+   1500
+  ],
+  "yaw": 322,
+  "pitch": -24,
+  "fov": 50,
+  "night": true,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ }
+]

@@ -1,0 +1,56 @@
+name: Deploy
+# Publishes the `production` branch to https://tokyo.liko.page (Cloudflare Pages project "tokyo-free-roam").
+# Needs repository secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, and repository
+# variables VITE_ROOM_URL and (optional) VITE_GOOGLE_CLIENT_ID.
+# Never change the trigger to pull_request_target: that would hand the secrets to fork code.
+on:
+  push:
+    branches: [production]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  deploy:
+    # Forks do not have this variable, so the job is skipped there.
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node tools/test-astro.mjs
+      - name: Current Tokyo weather (kept if the fetch fails)
+        run: node tools/weather-fetch.mjs --out public/weather.json || echo "weather fetch failed; using the checked-in file"
+      - name: Build
+        run: npm run build
+        env:
+          VITE_ROOM_URL: ${{ vars.VITE_ROOM_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+      - name: Publish
+        run: npx wrangler@4 pages deploy dist --project-name tokyo-free-roam --branch main --commit-dirty=true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: The live site serves the new script as JavaScript
+        # Right after a deploy the custom domain has served the HTML fallback under the new
+        # script's name, and browsers then cache it for a year. Fail loudly if that happens.
+        run: |
+          f=$(basename "$(ls dist/assets/index-*.js | head -1)")
+          want=$(wc -c < "dist/assets/$f")
+          for i in 1 2 3 4 5 6; do
+            sleep 20
+            out=$(curl -s -o /tmp/live.js -w '%{http_code} %{content_type}' "https://tokyo.liko.page/assets/$f")
+            got=$(wc -c < /tmp/live.js)
+            echo "try $i: $out, $got bytes (want $want)"
+            case "$out" in "200 application/javascript"*|"200 text/javascript"*) [ "$got" -eq "$want" ] && exit 0;; esac
+          done
+          echo "::error::live script is wrong; bump window.__build in src/main.js and deploy again"
+          exit 1

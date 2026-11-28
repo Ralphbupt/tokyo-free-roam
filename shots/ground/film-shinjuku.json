@@ -1,0 +1,9 @@
+[{"name":"film-skyline-day-0","time":0.4,"pos":[28,304,293.43],"yaw":-74.76742242184834,"pitch":-13.428764836476109,"fov":50,"night":false},
+{"name":"film-skyline-day-1","time":2.69,"pos":[-40.57,269.71,313.02],"yaw":-73.45106588531095,"pitch":-10.16349931373793,"fov":50,"night":false},
+{"name":"film-skyline-day-2","time":4.92,"pos":[-107.64,236.18,332.18],"yaw":-72.17799605628855,"pitch":-6.969077382085051,"fov":50,"night":false},
+{"name":"film-kabukicho-night-0","time":0.5,"pos":[51.17,5.03,-279.83],"yaw":12,"pitch":3.2499999999999885,"fov":60,"night":true},
+{"name":"film-kabukicho-night-1","time":2.79,"pos":[51.93,5.14,-288.21],"yaw":12,"pitch":4.392849999999994,"fov":60,"night":true},
+{"name":"film-kabukicho-night-2","time":5.02,"pos":[52.67,5.25,-296.41],"yaw":12,"pitch":5.510699999999999,"fov":60,"night":true},
+{"name":"film-kabukicho-rise-0","time":2.29,"pos":[57,16.54,-328.3],"yaw":-157.92019124982787,"pitch":5.920161010212928,"fov":60,"night":true},
+{"name":"film-kabukicho-rise-1","time":5.14,"pos":[56.86,33.97,-333.34],"yaw":-154.75416185040777,"pitch":2.7540939065915953,"fov":60,"night":true},
+{"name":"film-kabukicho-rise-2","time":7.95,"pos":[43.32,90.71,-370.16],"yaw":-144.2415538078095,"pitch":-7.76051551258203,"fov":60,"night":true}]

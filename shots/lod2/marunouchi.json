@@ -1,0 +1,102 @@
+[
+ {
+  "name": "film-gyoko-0",
+  "pos": [
+   -240,
+   80,
+   -319
+  ],
+  "yaw": 105,
+  "pitch": -12,
+  "fov": 55
+ },
+ {
+  "name": "film-gyoko-1",
+  "pos": [
+   -130,
+   66,
+   -290
+  ],
+  "yaw": 105,
+  "pitch": -11,
+  "fov": 55
+ },
+ {
+  "name": "film-gyoko-2",
+  "pos": [
+   -20,
+   52,
+   -262
+  ],
+  "yaw": 105,
+  "pitch": -10,
+  "fov": 55
+ },
+ {
+  "name": "station-oblique",
+  "pos": [
+   70,
+   45,
+   -105
+  ],
+  "yaw": 30.5,
+  "pitch": -5.8,
+  "fov": 55
+ },
+ {
+  "name": "station-north",
+  "pos": [
+   90,
+   70,
+   -420
+  ],
+  "yaw": 156.6,
+  "pitch": -12.9,
+  "fov": 50
+ },
+ {
+  "name": "tower-tops",
+  "pos": [
+   350,
+   380,
+   250
+  ],
+  "yaw": 331.7,
+  "pitch": -16.6,
+  "fov": 50
+ },
+ {
+  "name": "forum",
+  "pos": [
+   220,
+   130,
+   460
+  ],
+  "yaw": 313.9,
+  "pitch": -17.7,
+  "fov": 50
+ },
+ {
+  "name": "kabukiza",
+  "pos": [
+   520,
+   170,
+   1320
+  ],
+  "yaw": 325.3,
+  "pitch": -27.9,
+  "fov": 50
+ },
+ {
+  "name": "night-aerial",
+  "pos": [
+   500,
+   380,
+   600
+  ],
+  "yaw": 328,
+  "pitch": -17.6,
+  "fov": 50,
+  "night": true
+ }
+]

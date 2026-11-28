@@ -1,0 +1,7 @@
+[
+{"name":"sj-1-kabukicho-8-night","pos":[0,8,-298],"yaw":16,"pitch":3,"fov":60,"night":true},
+{"name":"sj-2-kabukicho-150-night","pos":[170,150,-180],"yaw":330,"pitch":-35,"fov":55,"night":true},
+{"name":"sj-3-station-400-day","pos":[-135,400,450],"yaw":0,"pitch":-45,"fov":55},
+{"name":"sj-4-closeup-3m-night","pos":[9,8,-314],"yaw":60,"pitch":8,"fov":60,"night":true},
+{"name":"sj-5-closeup-facade-night","pos":[6,7,-320],"yaw":290,"pitch":10,"fov":60,"night":true}
+]

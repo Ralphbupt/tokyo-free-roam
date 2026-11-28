@@ -1,0 +1,319 @@
+// Other players in the same district, and what everyone shares: glue between the game (main.js), the
+// connection (net.js) and the drawing (remote-players.js). Without a configured server (see net.js
+// roomUrl) it stays offline, and only the local extras work (the sword chase view, emotes do nothing).
+//
+// Shared with the room:     our pose ~12 times a second while moving; the world (time of day, weather and the
+//                           server's clock; T asks for a time, the server rate-limits); the light show (G) and
+//                           fireworks (K) for everyone; emotes 1-4; horn (Y)
+// Driven by the server clock: the trains (src/trains.js is a pure function of time)
+// Kept local (they differ between players): the AI traffic and the signals it runs, parked cars, cars
+//                           knocked about. Remote players' cars are solid to our car (soft collision only).
+//
+// main.js uses: mp.cars (far cars, drawn with the traffic), mp.allCars (to bump into), mp.clock(), mp.update(dt),
+// mp.key(code), mp.chase(), mp.shareShow(from, dir), mp.shareFireworks(seed, at, yaw), mp.requestTime(mode),
+// and sets mp.onWorld(world, now) / mp.onShow(from, dir) / mp.onFireworks({ seed, at, yaw }).
+// The nearest remote cars are drawn by their own CarRig (rolling, steering wheels, lamps): rig() makes one.
+
+import * as THREE from 'three';
+import { Net, roomUrl } from './net.js';
+import { RemotePlayers, SelfSword } from './remote-players.js';
+import { COLOURS, EMOTES, FLAG_LIGHTS, FLAG_BOOST, FLAG_BRAKE, FLAG_REST, FLAG_TELEPORT, FX_FIREWORKS, TIME_MODES } from './net-protocol.js';
+import { profile, saveProfile } from './start-screen.js';
+import { NetHud } from './net-hud.js';
+import { settings, onSettings } from './settings.js';
+import { session } from './auth.js';
+import { avatarSystem, avatarKey, avatarIndex, avatarInfo, carBump } from './avatars.js';
+import { t } from './i18n.js';
+
+const SEND_HZ = 12;
+
+export function createMultiplayer({ scene, camera, player, area, hud, env, rig = null }) {
+  const url = roomUrl();
+  const remote = new RemotePlayers(scene, hud);
+  const ui = new NetHud(hud, remote);
+  const me = profile();
+  const sword = new SelfSword(scene, COLOURS[me.colour], avatarKey(me.avatar));
+  const avatars = avatarSystem(scene);
+  let net = null, started = false, sendT = 0, still = 0, rested = true, lastMode = '', lastSent = null;
+  const pose = { mode: 'fly', vehicle: null, flags: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0, steer: 0 };
+  const RIGS = 3, rigs = []; // the nearest remote cars, drawn in full (car-rig.js)
+  const near = [];
+  const mp = {
+    online: false,
+    cars: [], // remote cars beyond the rigs: drawn as instances with the traffic
+    allCars: remote.cars,
+    world: null,
+    chaseView: false,
+    onWorld: () => {},
+    onShow: () => {},
+    onFireworks: () => {},
+    remote,
+    get net() { return net; },
+  };
+
+  onSettings((s) => {
+    remote.showNames = s.game.names;
+    remote.nameReach = s.game.nameReach;
+  });
+
+  function start() {
+    if (started || !url) return;
+    started = true;
+    const p = profile();
+    sword.setColour(COLOURS[p.colour] || COLOURS[0], avatarKey(p.avatar));
+    net = new Net(url, area, { name: p.name, colour: p.colour, av: avatarIndex(avatarKey(p.avatar)), token: session()?.token });
+    net.onStatus = (status, text) => {
+      mp.online = status === 'online';
+      ui.status(status, text);
+    };
+    net.onWelcome = (m) => {
+      remote.clear();
+      for (const o of m.players) remote.add(o);
+      ui.self(m);
+      ui.refresh(net?.id);
+      mp.world = m.world;
+      if (settings().game.sharedTime && m.world) mp.onWorld(m.world, true);
+      lastSent = null; // send our pose straight away
+    };
+    net.onJoin = (m) => { remote.add(m); ui.refresh(net?.id); ui.toast(t('mp.join', { name: m.name })); };
+    net.onLeave = (m) => {
+      if (m.all) remote.clear();
+      else {
+        const p = remote.players.get(m.id);
+        if (p) ui.toast(t('mp.leave', { name: p.name }));
+        remote.remove(m.id);
+      }
+      ui.refresh(net?.id);
+    };
+    net.onSnap = (s) => remote.receive(s, net?.id);
+    net.onWorld = (m) => {
+      if (m.busy) return ui.toast(t('mp.busyTime'));
+      mp.world = m;
+      if (settings().game.sharedTime) mp.onWorld(m, false);
+    };
+    net.onEvent = (m) => {
+      const who = remote.players.get(m.from);
+      if (m.k === 'show' && m.from !== net?.id) mp.onShow(new THREE.Vector3(...m.o), new THREE.Vector3(...m.d), who?.name);
+      else if (m.k === 'fx' && m.f === FX_FIREWORKS && m.from !== net?.id && m.a.length === 5) mp.onFireworks({ seed: m.a[0], at: m.a.slice(1, 4), yaw: m.a[4] });
+      else if (m.k === 'emote') remote.emote(m.from, m.e);
+      else if (m.k === 'horn' && who?.view) honk(who.view, camera.position);
+    };
+    net.start();
+    window.addEventListener('pagehide', () => net.stop());
+  }
+
+  // what we look like to the others, from the player (and the car they drive)
+  function readPose() {
+    const v = player.vehicle;
+    pose.mode = player.mode;
+    pose.flags = 0;
+    if (v) {
+      pose.vehicle = v.type;
+      pose.x = v.x; pose.y = v.y || 0; pose.z = v.z;
+      pose.yaw = v.h; pose.pitch = v.pitch || 0;
+      pose.vx = v.vx; pose.vy = v.vy || 0; pose.vz = v.vz;
+      pose.steer = Math.max(-1, Math.min(1, (v.steer || 0) / 0.6)); // (0.6 rad: drive.js maxSteer at rest)
+      pose.flags |= FLAG_LIGHTS;
+      if (v.braking || v.handbrake) pose.flags |= FLAG_BRAKE;
+    } else {
+      pose.vehicle = null;
+      pose.x = player.pos.x; pose.z = player.pos.z;
+      pose.y = player.mode === 'walk' ? player.pos.y - 1.7 : player.pos.y; // feet on foot, the eye flying
+      pose.yaw = player.yaw; pose.pitch = player.pitch;
+      pose.vx = player.vel.x; pose.vy = player.vel.y; pose.vz = player.vel.z;
+      pose.steer = 0;
+    }
+    if (player.key?.('ShiftLeft') || player.key?.('ShiftRight')) pose.flags |= FLAG_BOOST;
+    return pose;
+  }
+  const moved = (a, b) => !b || a.mode !== b.mode || Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) > 0.03 || Math.abs(a.yaw - b.yaw) > 0.01 || Math.abs(a.pitch - b.pitch) > 0.02;
+
+  // cars: the traffic and loose cars near us (main.js), so avatars on foot can hop out of their way
+  mp.update = (dt, cars = null) => {
+    if (player.active) start();
+    const p = readPose();
+    avatars.begin(camera, env.uNight.value);
+    // ourselves as the others see us: riding the sword in the fly chase view, our avatar when walking in
+    // third person (main.js draws no human figure for the player); the camera frames the avatar we chose
+    const info = avatarInfo(sword.rig.key);
+    player.aimHeight = info.aim;
+    player.armScale = info.arm;
+    if (player.mode === 'walk' && cars) {
+      const push = carBump(p.x, p.y, p.z, cars);
+      if (push && sword.rig.bumpT > 1.2) {
+        // a real hop aside (the player's own physics carries it: walls still stop it)
+        sword.rig.bump(push[0], push[1]);
+        player.vel.x += push[0] * 4;
+        player.vel.z += push[1] * 4;
+        player.vel.y = 5.5;
+        player.onGround = false;
+      }
+    }
+    remote.traffic = cars;
+    if ((mp.chaseView && player.mode === 'fly') || (player.mode === 'walk' && player.thirdPerson && (player.arm ?? 1) * player.armLen > 0.9)) sword.draw(p, dt, env.uNight.value, { ground: player.onGround }); // (not when the arm is squeezed to the head)
+    else sword.hide();
+    if (net) {
+      sendT += dt;
+      const changed = moved(p, lastSent);
+      if (changed) {
+        still = 0;
+        rested = false;
+        net.wake();
+      } else still += dt;
+      if (sendT >= 1 / SEND_HZ && (changed || p.mode !== lastMode)) {
+        // a jump (search's teleport, entering a car) is not motion: say so, so nobody sees us glide there
+        if (lastSent && Math.hypot(p.x - lastSent.x, p.z - lastSent.z) > 320 * Math.max(sendT, 0.05) + 10) p.flags |= FLAG_TELEPORT;
+        net.pose(p);
+        lastSent = { ...p };
+        lastMode = p.mode;
+        sendT = 0;
+      } else if (!rested && still > 0.25) {
+        net.pose({ ...p, vx: 0, vy: 0, vz: 0, flags: p.flags | FLAG_REST }); // stopped: the last word
+        rested = true;
+      }
+      remote.update(dt, net.now(), camera, env.uNight.value);
+      drawRigs();
+      ui.tick(dt, net);
+    }
+    avatars.end();
+  };
+
+  // the nearest few remote cars get a full CarRig each; the rest go to the traffic's instanced drawing
+  function drawRigs() {
+    near.length = 0;
+    for (const c of remote.cars) near.push(c);
+    const p = camera.position;
+    near.sort((a, b) => (a.x - p.x) ** 2 + (a.z - p.z) ** 2 - ((b.x - p.x) ** 2 + (b.z - p.z) ** 2));
+    mp.cars.length = 0;
+    for (let i = 0; i < near.length; i++) {
+      const close = rig && i < RIGS && (near[i].x - p.x) ** 2 + (near[i].z - p.z) ** 2 < 250 ** 2;
+      if (!close) mp.cars.push(near[i]);
+    }
+    for (let i = 0; i < RIGS; i++) {
+      const c = near[i] && (near[i].x - p.x) ** 2 + (near[i].z - p.z) ** 2 < 250 ** 2 ? near[i] : null;
+      if (!rigs[i] && c && rig) rigs[i] = rig();
+      if (rigs[i]) rigs[i].update(c);
+    }
+  }
+
+  // the shared clock for what runs on time (trains), in seconds; the local clock when offline
+  mp.clock = (local) => (net && net.online ? (net.now() / 1000) % 86400 : local);
+
+  // T: the time of day is the room's (unless the player chose local time in the settings)
+  mp.requestTime = (mode) => {
+    if (!mp.online || !settings().game.sharedTime || !TIME_MODES.includes(mode)) return false;
+    net.time(mode);
+    return true;
+  };
+  // K: the same fireworks show for everyone (same seed, site and direction)
+  mp.shareFireworks = (seed, at, yaw) => {
+    if (mp.online) net.event('fx', { f: FX_FIREWORKS, a: [seed, at[0], at[1], at[2], yaw] });
+  };
+  // G: tell the room where the light was fired from
+  mp.shareShow = (from, dir) => {
+    if (mp.online) net.event('show', { o: [from.x, from.y, from.z], d: [dir.x, dir.y, dir.z] });
+  };
+
+  // keys only multiplayer uses (codes after the player's key bindings): returns true when handled
+  // (Y is the horn only while driving; otherwise it falls through)
+  mp.key = (code) => {
+    const emote = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[code];
+    if (emote !== undefined) {
+      sword.rig.emote(emote); // our own avatar plays it (online or not)
+      if (net && mp.online) {
+        net.event('emote', { e: emote });
+        ui.toast(`${EMOTES[emote]}`);
+      }
+      return true;
+    }
+    if (code === 'KeyY' && player.mode === 'drive') {
+      honk(null, null);
+      if (mp.online) net.event('horn', {});
+      return true;
+    }
+    if (code === 'KeyX') {
+      mp.chaseView = !mp.chaseView;
+      ui.toast(t(mp.chaseView ? 'sword.on' : 'sword.off'));
+      return true;
+    }
+    if (code === 'Tab') {
+      ui.toggleList();
+      return true;
+    }
+    return false;
+  };
+
+  // The chase view: while flying, the camera sits behind and above the sword (call after player.update).
+  const back = new THREE.Vector3(), up = new THREE.Vector3();
+  // It trails a little (a spring, so speed shows) and banks gently into turns; first person stays level.
+  const chasePos = new THREE.Vector3(), want = new THREE.Vector3();
+  let chaseFresh = true, lastYaw = 0, bank = 0;
+  mp.chase = (dt = 1 / 60) => {
+    if (!mp.chaseView || player.mode !== 'fly') {
+      chaseFresh = true;
+      return;
+    }
+    back.set(0, 0, 1).applyQuaternion(camera.quaternion);
+    up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    want.copy(camera.position).addScaledVector(back, 5).addScaledVector(up, 1.1);
+    const turn = chaseFresh ? 0 : Math.atan2(Math.sin(player.yaw - lastYaw), Math.cos(player.yaw - lastYaw)) / Math.max(dt, 1e-3);
+    lastYaw = player.yaw;
+    if (chaseFresh) {
+      chasePos.copy(want);
+      bank = 0;
+      chaseFresh = false;
+    } else {
+      chasePos.lerp(want, 1 - Math.exp(-dt * 9));
+      bank += (Math.max(-0.2, Math.min(0.2, -turn * 0.06)) - bank) * (1 - Math.exp(-dt * 4));
+    }
+    camera.position.copy(chasePos);
+    camera.rotation.z = bank;
+    camera.updateMatrixWorld();
+  };
+
+  // a new nickname, colour, avatar or sign-in: our own sword and avatar, and a fresh hello to the room
+  window.addEventListener('tokyo:profile', () => {
+    sword.setColour(COLOURS[profile().colour] || COLOURS[0], avatarKey(profile().avatar));
+    if (net) {
+      net.stop();
+      net = null;
+      started = false;
+      remote.clear();
+    }
+  });
+  // the avatar picked in the settings: kept with the profile, then the same as any profile change
+  window.addEventListener('tokyo:avatar', (e) => {
+    saveProfile({ ...profile(), avatar: avatarKey(e.detail) });
+    window.dispatchEvent(new Event('tokyo:profile'));
+  });
+  window.addEventListener('tokyo:notice', (e) => ui.toast(e.detail));
+  return mp;
+}
+
+// A short two-tone horn, quieter with distance (WebAudio, made on first use).
+let audioCtx = null;
+function honk(at, ear) {
+  try {
+    audioCtx ||= new AudioContext();
+    const d = at && ear ? Math.hypot(at.x - ear.x, at.y - ear.y, at.z - ear.z) : 0;
+    const level = 0.18 * Math.max(0, 1 - d / 300) * settings().audio.master;
+    if (level < 0.005) return;
+    const t = audioCtx.currentTime, g = audioCtx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(level, t + 0.02);
+    g.gain.setValueAtTime(level, t + 0.32);
+    g.gain.linearRampToValueAtTime(0, t + 0.4);
+    g.connect(audioCtx.destination);
+    for (const f of [392, 494]) {
+      const o = audioCtx.createOscillator();
+      o.type = 'square';
+      o.frequency.value = f;
+      const lp = audioCtx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1400;
+      o.connect(lp).connect(g);
+      o.start(t);
+      o.stop(t + 0.42);
+    }
+  } catch { /* no audio */ }
+}

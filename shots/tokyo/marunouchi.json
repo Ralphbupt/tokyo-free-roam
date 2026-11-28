@@ -1,0 +1,219 @@
+{
+ "version": 1,
+ "area": "marunouchi",
+ "shots": [
+  {
+   "name": "palace-moat",
+   "duration": 6,
+   "ease": "linear",
+   "keys": [
+    {
+     "pos": [
+      -560,
+      130,
+      90
+     ],
+     "yaw": 1.0122909661567112,
+     "pitch": -0.20943951023931942,
+     "fov": 55
+    },
+    {
+     "pos": [
+      -575,
+      140,
+      -40
+     ],
+     "yaw": 1.3613568165555767,
+     "pitch": -0.20943951023931956,
+     "fov": 55
+    }
+   ],
+   "night": false,
+   "intent": "High and slow over the Imperial Palace grounds: the moat and the palace lawns in front, the Marunouchi towers turning past beyond the water."
+  },
+  {
+   "name": "ginza-night",
+   "duration": 5.5,
+   "ease": "out",
+   "keys": [
+    {
+     "pos": [
+      296,
+      60,
+      689
+     ],
+     "yaw": -2.426007660272118,
+     "pitch": -0.29670597283903605,
+     "fov": 60
+    },
+    {
+     "pos": [
+      287,
+      44,
+      699
+     ],
+     "yaw": -2.426007660272118,
+     "pitch": -0.226892802759263,
+     "fov": 60
+    },
+    {
+     "pos": [
+      279,
+      31,
+      707
+     ],
+     "yaw": -2.4260076602721186,
+     "pitch": -0.15707963267948952,
+     "fov": 60
+    }
+   ],
+   "night": true,
+   "intent": "Ginza at night: from 58 m, Tokyo Tower at the end of Chuo-dori, the camera drops forward into the ribbon of bronze lamps and glowing flagship facades."
+  },
+  {
+   "name": "station-day",
+   "duration": 7,
+   "ease": "linear",
+   "keys": [
+    {
+     "pos": [
+      58,
+      31,
+      -240
+     ],
+     "yaw": 1.8500490071139895,
+     "pitch": -0.13962634015954647,
+     "fov": 55
+    },
+    {
+     "pos": [
+      54,
+      31,
+      -170
+     ],
+     "yaw": 1.6057029118347836,
+     "pitch": -0.15707963267948966,
+     "fov": 55
+    }
+   ],
+   "night": false,
+   "intent": "Tokyo Station by day, from the dressed square's west side: brick front and domes across the frame, zelkova rows, the bus loop and the glass towers behind, sliding south."
+  },
+  {
+   "name": "station-day-40",
+   "duration": 5,
+   "ease": "linear",
+   "keys": [
+    {
+     "pos": [
+      56,
+      40,
+      -240
+     ],
+     "yaw": 1.815142422074103,
+     "pitch": -0.05235987755982999,
+     "fov": 50
+    },
+    {
+     "pos": [
+      54,
+      40,
+      -190
+     ],
+     "yaw": 1.6755160819145567,
+     "pitch": -0.06981317007977307,
+     "fov": 50
+    }
+   ],
+   "night": false,
+   "intent": "Tokyo Station by day from 40 m, nearly level: the brick front and domes across the frame, zelkova crowns in front, the towers behind; sliding south."
+  },
+  {
+   "name": "station-day-40-long",
+   "duration": 6.5,
+   "ease": "linear",
+   "keys": [
+    {
+     "pos": [
+      56,
+      40,
+      -240
+     ],
+     "yaw": 1.815142422074103,
+     "pitch": -0.05235987755982999,
+     "fov": 50
+    },
+    {
+     "pos": [
+      54,
+      40,
+      -190
+     ],
+     "yaw": 1.6755160819145567,
+     "pitch": -0.06981317007977307,
+     "fov": 50
+    }
+   ],
+   "night": false,
+   "intent": "Tokyo Station by day from 40 m, nearly level: the brick front and domes across the frame, zelkova crowns in front, the towers behind; sliding south. (6.5-s take of the same keys, for the city-pop cut)"
+  },
+  {
+   "name": "station-dome",
+   "duration": 7,
+   "ease": "linear",
+   "keys": [
+    {
+     "pos": [
+      116,
+      42,
+      -74
+     ],
+     "yaw": 0.38397243543875265,
+     "pitch": -0.3665191429188092,
+     "fov": 50
+    },
+    {
+     "pos": [
+      94,
+      40,
+      -90
+     ],
+     "yaw": 0.7330382858376184,
+     "pitch": -0.36651914291880905,
+     "fov": 50
+    }
+   ],
+   "night": false,
+   "intent": "The rebuilt Tokyo Station by day, as from the KITTE roof garden: a slow arc round the south dome from 40 m that opens onto the long brick front, the slate roofs receding to the north dome, buses on the square below."
+  },
+  {
+   "name": "station-night",
+   "duration": 3.5,
+   "ease": "linear",
+   "keys": [
+    {
+     "pos": [
+      6.5,
+      46,
+      -263.8
+     ],
+     "yaw": 1.8692476288859268,
+     "pitch": -0.1815142422074101,
+     "fov": 40
+    },
+    {
+     "pos": [
+      14.3,
+      45,
+      -261.4
+     ],
+     "yaw": 1.8692476288859268,
+     "pitch": -0.1815142422074101,
+     "fov": 40
+    }
+   ],
+   "night": true,
+   "intent": "Tokyo Station floodlit at night, frontal on the Gyoko-dori axis: both domes and the central pavilion in amber light, a slow push in."
+  }
+ ]
+}

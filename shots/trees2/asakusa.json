@@ -1,0 +1,38 @@
+[
+{
+"name": "c01-cherry-sumida-16m",
+"pos": [
+-384.15,
+2,
+9.01
+],
+"yaw": 38,
+"pitch": 8,
+"fov": 60,
+"night": false
+},
+{
+"name": "c02-cherry-sumida-6m",
+"pos": [
+-377.99,
+1.7,
+1.13
+],
+"yaw": 38,
+"pitch": 20,
+"fov": 60,
+"night": false
+},
+{
+"name": "c03-film-sumida-k0",
+"pos": [
+-600,
+45,
+380
+],
+"yaw": 68,
+"pitch": 2.5,
+"fov": 55,
+"night": 0.55
+}
+]

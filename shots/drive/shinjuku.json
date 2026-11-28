@@ -1,0 +1,166 @@
+{
+ "version": 1,
+ "area": "shinjuku",
+ "shots": [
+  {
+   "name": "night-07-shinjuku-side",
+   "duration": 5.815,
+   "night": true,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -400,
+      -262
+     ],
+     [
+      -50,
+      -312
+     ],
+     [
+      450,
+      -165
+     ],
+     [
+      545,
+      -140
+     ],
+     [
+      480,
+      150
+     ]
+    ],
+    "seed": 2,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "side",
+    "from": 33.0
+   },
+   "note": "drop: Yasukuni-dori, Kabukicho's signs behind the car"
+  },
+  {
+   "name": "night-08-shinjuku-front",
+   "duration": 4.672,
+   "night": true,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -400,
+      -262
+     ],
+     [
+      -50,
+      -312
+     ],
+     [
+      450,
+      -165
+     ],
+     [
+      545,
+      -140
+     ],
+     [
+      480,
+      150
+     ]
+    ],
+    "seed": 2,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "front",
+    "from": 40.0
+   },
+   "note": "leading the car"
+  },
+  {
+   "name": "night-09-shinjuku-chase",
+   "duration": 4.672,
+   "night": true,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -400,
+      -262
+     ],
+     [
+      -50,
+      -312
+     ],
+     [
+      450,
+      -165
+     ],
+     [
+      545,
+      -140
+     ],
+     [
+      480,
+      150
+     ]
+    ],
+    "seed": 2,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "chase",
+    "from": 45.0
+   },
+   "note": "behind it"
+  },
+  {
+   "name": "night-10-shinjuku-high",
+   "duration": 3.529,
+   "night": true,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -400,
+      -262
+     ],
+     [
+      -50,
+      -312
+     ],
+     [
+      450,
+      -165
+     ],
+     [
+      545,
+      -140
+     ],
+     [
+      480,
+      150
+     ]
+    ],
+    "seed": 2,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "high",
+    "from": 50.0
+   },
+   "note": "pulling up and away (fade out)"
+  }
+ ]
+}

@@ -1,0 +1,179 @@
+{
+ "area": "asakusa",
+ "shots": [
+  {
+   "name": "sumida-fireworks",
+   "duration": 9.144,
+   "ease": "inout",
+   "night": true,
+   "intent": "Candidate extra shot: the Sumida river fireworks from barges near Skytree, their light on the water (16 beats from beat 80).",
+   "keys": [
+    {
+     "pos": [
+      -560,
+      60,
+      330
+     ],
+     "yaw": 57,
+     "pitch": 11,
+     "fov": 60
+    },
+    {
+     "pos": [
+      -500,
+      72,
+      285
+     ],
+     "yaw": 59,
+     "pitch": 12,
+     "fov": 60
+    }
+   ],
+   "events": [
+    {
+     "t": -4,
+     "fireworks": {
+      "seed": 80,
+      "wind": [
+       1.5,
+       0.5
+      ],
+      "shells": [
+       {
+        "type": "kiku",
+        "colours": [
+         "champagne"
+        ],
+        "h": 230,
+        "size": 140,
+        "at": [
+         -100,
+         -200
+        ],
+        "burst": 5.143
+       },
+       {
+        "type": "shin",
+        "cores": 2,
+        "colours": [
+         "champagne",
+         null,
+         "red",
+         null,
+         "green"
+        ],
+        "h": 250,
+        "size": 150,
+        "at": [
+         110,
+         -430
+        ],
+        "burst": 5.714
+       },
+       {
+        "type": "botan",
+        "colours": [
+         "red",
+         "green"
+        ],
+        "h": 200,
+        "size": 110,
+        "at": [
+         -100,
+         -200
+        ],
+        "burst": 6.286
+       },
+       {
+        "type": "botan",
+        "colours": [
+         "green",
+         "champagne"
+        ],
+        "h": 210,
+        "size": 110,
+        "at": [
+         110,
+         -430
+        ],
+        "burst": 6.572
+       },
+       {
+        "type": "ring",
+        "colours": [
+         "gold",
+         null,
+         "vermilion"
+        ],
+        "h": 200,
+        "size": 90,
+        "at": [
+         -100,
+         -200
+        ],
+        "burst": 6.857
+       },
+       {
+        "type": "shin",
+        "cores": 1,
+        "colours": [
+         "silver",
+         null,
+         "blue"
+        ],
+        "h": 240,
+        "size": 140,
+        "at": [
+         110,
+         -430
+        ],
+        "burst": 7.429
+       },
+       {
+        "type": "senrin",
+        "colours": [
+         "gold",
+         "red",
+         "green"
+        ],
+        "h": 220,
+        "size": 130,
+        "at": [
+         -100,
+         -200
+        ],
+        "burst": 8
+       },
+       {
+        "type": "kamuro",
+        "colours": [
+         "gold"
+        ],
+        "h": 270,
+        "size": 170,
+        "at": [
+         110,
+         -430
+        ],
+        "burst": 8.572
+       },
+       {
+        "type": "kamuro",
+        "colours": [
+         "gold"
+        ],
+        "h": 280,
+        "size": 170,
+        "at": [
+         -100,
+         -200
+        ],
+        "burst": 9.143
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

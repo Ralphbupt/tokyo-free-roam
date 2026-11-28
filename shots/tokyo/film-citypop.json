@@ -1,0 +1,212 @@
+{
+ "fps": 30,
+ "size": [
+  1280,
+  720
+ ],
+ "fadeIn": 0.6,
+ "fadeOut": 1.0,
+ "bpm": 104.06,
+ "beatZero": 0.063,
+ "about": "Alternate cut for the A/B against the synthwave track: the same shots, re-timed to music/soundtrack-citypop.mp3 (music-citypop.json). Clips reuse the v6 captures (renders/capture/v6-*) where only their in/out changed; v7 shots (station-day-40-long, kabukicho-high, scramble-tele, scramble-high) reuse v7 captures where possible; the 14-s orbit takes and finale-citypop are new shots in tower.json, recorded to renders/capture/cp-*. Frames: as in film.json. The cut to Kabukicho is on the bass pickup, beat 75.5 (43.60 s), where the band's energy actually returns; nothing marks beat 76.",
+ "clips": [
+  {
+   "area": "tower",
+   "shots": "shots/tokyo/tower.json",
+   "shot": "opening",
+   "time": "day",
+   "start": 0.45,
+   "end": 9.75,
+   "beats": 16,
+   "frames": [
+    0,
+    279
+   ],
+   "file": "renders/capture/v8-01-tower-opening.mp4"
+  },
+  {
+   "area": "shibuya",
+   "shots": "shots/tokyo/shibuya.json",
+   "shot": "omotesando-meiji",
+   "time": "day",
+   "start": 0.95,
+   "end": 5.55,
+   "beats": 8,
+   "frames": [
+    279,
+    417
+   ],
+   "file": "renders/capture/v8-02-shibuya-omotesando-meiji.mp4"
+  },
+  {
+   "area": "shinjuku",
+   "shots": "shots/tokyo/shinjuku.json",
+   "shot": "skyline-day",
+   "time": "day",
+   "start": 0.35,
+   "end": 4.95,
+   "beats": 8,
+   "frames": [
+    417,
+    555
+   ],
+   "file": "renders/capture/v8-03-shinjuku-skyline-day.mp4"
+  },
+  {
+   "area": "marunouchi",
+   "shots": "shots/tokyo/marunouchi.json",
+   "shot": "station-dome",
+   "time": "day",
+   "start": 0.28333,
+   "end": 6.05,
+   "beats": 10,
+   "frames": [
+    555,
+    728
+   ],
+   "file": "renders/capture/v8-04-marunouchi-station-dome.mp4"
+  },
+  {
+   "area": "asakusa",
+   "shots": "shots/tokyo/asakusa.json",
+   "shot": "sumida-skytree",
+   "time": "dusk",
+   "start": 0.05,
+   "end": 6.95,
+   "beats": 12,
+   "frames": [
+    694,
+    901
+   ],
+   "file": "renders/capture/v8-05-asakusa-sumida-skytree.mp4",
+   "dissolve": 1.1333333333333333,
+   "dissolveBeats": 2
+  },
+  {
+   "area": "tower",
+   "shots": "shots/tokyo/tower.json",
+   "shot": "tower-orbit-dusk-14s",
+   "time": "dusk",
+   "start": -0.01667,
+   "end": 9.21667,
+   "beats": 16,
+   "frames": [
+    901,
+    1178
+   ],
+   "file": "renders/capture/cp8-06-tower-tower-orbit-dusk-14s.mp4"
+  },
+  {
+   "area": "tower",
+   "shots": "shots/tokyo/tower.json",
+   "shot": "tower-orbit-night-14s",
+   "time": "night",
+   "start": 6.91667,
+   "end": 13.51667,
+   "beats": 12,
+   "frames": [
+    1109,
+    1308
+   ],
+   "file": "renders/capture/cp8-07-tower-tower-orbit-night-14s.mp4",
+   "dissolve": 2.3,
+   "dissolveBeats": 4
+  },
+  {
+   "area": "shinjuku",
+   "shots": "shots/tokyo/shinjuku.json",
+   "shot": "kabukicho-high",
+   "time": "night",
+   "start": 0.28333,
+   "end": 4.01666,
+   "beats": 6,
+   "frames": [
+    1308,
+    1420
+   ],
+   "file": "renders/capture/v8-08-shinjuku-kabukicho-high.mp4"
+  },
+  {
+   "area": "shinjuku",
+   "shots": "shots/tokyo/shinjuku.json",
+   "shot": "kabukicho-rise",
+   "time": "night",
+   "start": 3.31667,
+   "end": 7.95,
+   "beats": 8,
+   "frames": [
+    1420,
+    1559
+   ],
+   "file": "renders/capture/v8-09-shinjuku-kabukicho-rise.mp4"
+  },
+  {
+   "area": "shibuya",
+   "shots": "shots/tokyo/shibuya.json",
+   "shot": "scramble-high",
+   "time": "night",
+   "start": 0.28333,
+   "end": 2.58333,
+   "beats": 4,
+   "frames": [
+    1559,
+    1628
+   ],
+   "file": "renders/capture/v8-10-shibuya-scramble-high.mp4"
+  },
+  {
+   "area": "marunouchi",
+   "shots": "shots/tokyo/marunouchi.json",
+   "shot": "station-night",
+   "time": "night",
+   "start": 0.28333,
+   "end": 2.58333,
+   "beats": 4,
+   "frames": [
+    1628,
+    1697
+   ],
+   "file": "renders/capture/v8-11-marunouchi-station-night.mp4"
+  },
+  {
+   "area": "marunouchi",
+   "shots": "shots/tokyo/marunouchi.json",
+   "shot": "ginza-night",
+   "time": "night",
+   "start": 0.35,
+   "end": 4.95,
+   "beats": 8,
+   "frames": [
+    1697,
+    1835
+   ],
+   "file": "renders/capture/v8-12-marunouchi-ginza-night.mp4"
+  },
+  {
+   "area": "tower",
+   "shots": "shots/tokyo/tower.json",
+   "shot": "finale-citypop",
+   "time": "night",
+   "start": -0.01667,
+   "end": 19.61667,
+   "beats": 34,
+   "frames": [
+    1835,
+    2424
+   ],
+   "file": "renders/capture/cp9-13-tower-finale-citypop.mp4"
+  }
+ ],
+ "title": {
+  "text": "东京漫游",
+  "sub": "出典：国土交通省 Project PLATEAU · © OpenStreetMap contributors · based on manhattan-free-roam (MIT)",
+  "tail": 3.497
+ },
+ "audio": {
+  "file": "music/soundtrack-citypop.mp3",
+  "gain": -3,
+  "fadeIn": 0.05,
+  "fadeOut": 2.0,
+  "bitrate": "256k"
+ }
+}

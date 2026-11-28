@@ -1,0 +1,138 @@
+[
+ {
+  "name": "film-a",
+  "pos": [
+   56,
+   40,
+   -240
+  ],
+  "yaw": 104,
+  "pitch": -3,
+  "fov": 50
+ },
+ {
+  "name": "film-b",
+  "pos": [
+   54,
+   40,
+   -190
+  ],
+  "yaw": 96,
+  "pitch": -4,
+  "fov": 50
+ },
+ {
+  "name": "plaza-oblique-25",
+  "pos": [
+   97,
+   25,
+   -173.2
+  ],
+  "yaw": 138,
+  "pitch": -5.9,
+  "fov": 55
+ },
+ {
+  "name": "dome-close",
+  "pos": [
+   109.4,
+   30,
+   -121.3
+  ],
+  "yaw": 99.6,
+  "pitch": -3.7,
+  "fov": 50
+ },
+ {
+  "name": "pavilion-close",
+  "pos": [
+   130.9,
+   20,
+   -225.6
+  ],
+  "yaw": 107.1,
+  "pitch": -5.7,
+  "fov": 50
+ },
+ {
+  "name": "frame-a-elevated",
+  "pos": [
+   92.7,
+   40,
+   -90.9
+  ],
+  "yaw": 43.6,
+  "pitch": -19.7,
+  "fov": 50
+ },
+ {
+  "name": "frame-b-frontal",
+  "pos": [
+   14.3,
+   45,
+   -261.4
+  ],
+  "yaw": 107.1,
+  "pitch": -10.4,
+  "fov": 40
+ },
+ {
+  "name": "frame-c-low-oblique",
+  "pos": [
+   86,
+   11,
+   -92.9
+  ],
+  "yaw": 51.3,
+  "pitch": 4.4,
+  "fov": 50
+ },
+ {
+  "name": "film-a-dusk",
+  "pos": [
+   56,
+   40,
+   -240
+  ],
+  "yaw": 104,
+  "pitch": -3,
+  "fov": 50,
+  "night": 0.45
+ },
+ {
+  "name": "film-a-night",
+  "pos": [
+   56,
+   40,
+   -240
+  ],
+  "yaw": 104,
+  "pitch": -3,
+  "fov": 50,
+  "night": true
+ },
+ {
+  "name": "frame-a-elevated-dusk",
+  "pos": [
+   92.7,
+   40,
+   -90.9
+  ],
+  "yaw": 43.6,
+  "pitch": -19.7,
+  "fov": 50,
+  "night": 0.45
+ },
+ {
+  "name": "frame-b-frontal-night",
+  "pos": [
+   14.3,
+   45,
+   -261.4
+  ],
+  "yaw": 107.1,
+  "pitch": -10.4,
+  "fov": 40,
+  "night": true
+ }
+]

@@ -1,0 +1,9 @@
+[
+{"name":"shibuya-1-meiji-top","pos":[-280,900,-880],"yaw":0,"pitch":-89.5,"fov":60},
+{"name":"shibuya-2-meiji-oblique","pos":[250,300,-450],"yaw":324,"pitch":-24,"fov":55},
+{"name":"shibuya-3-omotesando","pos":[380,120,-360],"yaw":120,"pitch":-22,"fov":55},
+{"name":"shibuya-4-omotesando-street","pos":[600,8,-160],"yaw":120,"pitch":-2,"fov":60},
+{"name":"shibuya-5-backstreets","pos":[-800,150,520],"yaw":0,"pitch":-40,"fov":55},
+{"name":"shibuya-6-boundary","pos":[-150,250,-850],"yaw":0,"pitch":-16,"fov":55},
+{"name":"shibuya-7-night-park","pos":[150,220,-300],"yaw":300,"pitch":-22,"fov":55,"night":true}
+]

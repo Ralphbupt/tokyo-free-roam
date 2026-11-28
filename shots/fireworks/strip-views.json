@@ -1,0 +1,810 @@
+[
+ {
+  "name": "kiku-1",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kiku",
+     "colours": [
+      "champagne"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 2.6
+  }
+ },
+ {
+  "name": "kiku-2",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kiku",
+     "colours": [
+      "champagne"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 4.05
+  }
+ },
+ {
+  "name": "kiku-3",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kiku",
+     "colours": [
+      "champagne"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 4.4
+  }
+ },
+ {
+  "name": "kiku-4",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kiku",
+     "colours": [
+      "champagne"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 5
+  }
+ },
+ {
+  "name": "kiku-5",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kiku",
+     "colours": [
+      "champagne"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 5.8
+  }
+ },
+ {
+  "name": "kiku-6",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kiku",
+     "colours": [
+      "champagne"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 6.6
+  }
+ },
+ {
+  "name": "kiku-7",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kiku",
+     "colours": [
+      "champagne"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 7.3
+  }
+ },
+ {
+  "name": "kiku-8",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kiku",
+     "colours": [
+      "champagne"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 8
+  }
+ },
+ {
+  "name": "shin-1",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "shin",
+     "cores": 2,
+     "colours": [
+      "champagne",
+      null,
+      "red",
+      null,
+      "green"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 2.6
+  }
+ },
+ {
+  "name": "shin-2",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "shin",
+     "cores": 2,
+     "colours": [
+      "champagne",
+      null,
+      "red",
+      null,
+      "green"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 4.05
+  }
+ },
+ {
+  "name": "shin-3",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "shin",
+     "cores": 2,
+     "colours": [
+      "champagne",
+      null,
+      "red",
+      null,
+      "green"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 4.4
+  }
+ },
+ {
+  "name": "shin-4",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "shin",
+     "cores": 2,
+     "colours": [
+      "champagne",
+      null,
+      "red",
+      null,
+      "green"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 5
+  }
+ },
+ {
+  "name": "shin-5",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "shin",
+     "cores": 2,
+     "colours": [
+      "champagne",
+      null,
+      "red",
+      null,
+      "green"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 5.6
+  }
+ },
+ {
+  "name": "shin-6",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "shin",
+     "cores": 2,
+     "colours": [
+      "champagne",
+      null,
+      "red",
+      null,
+      "green"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 6.2
+  }
+ },
+ {
+  "name": "shin-7",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "shin",
+     "cores": 2,
+     "colours": [
+      "champagne",
+      null,
+      "red",
+      null,
+      "green"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 6.8
+  }
+ },
+ {
+  "name": "shin-8",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "shin",
+     "cores": 2,
+     "colours": [
+      "champagne",
+      null,
+      "red",
+      null,
+      "green"
+     ],
+     "h": 250,
+     "size": 140,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 7.6
+  }
+ },
+ {
+  "name": "willow-1",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kamuro",
+     "colours": [
+      "gold"
+     ],
+     "h": 280,
+     "size": 150,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 2.6
+  }
+ },
+ {
+  "name": "willow-2",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kamuro",
+     "colours": [
+      "gold"
+     ],
+     "h": 280,
+     "size": 150,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 4.1
+  }
+ },
+ {
+  "name": "willow-3",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kamuro",
+     "colours": [
+      "gold"
+     ],
+     "h": 280,
+     "size": 150,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 4.6
+  }
+ },
+ {
+  "name": "willow-4",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kamuro",
+     "colours": [
+      "gold"
+     ],
+     "h": 280,
+     "size": 150,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 5.5
+  }
+ },
+ {
+  "name": "willow-5",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kamuro",
+     "colours": [
+      "gold"
+     ],
+     "h": 280,
+     "size": 150,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 6.6
+  }
+ },
+ {
+  "name": "willow-6",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kamuro",
+     "colours": [
+      "gold"
+     ],
+     "h": 280,
+     "size": 150,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 7.6
+  }
+ },
+ {
+  "name": "willow-7",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kamuro",
+     "colours": [
+      "gold"
+     ],
+     "h": 280,
+     "size": 150,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 8.6
+  }
+ },
+ {
+  "name": "willow-8",
+  "pos": [
+   700,
+   120,
+   970
+  ],
+  "yaw": 0,
+  "pitch": 12,
+  "fov": 60,
+  "night": true,
+  "time": 100,
+  "fireworks": {
+   "site": [
+    700,
+    370
+   ],
+   "shells": [
+    {
+     "type": "kamuro",
+     "colours": [
+      "gold"
+     ],
+     "h": 280,
+     "size": 150,
+     "burst": 4
+    }
+   ],
+   "seed": 7,
+   "ago": 9.8
+  }
+ }
+]

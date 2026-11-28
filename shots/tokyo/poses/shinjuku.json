@@ -1,0 +1,207 @@
+{
+ "area": "shinjuku",
+ "shots": [
+  {
+   "name": "kabukicho-night",
+   "intent": "Walking pace into Kabukicho under the neon, the street pulling the eye toward the Godzilla tower.",
+   "duration": 6,
+   "ease": "linear",
+   "night": true,
+   "keys": [
+    {
+     "pos": [
+      51,
+      5,
+      -278
+     ],
+     "yaw": 12,
+     "pitch": 3,
+     "fov": 60
+    },
+    {
+     "pos": [
+      53,
+      5.3,
+      -300
+     ],
+     "yaw": 12,
+     "pitch": 6,
+     "fov": 60
+    }
+   ]
+  },
+  {
+   "name": "kabukicho-rise",
+   "duration": 8,
+   "ease": "linear",
+   "night": true,
+   "intent": "Out of the neon: from street level among Kabukicho's vertical signs the camera cranes up over the rooftops and the lit towers of West Shinjuku stand up behind.",
+   "keys": [
+    {
+     "pos": [
+      57,
+      5.5,
+      -326.1
+     ],
+     "yaw": 200.0,
+     "pitch": 8.0,
+     "fov": 60,
+     "time": 0.0
+    },
+    {
+     "pos": [
+      57,
+      14.0,
+      -327.8
+     ],
+     "yaw": 203.1,
+     "pitch": 6.7,
+     "fov": 60,
+     "time": 0.22
+    },
+    {
+     "pos": [
+      57,
+      22.0,
+      -329.4
+     ],
+     "yaw": 206.1,
+     "pitch": 5.5,
+     "fov": 60,
+     "time": 0.42
+    },
+    {
+     "pos": [
+      57,
+      31.0,
+      -331.6
+     ],
+     "yaw": 209.4,
+     "pitch": 4.2,
+     "fov": 60,
+     "time": 0.6
+    },
+    {
+     "pos": [
+      56.5,
+      37.0,
+      -335.5
+     ],
+     "yaw": 211.7,
+     "pitch": 3.3,
+     "fov": 60,
+     "time": 0.68
+    },
+    {
+     "pos": [
+      53.1,
+      51.0,
+      -344.5
+     ],
+     "yaw": 216.8,
+     "pitch": 1.2,
+     "fov": 60,
+     "time": 0.8
+    },
+    {
+     "pos": [
+      43.0,
+      92.0,
+      -371.0
+     ],
+     "yaw": 232.0,
+     "pitch": -5.0,
+     "fov": 60,
+     "time": 1.0
+    }
+   ]
+  },
+  {
+   "name": "night-aerial",
+   "duration": 6,
+   "ease": "linear",
+   "night": true,
+   "intent": "High over Shinjuku at night: lamps of the far city run to the horizon.",
+   "keys": [
+    {
+     "pos": [
+      -260,
+      430,
+      1150
+     ],
+     "yaw": 345,
+     "pitch": -13,
+     "fov": 55
+    },
+    {
+     "pos": [
+      -330,
+      520,
+      1080
+     ],
+     "yaw": 353,
+     "pitch": -15,
+     "fov": 55
+    }
+   ]
+  },
+  {
+   "name": "skyline-day",
+   "duration": 7,
+   "ease": "linear",
+   "night": false,
+   "intent": "West Shinjuku by day, now in its real PLATEAU LOD2 shapes: from high in the east the camera pushes in towards the twin-crowned Tocho and Park Tower's peaks.",
+   "keys": [
+    {
+     "pos": [
+      40,
+      310,
+      290
+     ],
+     "yaw": 285,
+     "pitch": -14,
+     "fov": 50
+    },
+    {
+     "pos": [
+      -170,
+      205,
+      350
+     ],
+     "yaw": 289,
+     "pitch": -4,
+     "fov": 50
+    }
+   ]
+  },
+  {
+   "name": "kabukicho-high",
+   "duration": 4.5,
+   "ease": "linear",
+   "night": true,
+   "intent": "Into Kabukicho at 12 m, above the cars, looking slightly up: the canyon of vertical neon signs fills the frame.",
+   "keys": [
+    {
+     "pos": [
+      52,
+      12,
+      -282
+     ],
+     "yaw": 12,
+     "pitch": 8,
+     "fov": 50
+    },
+    {
+     "pos": [
+      53.5,
+      12,
+      -298
+     ],
+     "yaw": 12,
+     "pitch": 8,
+     "fov": 50
+    }
+   ]
+  }
+ ]
+}

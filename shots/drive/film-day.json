@@ -1,0 +1,71 @@
+{
+ "fps": 30,
+ "size": [
+  1280,
+  720
+ ],
+ "fadeIn": 0.6,
+ "fadeOut": 1.2,
+ "about": "The scripted drive film (day): each clip is a shot of shots/drive/<area>.json, a scripted drive (src/autodrive.js) filmed by one of the drive cameras (src/drive-cam.js). Clips that share a route share the same drive (same car, traffic and signals; only the camera differs). Lengths are whole beats of music/soundtrack.mp3 (104.99 BPM, beat 0 at 0.348 s; see shots/tokyo/music.json). Record: node tools/record.mjs --film shots/drive/film-day.json --assemble renders/drive/drive-day.mp4",
+ "clips": [
+  {
+   "area": "marunouchi",
+   "shots": "shots/drive/marunouchi.json",
+   "shot": "day-01-gyoko-chase",
+   "time": "day",
+   "start": 0,
+   "end": 9.49168,
+   "beats": 16,
+   "file": "renders/capture/day-01-gyoko-chase.mp4",
+   "note": "Gyoko-dori by day, the station ahead"
+  },
+  {
+   "area": "marunouchi",
+   "shots": "shots/drive/marunouchi.json",
+   "shot": "day-02-gyoko-high",
+   "time": "day",
+   "start": 0,
+   "end": 6.85776,
+   "beats": 12,
+   "file": "renders/capture/day-02-gyoko-high.mp4",
+   "note": "over the avenue to the station"
+  },
+  {
+   "area": "shibuya",
+   "shots": "shots/drive/shibuya.json",
+   "shot": "day-03-shibuya-bumper",
+   "time": "day",
+   "start": 0,
+   "end": 6.85776,
+   "beats": 12,
+   "file": "renders/capture/day-03-shibuya-bumper.mp4",
+   "note": "Omotesando: the zelkova avenue from the bumper"
+  },
+  {
+   "area": "shibuya",
+   "shots": "shots/drive/shibuya.json",
+   "shot": "day-04-shibuya-chase",
+   "time": "day",
+   "start": 0,
+   "end": 9.14368,
+   "beats": 16,
+   "file": "renders/capture/day-04-shibuya-chase.mp4",
+   "note": "down the avenue"
+  },
+  {
+   "area": "shibuya",
+   "shots": "shots/drive/shibuya.json",
+   "shot": "day-05-shibuya-orbit",
+   "time": "day",
+   "start": 0,
+   "end": 4.57184,
+   "beats": 8,
+   "file": "renders/capture/day-05-shibuya-orbit.mp4",
+   "note": "round the car under the trees"
+  }
+ ],
+ "audio": {
+  "file": "music/soundtrack.mp3",
+  "fadeOut": 2.5
+ }
+}

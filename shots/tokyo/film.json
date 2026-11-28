@@ -1,0 +1,218 @@
+{
+ "fps": 30,
+ "size": [
+  1280,
+  720
+ ],
+ "fadeIn": 0.6,
+ "fadeOut": 1.0,
+ "bpm": 104.99,
+ "about": "The film's order (v8, cut to music/soundtrack.mp3: see music.json). Each clip is one shot of one district's file (shots/tokyo/<area>.json): start/end are seconds into the shot, dissolve is a cross-fade from the clip before. Lengths are whole beats at 105 BPM (beats, dissolveBeats; see README). record.mjs --film records each clip to its file; assemble.mjs joins them; bake-shots.mjs --film bakes the district files for Blender. trainOffsets: per district, the trains' clock offset (src/trains.js) tools/street-data.mjs writes instead of the one it would choose itself, so that a train passes at the moment a shot wants it.",
+ "clips": [
+  {
+   "area": "tower",
+   "shots": "shots/tokyo/tower.json",
+   "shot": "opening",
+   "time": "day",
+   "start": 0.48333,
+   "end": 9.98333,
+   "beats": 16,
+   "file": "renders/capture/v8-01-tower-opening.mp4",
+   "note": "from the film's start to beat 16: the beat grid starts 0.348 s into the music",
+   "frames": [
+    0,
+    285
+   ]
+  },
+  {
+   "area": "shibuya",
+   "shots": "shots/tokyo/shibuya.json",
+   "shot": "omotesando-meiji",
+   "time": "day",
+   "start": 0.98333,
+   "end": 5.55,
+   "beats": 8,
+   "file": "renders/capture/v8-02-shibuya-omotesando-meiji.mp4",
+   "frames": [
+    285,
+    422
+   ]
+  },
+  {
+   "area": "shinjuku",
+   "shots": "shots/tokyo/shinjuku.json",
+   "shot": "skyline-day",
+   "time": "day",
+   "start": 0.38333,
+   "end": 4.95,
+   "beats": 8,
+   "file": "renders/capture/v8-03-shinjuku-skyline-day.mp4",
+   "frames": [
+    422,
+    559
+   ]
+  },
+  {
+   "area": "marunouchi",
+   "shots": "shots/tokyo/marunouchi.json",
+   "shot": "station-dome",
+   "time": "day",
+   "start": 0.28333,
+   "end": 3.71666,
+   "beats": 6,
+   "file": "renders/capture/v8-04-marunouchi-station-dome.mp4",
+   "frames": [
+    559,
+    662
+   ]
+  },
+  {
+   "area": "asakusa",
+   "shots": "shots/tokyo/asakusa.json",
+   "shot": "sumida-skytree",
+   "time": "dusk",
+   "start": 0.08333,
+   "end": 6.91666,
+   "beats": 12,
+   "file": "renders/capture/v8-05-asakusa-sumida-skytree.mp4",
+   "dissolve": 1.13333,
+   "dissolveBeats": 2,
+   "frames": [
+    628,
+    833
+   ]
+  },
+  {
+   "area": "tower",
+   "shots": "shots/tokyo/tower.json",
+   "shot": "tower-orbit-dusk",
+   "time": "dusk",
+   "start": -0.01667,
+   "end": 6.85,
+   "beats": 12,
+   "file": "renders/capture/v8-06-tower-tower-orbit-dusk.mp4",
+   "frames": [
+    833,
+    1039
+   ]
+  },
+  {
+   "area": "tower",
+   "shots": "shots/tokyo/tower.json",
+   "shot": "tower-orbit-night",
+   "time": "night",
+   "start": 4.55,
+   "end": 10.21667,
+   "beats": 10,
+   "file": "renders/capture/v8-07-tower-tower-orbit-night.mp4",
+   "dissolve": 2.26667,
+   "dissolveBeats": 4,
+   "frames": [
+    971,
+    1142
+   ]
+  },
+  {
+   "area": "shinjuku",
+   "shots": "shots/tokyo/shinjuku.json",
+   "shot": "kabukicho-high",
+   "time": "night",
+   "start": 0.28333,
+   "end": 3.71666,
+   "beats": 6,
+   "file": "renders/capture/v8-08-shinjuku-kabukicho-high.mp4",
+   "frames": [
+    1142,
+    1245
+   ]
+  },
+  {
+   "area": "shinjuku",
+   "shots": "shots/tokyo/shinjuku.json",
+   "shot": "kabukicho-rise",
+   "time": "night",
+   "start": 3.41667,
+   "end": 7.98334,
+   "beats": 8,
+   "file": "renders/capture/v8-09-shinjuku-kabukicho-rise.mp4",
+   "frames": [
+    1245,
+    1382
+   ]
+  },
+  {
+   "area": "shibuya",
+   "shots": "shots/tokyo/shibuya.json",
+   "shot": "scramble-high",
+   "time": "night",
+   "start": 0.28333,
+   "end": 2.58333,
+   "beats": 4,
+   "file": "renders/capture/v8-10-shibuya-scramble-high.mp4",
+   "frames": [
+    1382,
+    1451
+   ]
+  },
+  {
+   "area": "marunouchi",
+   "shots": "shots/tokyo/marunouchi.json",
+   "shot": "station-night",
+   "time": "night",
+   "start": 0.28333,
+   "end": 2.55,
+   "beats": 4,
+   "file": "renders/capture/v8-11-marunouchi-station-night.mp4",
+   "frames": [
+    1451,
+    1519
+   ]
+  },
+  {
+   "area": "marunouchi",
+   "shots": "shots/tokyo/marunouchi.json",
+   "shot": "ginza-night",
+   "time": "night",
+   "start": 0.38333,
+   "end": 4.95,
+   "beats": 8,
+   "file": "renders/capture/v8-12-marunouchi-ginza-night.mp4",
+   "frames": [
+    1519,
+    1656
+   ]
+  },
+  {
+   "area": "tower",
+   "shots": "shots/tokyo/tower.json",
+   "shot": "finale",
+   "time": "night",
+   "start": -0.01667,
+   "end": 18.28333,
+   "beats": 32,
+   "file": "renders/capture/v9-13-tower-finale.mp4",
+   "frames": [
+    1656,
+    2205
+   ]
+  }
+ ],
+ "title": {
+  "text": "东京漫游",
+  "sub": "出典：国土交通省 Project PLATEAU · © OpenStreetMap contributors · based on manhattan-free-roam (MIT)",
+  "tail": 4.242
+ },
+ "trainOffsets": {
+  "marunouchi": 28,
+  "shinjuku": 30
+ },
+ "beatZero": 0.348,
+ "audio": {
+  "file": "music/soundtrack.mp3",
+  "gain": -3,
+  "fadeIn": 0.05,
+  "fadeOut": 2.0,
+  "bitrate": "256k"
+ },
+ "note_frames": "Clip start/end are snapped to whole frames (start half a frame before the first frame used) so that each cut falls on the frame nearest its beat; 'frames' gives the film frames each clip spans. A dissolve is its overlap in frames; the night orbit is one frame shorter than its span: measured, without it every later cut came one frame late (ffmpeg's xfade rounding; re-check the cut table after changing a dissolve)."
+}

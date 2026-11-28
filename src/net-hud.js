@@ -1,0 +1,78 @@
+// The multiplayer corner of the HUD: who is here (a count, and the list on Tab), the connection's state,
+// and short notices (someone joined, an emote sent). Names are always set as text, never as HTML.
+import './net-hud.css';
+import { COLOURS } from './net-protocol.js';
+import { t } from './i18n.js';
+
+export class NetHud {
+  constructor(hud, remote) {
+    this.remote = remote;
+    this.el = document.createElement('div');
+    this.el.className = 'mp-hud panel';
+    this.el.hidden = true;
+    this.count = document.createElement('div');
+    this.count.className = 'mp-count';
+    this.list = document.createElement('ul');
+    this.list.className = 'mp-list';
+    this.list.hidden = true;
+    this.state = document.createElement('div');
+    this.state.className = 'mp-state';
+    this.el.append(this.count, this.state, this.list);
+    this.toasts = document.createElement('div');
+    this.toasts.className = 'mp-toasts';
+    hud.append(this.el, this.toasts);
+    this.me = null;
+    this.statsT = 0;
+  }
+  status(status, text) {
+    this.el.hidden = false;
+    this.el.dataset.status = status;
+    this.state.textContent = text;
+    if (status !== 'online') this.count.textContent = t('mp.title');
+  }
+  self(m) {
+    this.me = { id: m.id, name: m.name, colour: m.colour, vf: m.vf };
+  }
+  refresh(selfId) {
+    const n = this.remote.players.size + (this.me ? 1 : 0);
+    this.count.textContent = t('mp.count', { n });
+    this.list.replaceChildren();
+    const row = (p, mine) => {
+      const li = document.createElement('li');
+      const dot = document.createElement('i');
+      dot.style.background = COLOURS[p.colour] || p.hex || '#fff';
+      const name = document.createElement('span');
+      name.textContent = p.name + (mine ? t('mp.me') : '');
+      li.append(dot, name);
+      if (p.vf) {
+        const v = document.createElement('small');
+        v.textContent = '✓';
+        v.title = t('mp.verified');
+        li.append(v);
+      }
+      this.list.append(li);
+    };
+    if (this.me) row(this.me, true);
+    for (const p of this.remote.players.values()) row({ name: p.name, hex: p.hex, vf: p.vf }, false);
+  }
+  toggleList() {
+    this.list.hidden = !this.list.hidden;
+  }
+  toast(text) {
+    const t = document.createElement('div');
+    t.textContent = text;
+    this.toasts.append(t);
+    setTimeout(() => t.classList.add('out'), 2200);
+    setTimeout(() => t.remove(), 2800);
+    while (this.toasts.children.length > 4) this.toasts.firstChild.remove();
+  }
+  // traffic, for the curious (shown in the state line every few seconds)
+  tick(dt, net) {
+    this.statsT += dt;
+    if (this.statsT < 3 || net.status !== 'online') return;
+    this.statsT = 0;
+    const c = net.counters, secs = (performance.now() - c.since) / 1000;
+    this.state.textContent = `${t('mp.room', { n: net.shard + 1 })} · ${net.rtt ?? '—'} ms · ↓${(c.gotBytes / secs / 1000).toFixed(1)} kB/s`;
+    this.state.title = `sent ${c.sent} msgs (${(c.sentBytes / 1000).toFixed(0)} kB), received ${c.got} msgs (${(c.gotBytes / 1000).toFixed(0)} kB)`;
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "ambulance": {
+    "file": "ambulance.glb",
+    "flip": true
+  },
+  "bus": {
+    "file": "bus.glb",
+    "flip": true
+  },
+  "firetruck": {
+    "file": "firetruck.glb",
+    "flip": true
+  },
+  "pickup": {
+    "file": "pickup.glb",
+    "flip": true
+  },
+  "police": {
+    "file": "police.glb",
+    "flip": true
+  },
+  "schoolbus": {
+    "file": "schoolbus.glb",
+    "flip": true
+  },
+  "sedan": {
+    "file": "sedan.glb",
+    "flip": true
+  },
+  "suv": {
+    "file": "suv.glb",
+    "flip": true
+  },
+  "taxi": {
+    "file": "taxi.glb",
+    "flip": true
+  },
+  "truck": {
+    "file": "truck.glb",
+    "flip": true
+  },
+  "van": {
+    "file": "van.glb",
+    "flip": true
+  }
+}

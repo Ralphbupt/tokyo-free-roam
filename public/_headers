@@ -1,0 +1,19 @@
+# Cache rules for the static host (Cloudflare Workers static assets / Pages read this file).
+# Hashed build output never changes under the same name; data files change when re-generated.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/cities/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/models/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/signs/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/street/*
+  Cache-Control: public, max-age=604800, stale-while-revalidate=2592000
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

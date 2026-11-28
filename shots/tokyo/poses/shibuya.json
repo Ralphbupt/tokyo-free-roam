@@ -1,0 +1,160 @@
+{
+ "area": "shibuya",
+ "shots": [
+  {
+   "name": "omotesando-meiji",
+   "intent": "Gliding up the zelkova avenue of Omotesando and rising to reveal the dark forest of Meiji Jingu.",
+   "duration": 7,
+   "ease": "linear",
+   "night": false,
+   "keys": [
+    {
+     "pos": [
+      700,
+      42,
+      -90
+     ],
+     "yaw": 298,
+     "pitch": -10,
+     "fov": 55
+    },
+    {
+     "pos": [
+      600,
+      52,
+      -145
+     ],
+     "yaw": 300,
+     "pitch": -9,
+     "fov": 55
+    },
+    {
+     "pos": [
+      520,
+      80,
+      -190
+     ],
+     "yaw": 304,
+     "pitch": -7,
+     "fov": 55
+    }
+   ]
+  },
+  {
+   "name": "scramble-low",
+   "duration": 6,
+   "ease": "linear",
+   "night": true,
+   "intent": "Night at the Scramble from eye height on the Hachiko side: a slow drift, the big screens filling the frame, cars crossing.",
+   "keys": [
+    {
+     "pos": [
+      -62,
+      2.8,
+      756
+     ],
+     "yaw": 340,
+     "pitch": 7,
+     "fov": 62
+    },
+    {
+     "pos": [
+      -51.5,
+      3.1,
+      747.0
+     ],
+     "yaw": 331.0,
+     "pitch": 7,
+     "fov": 62
+    }
+   ]
+  },
+  {
+   "name": "scramble-crane",
+   "duration": 5,
+   "ease": "linear",
+   "night": true,
+   "intent": "Second angle: a short crane up in front of the screens until the whole crossing lies below them.",
+   "keys": [
+    {
+     "pos": [
+      -22,
+      7,
+      768
+     ],
+     "yaw": 322,
+     "pitch": 4,
+     "fov": 60
+    },
+    {
+     "pos": [
+      -8,
+      24,
+      778
+     ],
+     "yaw": 318,
+     "pitch": -7,
+     "fov": 60
+    }
+   ]
+  },
+  {
+   "name": "scramble-tele",
+   "duration": 3.5,
+   "ease": "linear",
+   "night": true,
+   "intent": "The Scramble's ring of screens through a long lens from 22 m: screens and sign stacks fill the frame, trees in front, the crossing only a sliver below; a slow sideways slide.",
+   "keys": [
+    {
+     "pos": [
+      28.57,
+      22,
+      802.05
+     ],
+     "yaw": 305,
+     "pitch": 2,
+     "fov": 30
+    },
+    {
+     "pos": [
+      31.43,
+      22,
+      797.95
+     ],
+     "yaw": 305,
+     "pitch": 2,
+     "fov": 30
+    }
+   ]
+  },
+  {
+   "name": "scramble-high",
+   "duration": 3.5,
+   "ease": "linear",
+   "night": true,
+   "intent": "Second angle, from above: rising from 30 to 38 m across the crossing toward the big screens, the stripes and cars a pattern below.",
+   "keys": [
+    {
+     "pos": [
+      20,
+      30,
+      800
+     ],
+     "yaw": 320,
+     "pitch": -7,
+     "fov": 50
+    },
+    {
+     "pos": [
+      27,
+      38,
+      806
+     ],
+     "yaw": 320,
+     "pitch": -10,
+     "fov": 50
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,115 @@
+[
+ {
+  "name": "a-whole-700m",
+  "pos": [
+   196,
+   150,
+   862
+  ],
+  "yaw": 21,
+  "pitch": 1,
+  "fov": 45
+ },
+ {
+  "name": "b-deck-250m",
+  "pos": [
+   356,
+   150,
+   445
+  ],
+  "yaw": 21,
+  "pitch": 0,
+  "fov": 60
+ },
+ {
+  "name": "c-base-up",
+  "pos": [
+   416,
+   2,
+   282
+  ],
+  "yaw": 23,
+  "pitch": 55,
+  "fov": 75
+ },
+ {
+  "name": "d-maindeck-60m",
+  "pos": [
+   416,
+   150,
+   286
+  ],
+  "yaw": 22,
+  "pitch": 0,
+  "fov": 60
+ },
+ {
+  "name": "e-top-above",
+  "pos": [
+   386,
+   360,
+   272
+  ],
+  "yaw": 45,
+  "pitch": -39,
+  "fov": 55
+ },
+ {
+  "name": "f-skyline",
+  "pos": [
+   -1300,
+   120,
+   400
+  ],
+  "yaw": 84,
+  "pitch": 3,
+  "fov": 45
+ },
+ {
+  "name": "g-night-a",
+  "pos": [
+   196,
+   150,
+   862
+  ],
+  "yaw": 21,
+  "pitch": 1,
+  "fov": 45,
+  "night": true
+ },
+ {
+  "name": "g-night-b",
+  "pos": [
+   356,
+   150,
+   445
+  ],
+  "yaw": 21,
+  "pitch": 0,
+  "fov": 60,
+  "night": true
+ },
+ {
+  "name": "g-night-d",
+  "pos": [
+   416,
+   150,
+   286
+  ],
+  "yaw": 22,
+  "pitch": 0,
+  "fov": 60,
+  "night": true
+ },
+ {
+  "name": "h-foottown-street",
+  "pos": [
+   416,
+   1.7,
+   282
+  ],
+  "yaw": 23,
+  "pitch": 14,
+  "fov": 75
+ }
+]

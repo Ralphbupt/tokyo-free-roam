@@ -1,0 +1,206 @@
+{
+ "version": 1,
+ "area": "shibuya",
+ "shots": [
+  {
+   "name": "night-05-shibuya-chase",
+   "duration": 9.244,
+   "night": true,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -480,
+      1050
+     ],
+     [
+      -40,
+      725
+     ],
+     [
+      124,
+      714
+     ],
+     [
+      400,
+      -280
+     ],
+     [
+      880,
+      0
+     ]
+    ],
+    "seed": 1,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "chase",
+    "from": 44.0
+   },
+   "note": "Dogenzaka down to the scramble (the breakdown)"
+  },
+  {
+   "name": "night-06-shibuya-orbit",
+   "duration": 8.101,
+   "night": true,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -480,
+      1050
+     ],
+     [
+      -40,
+      725
+     ],
+     [
+      124,
+      714
+     ],
+     [
+      400,
+      -280
+     ],
+     [
+      880,
+      0
+     ]
+    ],
+    "seed": 1,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "orbit",
+    "from": 56.0
+   },
+   "note": "round the car through the scramble, up to the drop"
+  },
+  {
+   "name": "day-03-shibuya-bumper",
+   "duration": 6.958,
+   "night": false,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -480,
+      1050
+     ],
+     [
+      -40,
+      725
+     ],
+     [
+      124,
+      714
+     ],
+     [
+      400,
+      -280
+     ],
+     [
+      880,
+      0
+     ]
+    ],
+    "seed": 1,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "bumper",
+    "from": 178.0
+   },
+   "note": "Omotesando: the zelkova avenue from the bumper"
+  },
+  {
+   "name": "day-04-shibuya-chase",
+   "duration": 9.244,
+   "night": false,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -480,
+      1050
+     ],
+     [
+      -40,
+      725
+     ],
+     [
+      124,
+      714
+     ],
+     [
+      400,
+      -280
+     ],
+     [
+      880,
+      0
+     ]
+    ],
+    "seed": 1,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "chase",
+    "from": 186.0
+   },
+   "note": "down the avenue"
+  },
+  {
+   "name": "day-05-shibuya-orbit",
+   "duration": 4.672,
+   "night": false,
+   "keys": [],
+   "drive": {
+    "route": [
+     [
+      -480,
+      1050
+     ],
+     [
+      -40,
+      725
+     ],
+     [
+      124,
+      714
+     ],
+     [
+      400,
+      -280
+     ],
+     [
+      880,
+      0
+     ]
+    ],
+    "seed": 1,
+    "car": "sedan",
+    "tint": [
+     0.13,
+     0.19,
+     0.36
+    ],
+    "camera": "orbit",
+    "from": 196.0
+   },
+   "note": "round the car under the trees"
+  }
+ ]
+}

@@ -1,0 +1,156 @@
+[
+ {
+  "name": "high-aerial",
+  "pos": [
+   316,
+   280,
+   1050
+  ],
+  "yaw": 320,
+  "pitch": -12,
+  "fov": 70,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "low-aerial",
+  "pos": [
+   -200,
+   70,
+   200
+  ],
+  "yaw": 330,
+  "pitch": -12,
+  "fov": 70,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "street-kabukicho",
+  "pos": [
+   51,
+   1.7,
+   -278
+  ],
+  "yaw": 12,
+  "pitch": 3,
+  "fov": 70,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "street-kabukicho-night",
+  "pos": [
+   51,
+   1.7,
+   -278
+  ],
+  "yaw": 12,
+  "pitch": 3,
+  "fov": 70,
+  "night": true,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "street-kabukicho-rain",
+  "pos": [
+   51,
+   1.7,
+   -278
+  ],
+  "yaw": 12,
+  "pitch": 3,
+  "fov": 70,
+  "sky": {
+   "time": "21:00",
+   "weather": "rain"
+  },
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "high-aerial-night",
+  "pos": [
+   316,
+   280,
+   1050
+  ],
+  "yaw": 320,
+  "pitch": -12,
+  "fov": 70,
+  "night": true,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "film-kabukicho-night",
+  "pos": [
+   51,
+   5,
+   -278
+  ],
+  "yaw": 12,
+  "pitch": 3,
+  "fov": 60,
+  "night": true,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "film-kabukicho-rise",
+  "pos": [
+   57,
+   5.5,
+   -326.1
+  ],
+  "yaw": 200,
+  "pitch": 8,
+  "fov": 60,
+  "night": true,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "film-night-aerial",
+  "pos": [
+   -260,
+   430,
+   1150
+  ],
+  "yaw": 345,
+  "pitch": -13,
+  "fov": 55,
+  "night": true,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "film-skyline-day",
+  "pos": [
+   40,
+   310,
+   290
+  ],
+  "yaw": 285,
+  "pitch": -14,
+  "fov": 50,
+  "night": false,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ },
+ {
+  "name": "film-kabukicho-high",
+  "pos": [
+   52,
+   12,
+   -282
+  ],
+  "yaw": 12,
+  "pitch": 8,
+  "fov": 50,
+  "night": true,
+  "run": "(() => { const t = window.__game.traffic; let s = 12345; t.random = () => { s = (s + 0x6D2B79F5) | 0; let q = Math.imul(s ^ (s >>> 15), 1 | s); q = (q + Math.imul(q ^ (q >>> 7), 61 | q)) ^ q; return ((q ^ (q >>> 14)) >>> 0) / 4294967296; }; for (const c of t.cars) c.done = true; t.filled = false; t.time = 1000; return ''; })()",
+  "time": 100
+ }
+]

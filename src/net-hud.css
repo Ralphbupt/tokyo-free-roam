@@ -1,0 +1,27 @@
+/* multiplayer HUD (src/net-hud.js) and the names over other players (src/remote-players.js) */
+.mp-hud { position: absolute; top: 150px; left: 14px; min-width: 150px; font-size: 12px; pointer-events: none; }
+.mp-count { font-weight: 600; font-size: 13px; }
+.mp-state { opacity: 0.7; font-size: 11px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.mp-hud[data-status='online'] .mp-count::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #7ee081; margin-right: 6px; vertical-align: 1px; }
+.mp-list { list-style: none; margin: 8px 0 0; padding: 6px 0 0; border-top: 1px solid rgba(255, 255, 255, 0.15); max-height: 50vh; overflow: auto; }
+.mp-list li { display: flex; gap: 6px; align-items: center; padding: 2px 0; }
+.mp-list i, .mp-name i { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+.mp-list small { opacity: 0.7; }
+.mp-toasts { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -160%); display: flex; flex-direction: column; gap: 4px; align-items: center; pointer-events: none; }
+.mp-toasts div { padding: 4px 12px; border-radius: 12px; background: rgba(10, 16, 26, 0.55); font-size: 13px; transition: opacity 0.6s; }
+.mp-toasts div.out { opacity: 0; }
+.mp-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.mp-name {
+  position: absolute; left: 0; top: 0; white-space: nowrap; display: flex; gap: 5px; align-items: center;
+  padding: 2px 8px; border-radius: 10px; background: rgba(8, 12, 20, 0.45); font-size: 12px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); transform-origin: 50% 100%; will-change: transform, opacity;
+}
+.mp-name b { font-size: 16px; color: #ffe9a8; }
+body.no-hud .mp-labels, body.no-hud .mp-hud, body.no-hud .mp-toasts { display: none; }
+#attribution a { color: inherit; pointer-events: auto; }
+/* look.js: the hint while the mouse is free, and the zoom / flight-speed notice */
+.look-hint, .look-toast { position: absolute; left: 50%; transform: translateX(-50%); padding: 4px 12px; border-radius: 12px; background: rgba(10, 16, 26, 0.5); font-size: 12px; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+.look-hint { bottom: 100px; }
+.look-toast { bottom: 132px; font-size: 13px; }
+.look-hint.show, .look-toast.show { opacity: 0.85; }
+body.no-hud .look-hint { display: none; }
