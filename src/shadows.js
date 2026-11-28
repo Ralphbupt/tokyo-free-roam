@@ -35,7 +35,9 @@ export class SunShadow {
     env.uShadowInfo.value.w = strength;
     // at night, under cloud or switched off nothing shows the map (sunShadow() in shaders.js does not even
     // read it): it is drawn again when something would
-    if (strength <= 0) {
+    // (but it is drawn once whatever the hour: a page opened at night would otherwise hand the city's
+    // shaders a depth texture nothing was ever drawn into, and a real graphics card then draws no building)
+    if (strength <= 0 && this.drawn) {
       this.stale = true;
       return;
     }
@@ -45,6 +47,7 @@ export class SunShadow {
     const sun = env.uSunDir.value, turned = !this.sun || this.sun.distanceToSquared(sun) > 1e-6;
     if (!this.stale && radius === this.radius && drift < radius * 0.2 && !turned) return;
     this.stale = false;
+    this.drawn = true;
     (this.sun ||= new THREE.Vector3()).copy(sun);
 
     this.radius = radius;

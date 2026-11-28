@@ -324,7 +324,7 @@ export function planSquares(city, street, colliders) {
           carry += 1.8;
           const a = at(px, pz);
           if (a.zone < 0 || a.occ || zones[a.zone].kind === 'towers') continue; // (round the towers the pavements stay open)
-          if (nearCrossing(px, pz) || !free(px, pz, 0.3)) continue;
+          if (nearCrossing(px, pz) || !free(px, pz, 0.3) || solid(px, pz, 0.2)) continue;
           add('bollard', px, 0, pz, 0);
           take(px, pz, 0.3);
           counts.bollards++;

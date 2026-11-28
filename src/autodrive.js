@@ -221,7 +221,7 @@ function shortest(graph, a, b, after) {
     for (const de of graph.nodes[u].out) {
       if (u === a.id && after && de.edge === after.edge) continue;
       // a small cost for turning, so the way keeps to the bigger streets and straight lines
-      const w = de.edge.len * (1 + 0.12 * de.edge.cls);
+      const w = de.edge.len * (1 + 0.12 * de.edge.cls) * (de.edge.tight ? 20 : 1); // (round tight streets: traffic.js)
       if (d + w < dist[de.to.id]) {
         dist[de.to.id] = d + w;
         via[de.to.id] = de;

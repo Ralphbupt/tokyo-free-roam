@@ -3,6 +3,7 @@
 // Coordinates in the output are metres in a local frame: +x east, +z south, origin at the bbox centre.
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { AREA } from './area.mjs';
 import { plantCity } from './plant-trees.mjs';
 import { prepareTowers, clearTowerFeet } from './towers.mjs';
@@ -10,6 +11,7 @@ import { buildRails, clearRailTrees } from './rails.mjs';
 import { placeSigns } from './signage.mjs';
 import { LANDMARKS as TOKYO_LANDMARKS, ZH_NAMES } from './landmarks.mjs';
 import { applyLod2 } from './lod2-city.mjs';
+import { fitRoads } from './road-fit.mjs';
 
 const { south, west, north, east } = AREA.bbox;
 const lat0 = (south + north) / 2;
@@ -904,6 +906,16 @@ for (let i = 0; i < trees.length; i += 3) treeKinds.push(kindAt.get(trees[i] + '
 // ---------- PLATEAU LOD2: the real shapes of the buildings that matter (tools/lod2.mjs, tools/lod2-city.mjs) ----------
 // Each replaces the outlines it stands on (they stay in buildings with l2 = 1: colliders, signs, minimap).
 const lod2 = await applyLod2({ area: AREA.key, buildings, landmarks: landmarks.map((l) => l.out), towers, outFile: AREA.cityFile.replace(/\.json$/, '.lod2.bin') });
+
+// ---------- streets fitted to the buildings (tools/road-fit.mjs) ----------
+// OSM's guessed widths (VEH above) put the PLATEAU walls on many carriageways: each stretch between
+// junctions is narrowed to the room its buildings leave, before anything is placed along the kerbs.
+{
+  const lod2Raw = existsSync(`${AREA.raw}/lod2.json`) ? JSON.parse(await readFile(`${AREA.raw}/lod2.json`, 'utf8')) : null;
+  const solids = buildings.filter((b) => (b.m || 0) < 2).map((b) => b.p).concat((lod2Raw?.buildings || []).map((L) => L.ft));
+  const fit = fitRoads(roads, solids);
+  console.log(`roads fitted to the buildings: ${fit.narrowed} of ${fit.stretches} stretches narrowed (${fit.floored} held at their class's narrowest), ${fit.roadsChanged} streets cut into ${fit.roadsOut} roads, ${fit.area} m² of carriageway given back; ${fit.crossed} segments whose centre line runs into a building (left as they are); ${fit.tight} stretches too tight for traffic`);
+}
 
 // ---------- signs ----------
 // Big screens, the vertical signboards on the facades, window signs and rooftop billboards, by the

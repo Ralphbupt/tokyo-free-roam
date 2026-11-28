@@ -1450,7 +1450,7 @@ export const FOOTPRINT = {
 // Every parked car, kerbside (parkCars in cars.js) and in the car parks (lots.cars, street-ground.js), as
 // the game, the bake and the Blender export all place them. Kerbside cars keep the Japanese rules: none
 // within 5 m of a junction or a crossing, none across another street's mouth (side streets, service lanes,
-// driveways), none on a piece of furniture; and no two neighbours of the same model and colour.
+// driveways), none on a piece of furniture or against a wall; and no two neighbours of the same model and colour.
 const CAR_SIZE = { sedan: [4.6, 1.85], suv: [4.8, 1.95], van: [5.3, 2.0], truck: [7.6, 2.4], bus: [12, 2.55] };
 export function parkedCars(city, graph, plan, lots) {
   if (plan._parked) return plan._parked;
@@ -1465,57 +1465,61 @@ export function parkedCars(city, graph, plan, lots) {
     if (!crossGrid.has(k)) crossGrid.set(k, []);
     crossGrid.get(k).push(sg);
   }
-  const kerb = parkCars(graph), out = [], lotSet = new Set(lots.cars);
-  for (const c of kerb.concat(lots.cars)) {
-    const [len, wid] = CAR_SIZE[c.type] || CAR_SIZE.sedan, half = len / 2;
+  // a building's wall within 0.3 m of the car (where OSM's street and PLATEAU's outlines disagree by more than
+  // tools/road-fit.mjs could narrow the street, and in car parks drawn over a building): no car there
+  const walls = (c, half, wid) => plan.colliders.hitBox(c.x, c.z, c.h, half + 0.3, wid / 2 + 0.3, 0, 2);
+  const kerb = parkCars(graph), lotSet = new Set(lots.cars);
+  // may car c stand where it is as a car of this type?
+  const fits = (c, type) => {
+    const [len, wid] = CAR_SIZE[type] || CAR_SIZE.sedan, half = len / 2;
     const sn = Math.sin(c.h), cs = Math.cos(c.h);
-    let ok = true;
     if (lotSet.has(c)) {
-      // a car park's car (or a taxi or bus at the station): off the street already; only furniture matters
-      for (let a = -1; a <= 1 && ok; a++)
-        for (let b = -1; b <= 1 && ok; b++)
+      // a car park's car (or a taxi or bus at the station): off the street already; only furniture and walls matter
+      for (let a = -1; a <= 1; a++)
+        for (let b = -1; b <= 1; b++)
           for (const [px, pz, r] of posts.m.get((Math.floor(c.x / 10) + a) * 65536 + Math.floor(c.z / 10) + b) || []) {
             const dx = px - c.x, dz = pz - c.z, along = dx * sn - dz * cs, side = dx * cs + dz * sn;
-            if (Math.abs(along) < half + r + 0.3 && Math.abs(side) < wid / 2 + r + 0.2) { ok = false; break; }
+            if (Math.abs(along) < half + r + 0.3 && Math.abs(side) < wid / 2 + r + 0.2) return false;
           }
-      if (ok) out.push(c);
-      continue;
+      return !walls(c, half, wid);
     }
-    if (boxes.some(([x, z, r]) => Math.hypot(x - c.x, z - c.z) < r + 5 + half)) continue;
+    if (boxes.some(([x, z, r]) => Math.hypot(x - c.x, z - c.z) < r + 5 + half)) return false;
     // the street it stands in is the vehicle road nearest its middle; any other carriageway or crossing within
     // reach of its ends (plus 5 m for a crossing) rules the spot out
     const own = roads.nearest(c.x, c.z, (sg) => sg.k === 0 && !sg.raised);
     for (const sg of roads.near(c.x, c.z)) {
       if (sg.raised || sg.k === 1 || (own && sg.ri === own.s.ri)) continue;
-      if (RoadIndex.dist(sg, c.x, c.z) < sg.hw + half + (sg.k === 2 ? 5 : 1)) { ok = false; break; }
+      if (RoadIndex.dist(sg, c.x, c.z) < sg.hw + half + (sg.k === 2 ? 5 : 1)) return false;
     }
-    if (!ok) continue;
     // (long crossings, whose middle lies further away than the grid cell reaches)
-    for (let a = -1; a <= 1 && ok; a++)
-      for (let b = -1; b <= 1 && ok; b++)
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++)
         for (const sg of crossGrid.get((Math.floor(c.x / 40) + a) * 65536 + Math.floor(c.z / 40) + b) || [])
-          if (RoadIndex.dist(sg, c.x, c.z) < sg.hw + 5 + half) { ok = false; break; }
+          if (RoadIndex.dist(sg, c.x, c.z) < sg.hw + 5 + half) return false;
     for (const t of [-half - 5, half + 5]) {
       const x = c.x + sn * t, z = c.z - cs * t;
-      if (roads.onCarriageway(x, z, 0, true) && roads.nearest(x, z, (sg) => sg.k === 2 && RoadIndex.dist(sg, x, z) < sg.hw)) ok = false;
+      if (roads.onCarriageway(x, z, 0, true) && roads.nearest(x, z, (sg) => sg.k === 2 && RoadIndex.dist(sg, x, z) < sg.hw)) return false;
     }
-    if (!ok) continue;
     // furniture under the car's footprint (a rectangle round it, with half a metre to spare)
-    for (let a = -1; a <= 1 && ok; a++)
-      for (let b = -1; b <= 1 && ok; b++)
+    for (let a = -1; a <= 1; a++)
+      for (let b = -1; b <= 1; b++)
         for (const [px, pz, r] of posts.m.get((Math.floor(c.x / 10) + a) * 65536 + Math.floor(c.z / 10) + b) || []) {
           const dx = px - c.x, dz = pz - c.z, along = dx * sn - dz * cs, side = dx * cs + dz * sn;
-          if (Math.abs(along) < half + r + 0.5 && Math.abs(side) < wid / 2 + r + 0.3) { ok = false; break; }
+          if (Math.abs(along) < half + r + 0.5 && Math.abs(side) < wid / 2 + r + 0.3) return false;
         }
-    if (ok) out.push(c);
-  }
-  // neighbours: the same model in the same colour twice running gets another colour (or, a third time, model)
-  const all = out;
+    return !walls(c, half, wid);
+  };
+  const all = kerb.concat(lots.cars).filter((c) => fits(c, c.type));
+  // neighbours: the same model in the same colour twice running gets another colour (or, a third time, model,
+  // if the other model fits there too: it may be longer or wider)
   for (let i = 1; i < all.length; i++) {
     const c = all[i], p = all[i - 1];
     if (Math.hypot(c.x - p.x, c.z - p.z) > 9 || c.type === 'bus') continue;
     const q = all[i - 2], close = q && Math.hypot(p.x - q.x, p.z - q.z) < 9;
-    if (c.type === p.type && close && q.type === p.type) c.type = c.type === 'van' ? 'sedan' : c.type === 'sedan' ? 'suv' : 'sedan';
+    if (c.type === p.type && close && q.type === p.type) {
+      const t = c.type === 'van' ? 'sedan' : c.type === 'sedan' ? 'suv' : 'sedan';
+      if (fits(c, t)) c.type = t;
+    }
     for (let k = 0; k < 6 && c.type === p.type && c.tint.join() === p.tint.join(); k++) c.tint = paintFor(c.type, hash2(c.x, c.z, 40 + k));
   }
   plan._parked = all;
