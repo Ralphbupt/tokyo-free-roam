@@ -20,7 +20,7 @@ SSH="ssh -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o Connec
 R=root@$HOST:/root/work/render
 EXPORT=${EXPORT:-export}
 $SSH root@$HOST "mkdir -p /root/work/render/tools/render /root/work/render/job"
-rsync -az -e "$SSH" tools/blender_scene.py tools/blender_facade.py tools/blender_street.py tools/blender_extras.py $R/tools/
+rsync -az -e "$SSH" tools/blender_scene.py tools/blender_facade.py tools/blender_street.py tools/blender_extras.py tools/assemble.mjs $R/tools/
 rsync -az -e "$SSH" tools/render/ $R/tools/render/
 rsync -az -e "$SSH" public/models/ $R/job/models/
 [ -f shots/tokyo/film.json ] && rsync -az -e "$SSH" shots/tokyo/film.json $R/job/film.json

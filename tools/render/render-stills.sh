@@ -4,7 +4,7 @@
 #   tools/render/render-stills.sh [输出目录，默认 out/stills] [-- 其他 blender_scene.py 参数]
 #   W=1280 H=720 SAMPLES=64 tools/render/render-stills.sh out/quick      先出小图快速看
 #   ONLY="02-shibuya-scramble-descent" tools/render/render-stills.sh ...  只渲某几个
-#   FRAME=first|middle|last                                               取哪一帧（默认 middle）
+#   FRAME=first|middle|last|<帧号>                                         取哪一帧（默认 middle；给帧号时只对 ONLY 里的镜头有意义，文件名带 -f<帧号>）
 #
 # 镜头清单来自 tools/render/shotlist.py（有 job/film.json 就按剪辑表，否则 job/*/shots/ 里的全部）。
 # 每个镜头一个 Blender 进程；结果 <输出目录>/<镜头>.png，再转一份 .jpg（92%）方便拉回本机看。
@@ -18,11 +18,12 @@ mkdir -p "$OUT"
 python3 "$HERE/shotlist.py" job > "$OUT/shots.tsv" || exit 1
 while IFS=$'\t' read -r area shot first end fps night name <&3; do
   if [ -n "${ONLY:-}" ] && ! echo " $ONLY " | grep -q " $name "; then continue; fi
-  case $FRAME in first) f=$first;; last) f=$((end - 1));; *) f=$(((first + end) / 2));; esac
-  dir="$OUT/.frames-$name"; mkdir -p "$dir"; rm -f "$dir"/*
+  tag=$name
+  case $FRAME in first) f=$first;; last) f=$((end - 1));; middle) f=$(((first + end) / 2));; *) f=$FRAME; tag="$name-f$FRAME";; esac
+  dir="$OUT/.frames-$tag"; mkdir -p "$dir"; rm -f "$dir"/*
   peak=0
   "$BLENDER" -b --python "$HERE/../blender_scene.py" -- --root "job/$area" --shot "$shot" --frames "$f:$((f + 1)):1" \
-      --out-dir "$dir" --width "$W" --height "$H" --samples "$SAMPLES" --timing "$OUT/timing.jsonl" "$@" < /dev/null > "$OUT/$name.log" 2>&1 &
+      --out-dir "$dir" --width "$W" --height "$H" --samples "$SAMPLES" --timing "$OUT/timing.jsonl" "$@" < /dev/null > "$OUT/$tag.log" 2>&1 &
   pid=$!
   while kill -0 $pid 2>/dev/null; do
     used=$(nvidia-smi </dev/null --query-gpu=memory.used --format=csv,noheader,nounits | sort -n | tail -1)
@@ -32,11 +33,11 @@ while IFS=$'\t' read -r area shot first end fps night name <&3; do
   wait $pid; code=$?
   img=$(ls "$dir"/0*.* 2>/dev/null | head -1)
   if [ -n "$img" ]; then
-    mv "$img" "$OUT/$name.${img##*.}"
-    ffmpeg -loglevel error -y -i "$OUT/$name.${img##*.}" -q:v 2 "$OUT/$name.jpg"
+    mv "$img" "$OUT/$tag.${img##*.}"
+    ffmpeg -nostdin -loglevel error -y -i "$OUT/$tag.${img##*.}" -q:v 2 "$OUT/$tag.jpg"
   fi
   rmdir "$dir" 2>/dev/null
   t=$(tail -1 "$OUT/timing.jsonl" 2>/dev/null)
-  printf "%s\t%sx%s\t%s\tframe %s\t%s\tpeak %s MiB\texit=%s\n" "$name" "$W" "$H" "$SAMPLES" "$f" "$t" "$peak" "$code" | tee -a "$OUT/timing.tsv"
-  [ $code -ne 0 ] && grep -a -A6 Traceback "$OUT/$name.log" | tail -8
+  printf "%s\t%sx%s\t%s\tframe %s\t%s\tpeak %s MiB\texit=%s\n" "$tag" "$W" "$H" "$SAMPLES" "$f" "$t" "$peak" "$code" | tee -a "$OUT/timing.tsv"
+  [ $code -ne 0 ] && grep -a -A6 Traceback "$OUT/$tag.log" | tail -8
 done 3< "$OUT/shots.tsv"

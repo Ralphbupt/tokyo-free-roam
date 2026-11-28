@@ -37,11 +37,6 @@ ap.add_argument("--download-price", type=float, default=0.0, help="dollars per G
 a = ap.parse_args()
 
 day_s, night_s = a.day, a.night
-if a.timing and os.path.exists(a.timing):
-    rows = [json.loads(l) for l in open(a.timing) if l.strip()]
-    d = [r["render_s"] for r in rows if r.get("render_s") and not r.get("night")]
-    if d and day_s is None:
-        day_s = statistics.median(d)
 # measured 2026-11-27 on an RTX 5090 at 2560x1440, 256 samples, film v4 (13 clips): day 5.8-7.3 s, dusk 5.4-5.8 s,
 # night 6.4-12.3 s (Kabukicho street the slowest). The street-level detail (street_* meshes, trains) came
 # after that measurement: +15 % until measured again.
@@ -55,21 +50,32 @@ if a.frames is None:
         out = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
         for line in out.splitlines():
             area, shot, first, end, fps, night, name = line.split("\t")
-            clips.append((name, int(end) - int(first), night not in ("0", "False", "0.0")))
+            clips.append((name, int(end) - int(first), night not in ("0", "False", "0.0"), shot))
     except Exception as e:
         sys.exit("no shot list (%s): give --frames" % e)
-    frames = sum(n for _, n, _ in clips)
-    seconds = sum(n * (night_s if nt else day_s) for _, n, nt in clips)
+    frames = sum(c[1] for c in clips)
+    # measured per shot (timing.jsonl rows carry the shot's name), where there are measurements
+    per_shot = {}
+    if a.timing and os.path.exists(a.timing):
+        for r in (json.loads(l) for l in open(a.timing) if l.strip()):
+            if r.get("shot") and r.get("render_s") and r.get("width", 0) >= 2560:
+                per_shot.setdefault(r["shot"], []).append(r["render_s"])
+    def secs(nt, path):
+        name = json.loads(open(path).readline().split(',"frame":[')[0] + "}").get("name", "") if per_shot else ""
+        return statistics.median(per_shot[name]) if name in per_shot else (night_s if nt else day_s)
+    clips = [(name, n, nt, secs(nt, path)) for name, n, nt, path in clips]
+    seconds = sum(n * sf for _, n, _, sf in clips)
 else:
     frames = a.frames
     seconds = frames * (day_s + night_s) / 2
-    clips = [("all", frames, False)]
+    clips = [("all", frames, False, (day_s + night_s) / 2)]
 
+# a clip is split over the cards, each part building its own scene
 render_h = seconds * (1 + a.retake) / a.gpus / 3600 + len(clips) * a.build / 3600
 total_h = render_h + a.overhead
 money = total_h * a.price + a.download_gb * a.download_price
-print("frames %d in %d clips; %.1f s/frame day, %.1f s/frame night; %d GPU(s)" % (frames, len(clips), day_s, night_s, a.gpus))
-for name, n, nt in clips:
-    print("  %-38s %5d frames  %5.1f min" % (name, n, n * (night_s if nt else day_s) / 60 / a.gpus))
+print("frames %d in %d clips; s/frame measured per shot where --timing has it (else %.1f day / %.1f night); %d GPU(s)" % (frames, len(clips), day_s, night_s, a.gpus))
+for name, n, nt, sf in clips:
+    print("  %-38s %5d frames  %5.1f s/frame  %5.1f min" % (name, n, sf, n * sf / 60 / a.gpus))
 print("render %.2f h (incl. %.0f%% retakes) + %.2f h overhead = %.2f h" % (render_h, a.retake * 100, a.overhead, total_h))
 print("cost at $%.2f/h: $%.2f%s" % (a.price, money, " (incl. download)" if a.download_price else ""))

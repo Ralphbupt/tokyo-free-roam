@@ -5,6 +5,7 @@
 #   tools/render/render-film.sh [输出目录，默认 out/film] [-- 其他 blender_scene.py 参数]
 #   W=2560 H=1440 SAMPLES=256    默认值；改小可以先出一版低清整片
 #   ONLY="02-shibuya-scramble-descent"   只渲某几个镜头
+#   ONLY=13-tower-finale RANGE=425:500    只渲某个镜头的一段（测试用）
 #   touch PAUSE                  当前帧渲完后暂停（删掉 PAUSE 继续）；Ctrl-C / kill 也行，已渲的帧都保留
 #
 # 每个镜头（多卡时：每个镜头的每一段）是一个 Blender 进程，场景只搭一次，逐帧渲（blender_scene.py 的 --shot
@@ -17,6 +18,10 @@ OUT=${1:-out/film}; shift || true
 W=${W:-2560}; H=${H:-1440}; SAMPLES=${SAMPLES:-256}
 mkdir -p "$OUT/logs"
 python3 "$HERE/shotlist.py" job > "$OUT/shots.tsv" || exit 1
+# RANGE=first:end (with ONLY = one clip): only these frames of it, for a test (e.g. RANGE=425:500)
+if [ -n "${RANGE:-}" ]; then
+  awk -F'\t' -v OFS='\t' -v r="$RANGE" 'BEGIN { split(r, a, ":") } { $3 = a[1]; $4 = a[2]; print }' "$OUT/shots.tsv" > "$OUT/shots.tmp" && mv "$OUT/shots.tmp" "$OUT/shots.tsv"
+fi
 GPUS=$(nvidia-smi -L 2>/dev/null | wc -l); [ "$GPUS" -ge 1 ] || GPUS=1
 say() { echo "$(date '+%m-%d %H:%M:%S') $*" | tee -a "$OUT/progress.log"; }
 

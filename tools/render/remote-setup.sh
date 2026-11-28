@@ -21,7 +21,8 @@ echo "== 系统库（Blender 无界面也要 X11/GL 的几个库）和 ffmpeg"
 export DEBIAN_FRONTEND=noninteractive
 need=""
 for p in libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libglu1-mesa \
-         libxext6 libx11-6 libxkbcommon-x11-0 libwayland-client0 libdbus-1-3 xz-utils ffmpeg python3 rsync tmux bc; do
+         libxext6 libx11-6 libxkbcommon-x11-0 libwayland-client0 libdbus-1-3 xz-utils ffmpeg python3 rsync tmux bc \
+         nodejs fonts-noto-cjk; do   # (node + a CJK font: tools/assemble.mjs, the film's title)
   dpkg -s "$p" >/dev/null 2>&1 || need="$need $p"
 done
 if [ -n "$need" ]; then

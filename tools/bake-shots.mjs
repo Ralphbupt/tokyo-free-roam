@@ -3,6 +3,10 @@
 //   node tools/bake-shots.mjs <shots.json> [more shots files...] [--out folder] [--fps 60] [--seed 1]
 //   node tools/bake-shots.mjs --film shots/tokyo/film.json        (every district file the film uses, at its fps)
 //
+// With --film, a clip's optional "traffic" (a number, default 1) sets the density of that shot's moving cars
+// (src/traffic.js `density`: 1 is the game's 130 cars within 420 m, at most 420 cars), e.g. 3 for busy night
+// streets. It only changes which cars there are, never the camera.
+//
 // A shots file belongs to one district: its "area" field (as tools/make-shots.mjs writes it), else the
 // AREA environment variable, else Shibuya. Each file's shots go to export/<area>/shots/NN-<name>.json
 // (--out overrides that, for a single file only).
@@ -44,7 +48,7 @@ const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
 //   p: Int16 x, y, z in units of 0.2 m;  c: Uint8 r, g, b = round(sqrt(v / 8) * 255), v = colour times
 //   brightness (0..8, display-referred like the game: 1 is a white the picture shows as white);  s: Uint8 radius
 //   = round(sqrt(m / 200) * 255) metres.  fwLights: up to 8 lights, [x, y, z, reach, r, g, b] each.
-const FIREWORK_CAP = 6000;
+const FIREWORK_CAP = Number(process.env.FIREWORK_CAP) || 6000; // (FIREWORK_CAP=20000 for Blender: more sparks, fewer stand-ins)
 const b64 = (typed) => Buffer.from(typed.buffer, typed.byteOffset, typed.byteLength).toString('base64');
 function packFireworks(points, n) {
   const p = new Int16Array(n * 3), c = new Uint8Array(n * 3), s = new Uint8Array(n);
@@ -338,9 +342,11 @@ async function main() {
     },
   });
   let files = positionals, fpsText = values.fps;
+  const density = {}; // "<area>/<shot>" -> traffic density, from the cut's clips
   if (values.film) {
     // the film's order lists clips by district file; each file is baked once, whole
     const film = await readJSON(values.film);
+    for (const clip of film.clips) if (Number.isFinite(clip.traffic) && clip.traffic > 0) density[`${clip.area}/${clip.shot}`] = clip.traffic;
     files = [...new Set(film.clips.map((clip) => clip.shots).filter(Boolean))].map(String);
     if (!files.length) throw new Error(`${values.film}: no clip names a shots file`);
     fpsText ??= String(film.fps || 60);
@@ -355,10 +361,10 @@ async function main() {
     throw new Error('--fps must be a positive frame rate');
   }
   if (!values.seed.trim() || !Number.isSafeInteger(seed)) throw new Error('--seed must be an integer');
-  for (const file of files) await bakeFile(file, { fps, seed, out: values.out });
+  for (const file of files) await bakeFile(file, { fps, seed, out: values.out, density });
 }
 
-async function bakeFile(file, { fps, seed, out }) {
+async function bakeFile(file, { fps, seed, out, density = {} }) {
   const data = await readJSON(file);
   const area = data?.area || process.env.AREA || 'shibuya';
   if (!AREAS[area]) throw new Error(`${file}: unknown area "${area}". Known: ${Object.keys(AREAS).join(', ')}`);
@@ -461,6 +467,10 @@ async function bakeFile(file, { fps, seed, out }) {
       continue;
     }
     const traffic = new ShotTraffic(new RoadGraph(city.roads));
+    if (density[`${area}/${name}`]) {
+      traffic.density = density[`${area}/${name}`];
+      meta.traffic = traffic.density;
+    }
     const peds = new Pedestrians(city.roads, { count: PED_COUNT, radius: PED_RADIUS, kinds: peopleKinds.length });
     try {
       await pipeline(

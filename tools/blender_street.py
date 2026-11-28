@@ -437,6 +437,7 @@ def screen_material(obj, clock_of, screen_glow, screen_day):
         img = bpy.data.images.get("screen atlas") or bpy.data.images.load(path)
         img.name = "screen atlas"
         pu, pv = uv("UVMap")
+        pv = 1.0 - pv  # (TEXCOORD_0 here is a picture coordinate, written with glTF's flip: v up the face is 1 - it)
         w, h = uv("UVMap.002")
         seed, _ = uv("UVMap.003")
         shape = w / mx(h, 0.1)
@@ -478,3 +479,87 @@ def screen_material(obj, clock_of, screen_glow, screen_day):
     obj.data.materials.clear()
     obj.data.materials.append(mat)
     return mat
+
+
+# ------------------------------------------------------------------ Ginza's lit flagship facades (signs_facades)
+def facades_material(obj):
+    """signs_facades (src/signs.js facade()): TEXCOORD_0 = the face's (u, v) 0..1; TEXCOORD_1 = (house + seed,
+    round(w x 10) x 10000 + round(h x 10)). One of five skins per house (vertical fins, a dot screen, a lattice,
+    banded glass with mullions, frosted columns), lit warm from behind at night, brightest low and in the
+    middle; by day pale glass. The house's name plate (signs-s.png y 1896 + 76 x floor(house / 4)) near the top.
+    Simplified: the strip over the door is left out."""
+    mat, nt, bsdf = new_material(obj.name)
+    layer_of(obj)
+    night = ARGS.night
+    u, v = uv("UVMap")
+    v = 1.0 - v  # (picture coordinate, flipped for glTF by export-blender.mjs: v up the face)
+    hs, wh = uv("UVMap.001")
+    brand = floor(hs)
+    seed = fract(hs)
+    w = floor(wh / 10000.0) / 10.0
+    h = F.mod(wh, 10000.0) / 10.0
+    mx_, my_ = u * w, v * h
+    px = pixel()
+    pat = F.mod(brand * 2.0 + floor(fract(seed * 3.1) * 2.0), 5.0)
+    ct = fract(seed * 3.77 + brand * 0.21)
+    # (the game's tints are display values: linearised, or every facade glows the same near-white)
+    tint = cmix(ct < 0.92, lin((0.74, 0.96, 0.92)), lin((1.0, 0.74, 0.64)))
+    tint = cmix(ct < 0.84, tint, lin((0.86, 0.93, 1.0)))
+    tint = cmix(ct < 0.6, tint, lin((1.0, 0.9, 0.72)))
+    tint = cmix(ct < 0.34, tint, lin((1.0, 0.8, 0.58)))
+    # the five skins
+    f0 = absf(fract(mx_ / 0.9) - 0.5) * 2.0
+    p0 = 0.4 + 0.9 * smooth(0.72, 0.95, f0)
+    qx, qy = fract(mx_ / 0.36) - 0.5, fract(my_ / 0.36) - 0.5
+    r = 0.12 + 0.26 * noise2(mx_ * 0.09 + seed * 9.0, my_ * 0.05 + seed * 9.0)
+    p1 = 0.15 + 1.0 * (1.0 - smooth(r - 0.05, r + 0.03, op("SQRT", qx * qx + qy * qy)))
+    ax, ay = mx_ / 1.2, my_ * 0.62 / 1.2
+    p2 = 0.3 + 0.85 * mx(smooth(0.36, 0.47, absf(fract(ax + ay) - 0.5)), smooth(0.36, 0.47, absf(fract(ax - ay) - 0.5)))
+    bnd = fract(my_ / 1.5)
+    mull = smooth(0.0, 0.06, absf(fract(mx_ / 2.4) - 0.5) * 2.4 - 0.04)
+    p3 = mix(0.35, 1.05, smooth(0.05, 0.35, bnd) * (1.0 - smooth(0.7, 0.98, bnd))) * mix(0.25, 1.0, mull)
+    col_i = floor(mx_ / 2.2)
+    f4 = absf(fract(mx_ / 2.2) - 0.5) * 2.0
+    p4 = (0.55 + 0.6 * hash2(col_i, seed * 17.0)) * (1.0 - 0.55 * smooth(0.82, 0.98, f4)) * (0.85 + 0.3 * smooth(0.0, 1.0, fract(my_ / 9.0 + hash2(col_i, 3.0))))
+    p = mix(mix(mix(mix(p4, p3, pat < 3.5), p2, pat < 2.5), p1, pat < 1.5), p0, pat < 0.5)
+    avg = mix(mix(mix(mix(0.72, 0.6, pat < 3.5), 0.58, pat < 2.5), 0.48, pat < 1.5), 0.55, pat < 0.5)
+    p = mix(avg, p, clamp01(1.6 - px * 5.0))
+    # the building behind the skin: floor slabs every 4 m and mullions every 1.8 m show as dark lines, so a
+    # facade reads as a lit shop front rather than a blank light panel
+    floor_line = 1.0 - smooth(0.0, 0.06, absf(fract(my_ / 4.0) - 0.5) - 0.44)
+    mullion = 1.0 - smooth(0.0, 0.04, absf(fract(mx_ / 1.8) - 0.5) - 0.46)
+    p = p * (1.0 - 0.65 * mx(floor_line, mullion) * clamp01(1.4 - px * 6.0))
+    vv = my_ / mx(h, 1.0)
+    core = op("EXPONENT", -1.0 * ((u - 0.5) * 2.0) * ((u - 0.5) * 2.0) - ((vv - 0.22) * 2.4) * ((vv - 0.22) * 2.4))
+    grad = mix(1.0, 0.3, smooth(0.0, 1.0, vv))
+    edge = smooth(0.0, 0.7, mx_) * smooth(0.0, 0.7, w - mx_) * smooth(0.0, 0.5, h - my_)
+    glow = cscale(tint, p * (0.5 * grad + 0.75 * core) * mix(0.35, 1.0, edge))
+    day = cmix(p * 0.75, lin((0.56, 0.56, 0.54)), lin((0.8, 0.79, 0.76)))
+    # the name plate near the top, centred
+    plate = None
+    path = os.path.join(ROOT, (DATA.get("signs") or {}).get("atlases", {}).get("screens", "signs/signs-s.png"))
+    if os.path.exists(path):
+        img = bpy.data.images.get("screen atlas") or bpy.data.images.load(path)
+        img.name = "screen atlas"
+        pw = mn(mx(w * 0.42, 3.5), 9.0)
+        ph = pw * (76.0 / 384.0)
+        sx = (mx_ - (w - pw) * 0.5) / pw
+        sy = (my_ - (h - ph - 1.4)) / ph
+        inside = (sx > 0.0) * (sx < 1.0) * (sy > 0.0) * (sy < 1.0)
+        at = nt.nodes.new("ShaderNodeCombineXYZ")
+        put(at.inputs[0], (F.mod(brand, 4.0) * 384.0 + 1.0 + clamp01(sx) * 382.0) / 2048.0)
+        put(at.inputs[1], (2048.0 - (1896.0 + floor(brand / 4.0) * 76.0 + 75.0) + clamp01(sy) * 74.0) / 2048.0)
+        logo = texture(img, at.outputs[0], "Linear")
+        day = cmix(inside, day, logo)
+        glow = cmix(inside, glow, cscale(logo, 1.05))
+    put(bsdf.inputs["Base Color"], day)
+    bsdf.inputs["Roughness"].default_value = 0.2
+    put(bsdf.inputs["Emission Color"], glow)
+    put(bsdf.inputs["Emission Strength"], ARGS.sign_glow * FACADE_GLOW * night)
+    mat.cycles.emission_sampling = "FRONT" if night > 0 else "NONE"
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+    return mat
+
+
+FACADE_GLOW = 0.9  # (the game's facade glow per sign is not exported; this stands in for it)
