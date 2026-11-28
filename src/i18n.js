@@ -24,8 +24,8 @@ export const LANG_NAMES = { zh: '中文', ja: '日本語', en: 'English' };
 const S = {
   // ---- the app
   'app.title': ['东京漫游', '東京さんぽ', 'Tokyo Free Roam'],
-  'brand.sub0': ['PLATEAU 实测楼体 · OSM 路网', 'PLATEAU 実測の建物 · OSM の道路', 'PLATEAU buildings · OSM roads'],
-  'brand.sub': ['{area} · PLATEAU 实测楼体 · OSM 路网', '{area} · PLATEAU 実測の建物 · OSM の道路', '{area} · PLATEAU buildings · OSM roads'],
+  'brand.sub0': ['', '', ''],
+  'brand.sub': ['{area}', '{area}', '{area}'],
   counts: ['{b} 栋楼 · {r} 段路 · {t} 棵树 · {c} 辆停着的车', '建物 {b} · 道路 {r} 区間 · 木 {t} 本 · 駐車 {c} 台', '{b} buildings · {r} road segments · {t} trees · {c} parked cars'],
   // ---- districts
   'd.shibuya': ['涩谷', '渋谷', 'Shibuya'],
@@ -51,7 +51,8 @@ const S = {
   'start.touch': ['开车、步行和飞行需要键盘和鼠标。在手机和平板上是观光模式：坐上一辆自动驾驶的车逛街，拖动画面四处看，也可以切到空中俯瞰。', 'ドライブ・散歩・飛行にはキーボードとマウスが必要です。スマホやタブレットでは観光モードになります。自動運転の車で街をめぐり、ドラッグで見回し、空からの眺めにも切り替えられます。', 'Driving, walking and flying need a keyboard and mouse. On phones and tablets you get Tour mode: ride a self-driving car around the district, drag to look around, or switch to a view from the air.'],
   'ready.tour': ['点击开始观光', 'タップで観光スタート', 'Tap to start the tour'],
   'start.nick.offline': ['昵称（单机）', 'ニックネーム（オフライン）', 'Nickname (offline)'],
-  'start.colour': ['提灯的颜色', '提灯の色', 'Lantern colour'],
+  'start.colour': ['你的颜色：名字和形象用它', 'あなたの色（名前とアバター）', 'Your colour, for your name and avatar'],
+  'start.colour.label': ['颜色', '色', 'Colour'],
   'nick.default': ['旅人', '旅人', 'Traveler'],
   'start.settings': ['设置', '設定', 'Settings'],
   'start.warn': ['这里需要键盘和鼠标（或触控板）来操作。手机和平板可以打开看看，但还不能移动；画面也会降低精度。', '操作にはキーボードとマウス（またはトラックパッド）が必要です。スマホやタブレットでは見るだけで、まだ動けません。画質も下がります。', 'This needs a keyboard and a mouse (or trackpad). Phones and tablets can look, but cannot move yet, and the picture is simplified.'],
