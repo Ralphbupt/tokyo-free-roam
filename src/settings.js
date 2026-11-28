@@ -22,7 +22,7 @@ import { gpuClass } from './perf.js';
 import { avatarPicker, AVATAR_STRINGS } from './avatars.js';
 import { lang as i18nLang, setLang, setLangHandler, urlLang, onLang, t as T } from './i18n.js';
 
-const VERSION = 3; // 2: separate horizontal / vertical sensitivity, camera options (look.js); 3: the language is chosen from the browser
+const VERSION = 4; // 2: separate horizontal / vertical sensitivity, camera options (look.js); 3: the language is chosen from the browser; 4: 60 frames a second unless asked otherwise
 const KEY = 'tokyo-roam.settings';
 
 // ---------------------------------------------------------------- strings
@@ -126,7 +126,7 @@ function defaults() {
       bind: {}, sensX: 1, sensY: 1, driveSens: 1, invertY: false, smooth: 0, fovScale: true, trackpadBoost: 1.6,
       arrowLook: false, boostToggle: false, padSens: 1, padDead: 0.15, autoCentre: true, centreDelay: 2, flyPitchMove: false,
     },
-    graphics: { preset, ...GRAPHICS[preset], fov: 70, fpsCap: 0, showFps: true },
+    graphics: { preset, ...GRAPHICS[preset], fov: 70, fpsCap: 60, showFps: true },
     audio: { master: 1, muteUnfocused: true },
     game: { units: 'kmh', sharedTime: true, names: true, labels: true, festival: true, nameReach: 600, hud: true, shake: 1, timeMode: 'real', timeSpeed: 1, weather: 'real', clock: true }, // shake: camera shake on impacts, 0..1; timeMode…clock: the sky (sky.js, via main.js)
   };
@@ -144,6 +144,8 @@ function merge(base, saved) {
   delete out.controls.sens;
   // before version 3 the language was always the default 中文: choose it again from the browser
   if ((saved.v || 1) < 3) out.lang = base.lang;
+  // before version 4 the frame rate had no cap (120 a second on a fast screen, fans at full): 60 unless one was chosen
+  if ((saved.v || 1) < 4 && !out.graphics.fpsCap) out.graphics.fpsCap = 60;
   out.v = VERSION;
   return out;
 }
