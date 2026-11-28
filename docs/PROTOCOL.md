@@ -20,9 +20,10 @@ The HTTP API base is the room URL with `ws`→`http` and the trailing `/ws` remo
 | Path | |
 | --- | --- |
 | `GET /health` | optional: liveness for monitoring. |
-| `GET /api/status` | `{ multiplayer: bool, areas: [..], auth: { google: "<public OAuth client id or empty>", mock: bool } }`. `multiplayer:false` = kill switch: the client stays offline without opening a socket. CORS-enabled. |
+| `GET /api/status` | `{ multiplayer: bool, areas: [..], auth: { google: "<public OAuth client id or empty>", mock: bool }, requireAuth: bool, feedback: bool }`. `multiplayer:false` = kill switch: the client stays offline without opening a socket. `requireAuth:true` = only signed-in players may join rooms: a client without a session stays solo (and says why) instead of connecting. `feedback`: whether `POST /api/feedback` is available. CORS-enabled. |
 | `GET /ws?area=<district>&shard=<0..15>` | WebSocket upgrade into one room. Districts: `shibuya shinjuku tower marunouchi asakusa`. |
 | `POST /auth/google`, `POST /auth/refresh`, `GET/PUT/DELETE /me`, `GET /nick?name=` | optional accounts (below). |
+| `POST /api/feedback` | optional: a player's feedback (below). |
 
 ## Room messages
 
@@ -52,10 +53,11 @@ Text frames are JSON control messages; binary frames are poses. All numbers in b
 | `{"t":"world","serverTime","timeMode","weather","by"}` | what the room shares besides players: the server's clock (ms), the time of day, and the weather (an object from the server's weather fetcher, or `null`; servers fetch it, browsers never call a weather API). Sent in the welcome (`world`) and whenever it changes; `busy:1` = a time request refused (too soon). The light show and fireworks set `night`. |
 | `{"t":"ev",…,"from":id}` | an event relayed (validated) to everyone, sender included. |
 | `{"t":"full"}` then close 4001 | room full: try `shard+1`. |
+| `{"t":"denied","why":"signin"}` then close 4006 (`CLOSE_SIGNIN`) | the server requires sign-in and the `hello` had no valid session `token`. Clients stay solo and do not retry until the player signs in. |
 
 A server that is about to restart sends `{"t":"bye","reason":"restart"}` and closes with 1012; clients reconnect after a random 1–4 s.
 
-Close codes: 1012 restarting · 4001 full · 4002 timeout (silent 45 s) · 4003 too many bad messages · 4004 idle (not moved for 15 min; the client reconnects when the player moves) · 4005 protocol version changed (reload) · 1009 message too big.
+Close codes: 1012 restarting · 4001 full · 4002 timeout (silent 45 s) · 4003 too many bad messages · 4004 idle (not moved for 15 min; the client reconnects when the player moves) · 4005 protocol version changed (reload) · 4006 sign-in required (do not retry without a session) · 1009 message too big.
 
 ### POSE (client → server), 28 bytes
 
@@ -93,3 +95,10 @@ Everything below is the server's job; the client does not rely on any of it bein
 
 `POST /auth/google {credential}` takes a Google Identity Services ID token. The server verifies its RS256 signature against Google's published keys, `aud` = its OAuth client id, `iss` = accounts.google.com, `exp`; then answers `{ token, exp, profile: { nick, settings, created } }`. The token is the server's own (HMAC-signed, 24 h, refreshable with `POST /auth/refresh` while in use, up to 30 days) and is sent as `Authorization: Bearer …` and in the room `hello`.
 `GET /me` → profile; `PUT /me {nick?, settings?}` (settings ≤ 8 KB; a changed nick returns a new `session`); `GET /nick?name=` → `{ok, reason}` (`short | reserved | refused | taken`); `DELETE /me` removes the account.
+
+## Feedback (optional)
+
+`POST /api/feedback` with a JSON body (≤ 8 KB, `content-type: application/json`, no credentials, from an allowed Origin):
+`{ category: "bug"|"idea"|"other", text: "≤ 1000 characters", contact?: "≤ 100 characters", meta: { area, pos: [x,y,z], mode: "walk"|"drive"|"fly", tour?, preset, scale, fps, gpu: "discrete"|"integrated"|"software"|"unknown", vw, vh, dpr, ua, lang, build, online, errors: [≤ 5 strings of ≤ 200] } }`.
+Answers `{ok:true}`; 400 (invalid field), 403 (origin), 413 (too big), 429 (per address 5 an hour / 20 a day, or 500 a day overall), 503 (not available). Unknown `meta` fields are dropped; control characters are stripped. There is no endpoint to read feedback back.
+

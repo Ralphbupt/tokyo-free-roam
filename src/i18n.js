@@ -6,6 +6,7 @@
 //   lang()              'zh' | 'ja' | 'en'
 //   setLang(l)          switch now (no reload): sets <html lang>, tells every onLang listener
 //   onLang(fn)          fn(lang) on every switch (not called at once)
+//   tx(el, fn, prop)    keep el[prop] = fn() in the current language;  retext(): say them all again now
 //   requestLang(l)      what a language button calls: settings.js stores it (and calls setLang)
 //   detectLang()        ?lang=, else the browser's languages: zh* -> zh, ja* -> ja, else en
 //   placeName(p) / placeSub(p)   a place (city.places) in the chosen language, and its second line
@@ -41,7 +42,14 @@ const S = {
   'start.pick.online': ['选一个区。和同一个区里的其他人一起开车、步行或飞行。', 'エリアを選んでください。同じエリアの人と一緒に、ドライブ・散歩・飛行ができます。', 'Pick a district. Drive, walk or fly there with everyone else in it.'],
   'start.pick.offline': ['选一个区开始。可以开车、步行或飞行。', 'エリアを選んでスタート。ドライブ・散歩・飛行ができます。', 'Pick a district to start. Drive, walk or fly.'],
   'start.size': ['约 {mb} MB 下载', '約 {mb} MB', 'about {mb} MB'],
+  'start.pick.solo': ['选一个区开始，先一个人玩。登录后可以和同一个区里的其他人一起开车、步行或飞行。', 'エリアを選んでスタート。まずは一人で遊べます。ログインすると、同じエリアの人と一緒にドライブ・散歩・飛行ができます。', 'Pick a district and start on your own. Sign in to drive, walk or fly with everyone else in it.'],
   'start.nick': ['昵称', 'ニックネーム', 'Nickname'],
+  'start.nick.solo': ['昵称（单机 · 登录后联机）', 'ニックネーム（オフライン · ログインでオンライン）', 'Nickname (alone · sign in to play online)'],
+  'start.nick.account': ['昵称（账号）', 'ニックネーム（アカウント）', 'Nickname (account)'],
+  'start.signin': ['登录', 'ログイン', 'Sign in'],
+  'start.feedback': ['反馈', 'フィードバック', 'Feedback'],
+  'start.touch': ['开车、步行和飞行需要键盘和鼠标。在手机和平板上是观光模式：坐上一辆自动驾驶的车逛街，拖动画面四处看，也可以切到空中俯瞰。', 'ドライブ・散歩・飛行にはキーボードとマウスが必要です。スマホやタブレットでは観光モードになります。自動運転の車で街をめぐり、ドラッグで見回し、空からの眺めにも切り替えられます。', 'Driving, walking and flying need a keyboard and mouse. On phones and tablets you get Tour mode: ride a self-driving car around the district, drag to look around, or switch to a view from the air.'],
+  'ready.tour': ['点击开始观光', 'タップで観光スタート', 'Tap to start the tour'],
   'start.nick.offline': ['昵称（单机）', 'ニックネーム（オフライン）', 'Nickname (offline)'],
   'start.colour': ['提灯的颜色', '提灯の色', 'Lantern colour'],
   'nick.default': ['旅人', '旅人', 'Traveler'],
@@ -70,6 +78,46 @@ const S = {
   'ready.enter': ['或按 {k} 直接上车开', '{k} ですぐにドライブ', 'or press {k} to start in a car'],
   'pause.title': ['已暂停', '一時停止中', 'Paused'],
   'pause.click': ['点击画面继续', 'クリックで再開', 'Click to continue'],
+  'pause.resume': ['继续', '再開', 'Resume'],
+  'pause.settings': ['设置', '設定', 'Settings'],
+  'pause.feedback': ['反馈', 'フィードバック', 'Feedback'],
+  'pause.district': ['切换区域', 'エリアを変える', 'Change district'],
+  'pause.account': ['账号', 'アカウント', 'Account'],
+  'pause.signin': ['登录 · 联机', 'ログイン · オンライン', 'Sign in · play online'],
+  'pause.hint': ['Esc 或点击菜单外继续', 'Esc かメニューの外をクリックで再開', 'Esc or click outside to resume'],
+  // ---- feedback (src/feedback.js)
+  'fb.title': ['反馈', 'フィードバック', 'Feedback'],
+  'fb.intro': ['哪里不对，或者你希望有什么，都可以告诉我们。', 'おかしなところや、ほしい機能を教えてください。', 'Tell us what went wrong, or what you would like to see.'],
+  'fb.cat': ['类型', '種類', 'Type'],
+  'fb.bug': ['问题', '不具合', 'Bug'],
+  'fb.idea': ['建议', '提案', 'Idea'],
+  'fb.other': ['其他', 'その他', 'Other'],
+  'fb.text': ['内容', '内容', 'Message'],
+  'fb.ph': ['发生了什么？你本来希望怎样？', '何が起きましたか？本当はどうなってほしかったですか？', 'What happened, and what did you expect?'],
+  'fb.contact': ['联系方式（可选）', '連絡先（任意）', 'Contact (optional)'],
+  'fb.contactPh': ['只在你想收到回复时填写', '返信がほしい場合だけ', 'Only if you want a reply'],
+  'fb.attached': ['会一起发送：区域、位置、移动方式、画质、帧率、显卡类型、屏幕大小、浏览器、界面语言、版本号、是否在线和最近的报错。不含截图、昵称或账号。', '一緒に送られるもの：エリア、位置、移動モード、画質、フレームレート、GPU の種類、画面サイズ、ブラウザ、表示言語、バージョン、オンラインかどうか、直近のエラー。スクリーンショット、ニックネーム、アカウントは含みません。', 'Sent along: district, position, mode, graphics preset, frame rate, GPU class, screen size, browser, language, build, online or not, and recent errors. No screenshot, nickname or account.'],
+  'fb.details': ['查看会发送的技术信息', '送信される技術情報を見る', 'Show the technical details'],
+  'fb.send': ['发送', '送信', 'Send'],
+  'fb.sending': ['发送中…', '送信中…', 'Sending…'],
+  'fb.cancel': ['取消', 'キャンセル', 'Cancel'],
+  'fb.close': ['关闭', '閉じる', 'Close'],
+  'fb.thanks': ['收到了，谢谢！每一条我们都会看。', '届きました。ありがとうございます！すべて読みます。', 'Got it, thank you! We read every one.'],
+  'fb.failed': ['没有发送成功（{why}）。你写的内容还在，可以稍后再试，或者复制下来。', '送信できませんでした（{why}）。書いた内容は残っています。あとで再送するか、コピーしてください。', 'Could not send it ({why}). Your text is still here: try again later, or copy it.'],
+  'fb.slow': ['发送太频繁，请过一会儿再试', '送信が多すぎます。しばらくしてから試してください', 'too many messages, try again later'],
+  'fb.network': ['连不上服务器', 'サーバーにつながりません', 'the server could not be reached'],
+  'fb.copy': ['复制到剪贴板', 'クリップボードにコピー', 'Copy to clipboard'],
+  'fb.copied': ['已复制', 'コピーしました', 'Copied'],
+  'fb.empty': ['请先写点内容', '内容を入力してください', 'Please write something first'],
+  'fb.count': ['{n} / {max}', '{n} / {max}', '{n} / {max}'],
+  // ---- tour mode (src/tour.js): phones and tablets, or ?tour=1
+  'tour.air': ['空中', '空から', 'Aerial'],
+  'tour.street': ['街道', '街なか', 'Street'],
+  'tour.district': ['换一个区', 'エリアを変える', 'Other district'],
+  'tour.settings': ['设置', '設定', 'Settings'],
+  'tour.feedback': ['反馈', 'フィードバック', 'Feedback'],
+  'tour.hint': ['拖动画面四处看', 'ドラッグで見回す', 'Drag to look around'],
+  'tour.label': ['观光模式', '観光モード', 'Tour mode'],
   // ---- HUD
   'hud.mode': ['模式', 'モード', 'Mode'],
   'hud.pos': ['位置', '位置', 'Position'],
@@ -162,6 +210,10 @@ const S = {
   'net.kicked': ['连接被服务器关闭', 'サーバーが接続を閉じました', 'The server closed the connection'],
   'net.restart': ['服务器更新中，马上回来…', 'サーバー更新中、すぐ戻ります…', 'Server updating, back in a moment…'],
   'net.retry': ['连接断开，重连中…', '切断されました。再接続中…', 'Connection lost, reconnecting…'],
+  'net.signin': ['离线 · 登录后联机', 'オフライン · ログインでオンライン', 'Offline · sign in to play online'],
+  'net.signinBtn': ['登录', 'ログイン', 'Sign in'],
+  'auth.expired': ['登录已过期，请重新登录', 'ログインの期限が切れました。もう一度ログインしてください', 'Your sign-in expired. Please sign in again'],
+  'auth.expiredSolo': ['登录已过期：现在是单机，重新登录后联机', 'ログインの期限が切れました。いまはオフラインです。ログインし直すとオンラインに戻ります', 'Your sign-in expired: playing alone now. Sign in again to play online'],
   'auth.taken': ['这个昵称已被别人登记', 'この名前は他の人が登録済みです', 'Someone has already registered that name'],
   'auth.refused': ['这个昵称不能使用', 'この名前は使えません', 'That name cannot be used'],
   'auth.short': ['昵称太短', '名前が短すぎます', 'That name is too short'],
@@ -275,10 +327,12 @@ export function tx(el, fn, prop = 'textContent') {
   live.push([new WeakRef(el), fn, prop]);
   return el;
 }
-onLang(() => {
+// Say every tx() text again (on a language switch, and when what they depend on changes: online.js state)
+export function retext() {
   for (let i = live.length - 1; i >= 0; i--) {
     const el = live[i][0].deref();
     if (!el) live.splice(i, 1);
     else el[live[i][2]] = live[i][1]();
   }
-});
+}
+onLang(retext);

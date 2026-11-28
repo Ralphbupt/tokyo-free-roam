@@ -2,7 +2,7 @@
 // and short notices (someone joined, an emote sent). Names are always set as text, never as HTML.
 import './net-hud.css';
 import { COLOURS } from './net-protocol.js';
-import { t } from './i18n.js';
+import { t, tx, onLang } from './i18n.js';
 
 export class NetHud {
   constructor(hud, remote) {
@@ -17,18 +17,37 @@ export class NetHud {
     this.list.hidden = true;
     this.state = document.createElement('div');
     this.state.className = 'mp-state';
-    this.el.append(this.count, this.state, this.list);
+    // sign-in required and we have none: a button to the account panel (the only clickable part of this corner)
+    this.signin = document.createElement('button');
+    this.signin.type = 'button';
+    this.signin.className = 'mp-signin';
+    this.signin.hidden = true;
+    tx(this.signin, () => t('net.signinBtn'));
+    this.signin.addEventListener('click', (e) => {
+      e.stopPropagation();
+      window.dispatchEvent(new CustomEvent('tokyo:open-settings', { detail: 'account' }));
+    });
+    for (const ev of ['mousedown', 'mouseup', 'pointerdown']) this.signin.addEventListener(ev, (e) => e.stopPropagation());
+    this.el.append(this.count, this.state, this.signin, this.list);
     this.toasts = document.createElement('div');
     this.toasts.className = 'mp-toasts';
     hud.append(this.el, this.toasts);
     this.me = null;
     this.statsT = 0;
+    onLang(() => this.relabel());
   }
   status(status, text) {
     this.el.hidden = false;
     this.el.dataset.status = status;
+    this.statusNow = status;
     this.state.textContent = text;
+    this.state.title = '';
+    this.signin.hidden = status !== 'signin';
     if (status !== 'online') this.count.textContent = t('mp.title');
+  }
+  // (a language switch: the state line again; the online one is redrawn by tick() every few seconds)
+  relabel() {
+    if (this.statusNow === 'signin') this.state.textContent = t('net.signin');
   }
   self(m) {
     this.me = { id: m.id, name: m.name, colour: m.colour, vf: m.vf };

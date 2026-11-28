@@ -8,7 +8,12 @@
 import './start-screen.css';
 import { COLOURS, NAME_MAX } from './net-protocol.js';
 import { avatarPicker } from './avatars.js';
-import { t, tx, lang, LANGS, LANG_NAMES, onLang, requestLang } from './i18n.js';
+import { t, tx, lang, LANGS, LANG_NAMES, onLang, requestLang, retext } from './i18n.js';
+import { online, onOnline, onlineMode } from './online.js';
+import { openFeedback, feedbackAvailable } from './feedback.js';
+
+// texts that depend on the server (online / solo until sign-in / offline) are said again when it answers
+onOnline(() => { retext(); drawLinks(); });
 
 // names and lines in src/i18n.js (d.<key>, d.<key>.sub)
 export const DISTRICTS = ['shibuya', 'shinjuku', 'tower', 'marunouchi', 'asakusa'].map((key) => ({ key }));
@@ -24,15 +29,20 @@ export const device = (() => {
   const touchOnly = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
   const small = Math.min(innerWidth, innerHeight) < 560;
   const lowEnd = small || touchOnly || (navigator.deviceMemory && navigator.deviceMemory <= 4) || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
-  return { webgl2, touchOnly, small, lowEnd: !!lowEnd };
+  // Tour mode (src/tour.js): touch-only devices ride a self-driving car; ?tour=1 forces it (testing), ?tour=0 never
+  const q = new URLSearchParams(location.search).get('tour');
+  const tour = q === '1' || (q !== '0' && touchOnly);
+  return { webgl2, touchOnly, small, lowEnd: !!lowEnd, tour };
 })();
 
 const card = () => document.querySelector('#overlay .card');
-function attribution() {
+// the credits line (PLATEAU, OpenStreetMap, the MIT original): on the start card, and small on the pause menu
+export function attributionLine(className = 'ss-attr') {
   const p = document.createElement('p');
-  p.className = 'ss-attr';
+  p.className = className;
   return tx(p, ATTRIBUTION);
 }
+const attribution = () => attributionLine();
 if (!device.webgl2) {
   const c = card();
   c.replaceChildren();
@@ -59,7 +69,26 @@ export function saveProfile(p) {
 // the same rule the server applies (it is only a convenience here: the server checks again)
 export const tidyName = (s) => [...String(s).normalize('NFKC').replace(/[^\p{L}\p{N} _\-.·・ー]/gu, '').replace(/\s+/g, ' ').trim()].slice(0, NAME_MAX).join('');
 
-function profileRow(online) {
+// the small links beside the nickname: 设置 · 反馈 · 登录 (each shown when it can do something)
+const linkRows = new Set();
+function drawLinks() {
+  for (const r of linkRows) {
+    r.querySelector('.ss-fb').hidden = !feedbackAvailable();
+    r.querySelector('.ss-in').hidden = !(online.requireAuth && online.signin && !online.signedIn);
+  }
+}
+function linkButton(cls, key, fn) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = `ss-gear ${cls}`;
+  tx(b, () => t(key));
+  b.addEventListener('click', fn);
+  return b;
+}
+// a change to the nickname, colour or avatar applies at once: multiplayer.js re-introduces us to the room
+const announce = () => window.dispatchEvent(new Event('tokyo:profile'));
+
+function profileRow() {
   const p = profile();
   const row = document.createElement('div');
   row.className = 'ss-profile';
@@ -71,10 +100,16 @@ function profileRow(online) {
   input.spellcheck = false;
   input.addEventListener('input', () => {
     const name = tidyName(input.value);
-    if (name) saveProfile({ ...profile(), name });
+    if (name && !online.signedIn) saveProfile({ ...profile(), name }); // (a signed-in name is the account's: on change, below)
   });
+  // done typing: the same path as Settings → 账号 (auth.js: the account's name when signed in, then the room)
+  input.addEventListener('change', () => {
+    const name = tidyName(input.value);
+    if (name) window.dispatchEvent(new CustomEvent('tokyo:nick', { detail: name }));
+  });
+  window.addEventListener('tokyo:profile', () => { if (document.activeElement !== input) input.value = profile().name; });
   const label = document.createElement('span');
-  tx(label, () => t(online ? 'start.nick' : 'start.nick.offline'));
+  tx(label, () => t({ offline: 'start.nick.offline', solo: 'start.nick.solo', online: online.signedIn ? 'start.nick.account' : 'start.nick' }[onlineMode()]));
   const dots = document.createElement('span');
   dots.className = 'ss-dots';
   COLOURS.forEach((c, i) => {
@@ -86,16 +121,21 @@ function profileRow(online) {
     b.addEventListener('click', () => {
       saveProfile({ ...profile(), colour: i });
       for (const o of dots.children) o.classList.toggle('on', o === b);
+      announce();
     });
     dots.append(b);
   });
-  const gear = document.createElement('button');
-  gear.type = 'button';
-  gear.className = 'ss-gear';
-  tx(gear, () => t('start.settings'));
-  gear.addEventListener('click', () => window.dispatchEvent(new Event('tokyo:open-settings')));
-  const avatars = avatarPicker(p.avatar, (avatar) => saveProfile({ ...profile(), avatar }), lang(), COLOURS[p.colour]);
-  row.append(label, input, dots, avatars, gear);
+  const links = document.createElement('span');
+  links.className = 'ss-links';
+  links.append(
+    linkButton('', 'start.settings', () => window.dispatchEvent(new Event('tokyo:open-settings'))),
+    linkButton('ss-fb', 'start.feedback', () => openFeedback()),
+    linkButton('ss-in', 'start.signin', () => window.dispatchEvent(new CustomEvent('tokyo:open-settings', { detail: 'account' }))),
+  );
+  linkRows.add(links);
+  const avatars = avatarPicker(p.avatar, (avatar) => { saveProfile({ ...profile(), avatar }); announce(); }, lang(), COLOURS[p.colour]);
+  row.append(label, input, dots, avatars, links);
+  drawLinks();
   // typing a name must not start the game (a click on the overlay does)
   for (const ev of ['click', 'mousedown', 'keydown']) row.addEventListener(ev, (e) => e.stopPropagation());
   return row;
@@ -110,21 +150,21 @@ function bytesFor(key, packed) {
   return Object.entries(s).reduce((sum, [k, v]) => sum + v * (packed || (k === 'lod2.bin' && import.meta.env.PROD) ? ROUGH_GZIP[k] || 1 : 1), 0) + (packed ? 16.4e6 : 18.4e6); // + code, car models, tree / sign / street atlases (measured on the build: the PNGs and GLBs hardly compress)
 }
 
-export function chooseArea(online = false) {
+export function chooseArea() {
   const asked = new URLSearchParams(location.search).get('area');
   const known = DISTRICTS.find((d) => d.key === asked);
   const c = card();
   if (known) {
     loading.total = bytesFor(known.key, false);
     c.append(attribution());
-    readyRow = profileRow(online);
+    readyRow = profileRow();
     return Promise.resolve(known.key);
   }
   return new Promise((resolve) => {
     document.getElementById('overlay').classList.add('picking');
     const title = document.getElementById('overlay-title'), text = document.getElementById('overlay-text');
     const titleNow = () => (document.getElementById('overlay').classList.contains('picking') ? t('app.title') : title.textContent);
-    const textNow = () => (document.getElementById('overlay').classList.contains('picking') ? t(online ? 'start.pick.online' : 'start.pick.offline') : text.textContent);
+    const textNow = () => (document.getElementById('overlay').classList.contains('picking') ? t({ offline: 'start.pick.offline', solo: 'start.pick.solo', online: 'start.pick.online' }[onlineMode()]) : text.textContent);
     tx(title, titleNow);
     tx(text, textNow);
     const grid = document.createElement('div');
@@ -148,19 +188,20 @@ export function chooseArea(online = false) {
         if (warn) warn.remove();
         document.getElementById('overlay').classList.remove('picking');
         loading.total = bytesFor(d.key, false);
-        readyRow = profileRow(online);
+        readyRow = profileRow();
         resolve(d.key);
       });
       grid.append(b);
     }
-    const row = profileRow(online);
+    const row = profileRow();
     let warn = null;
-    if (device.touchOnly || device.small) {
+    // phones and tablets: say plainly what they get (Tour mode), and that the rest needs a keyboard and mouse
+    if (device.tour || device.small) {
       warn = document.createElement('p');
       warn.className = 'ss-warn';
-      tx(warn, () => t('start.warn'));
+      tx(warn, () => t(device.tour ? 'start.touch' : 'start.warn'));
     }
-    c.append(grid, row, ...(warn ? [warn] : []), attribution());
+    c.append(...(warn ? [warn] : []), grid, row, attribution()); // (the phone's note first: it says what the phone gets)
   });
 }
 

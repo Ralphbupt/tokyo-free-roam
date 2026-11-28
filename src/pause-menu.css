@@ -1,0 +1,27 @@
+/* the pause menu (src/pause-menu.js): a narrow column over the paused city; the start card is hidden meanwhile */
+#overlay.paused { background: rgba(6, 10, 18, 0.42); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); cursor: default; }
+#overlay.paused .card, #overlay.paused > .ss-lang { display: none; }
+.pm {
+  width: min(300px, calc(100vw - 32px)); padding: 22px 20px 14px; border-radius: 16px; text-align: center;
+  background: rgba(12, 18, 28, 0.78); border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); cursor: default;
+}
+.pm[hidden] { display: none; }
+.pm h2 { margin: 0 0 16px; font-size: 13px; font-weight: 600; letter-spacing: 0.32em; text-indent: 0.32em; opacity: 0.7; }
+html:lang(en) .pm h2 { letter-spacing: 0.14em; text-indent: 0.14em; text-transform: uppercase; font-size: 12px; }
+.pm-items { display: flex; flex-direction: column; gap: 8px; }
+.pm-items button {
+  width: 100%; padding: 11px 16px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06); color: #eef3fa; font: inherit; font-size: 15px; letter-spacing: 0.04em; cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.pm-items button[hidden] { display: none; }
+.pm-items button:hover, .pm-items button:focus-visible { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.32); outline: none; }
+.pm-items button:focus-visible { box-shadow: 0 0 0 2px #ffd76a; }
+.pm-items .pm-primary { background: #ffd76a; border-color: #ffd76a; color: #1a1f27; font-weight: 600; }
+.pm-items .pm-primary:hover, .pm-items .pm-primary:focus-visible { background: #ffe08a; border-color: #ffe08a; }
+.pm-hint { margin: 12px 0 0; font-size: 11px; opacity: 0.5; }
+.pm footer { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.1); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pm-lang button { font-size: 11px; padding: 3px 9px; }
+.pm-attr { margin: 0; font-size: 10px; line-height: 1.45; opacity: 0.5; }
+@media (pointer: coarse) { .pm-hint { display: none; } }

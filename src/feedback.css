@@ -1,0 +1,47 @@
+/* the feedback dialog (src/feedback.js): above the pause menu and the settings */
+.fb {
+  position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px;
+  background: rgba(4, 8, 16, 0.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  color: #eef3fa; font-size: 14px; user-select: text;
+}
+.fb[hidden] { display: none; }
+.fb-box {
+  width: min(460px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 20px 22px 18px;
+  background: rgba(12, 18, 28, 0.94); border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+.fb h2 { margin: 0 0 4px; font-size: 18px; font-weight: 600; letter-spacing: 0.04em; }
+.fb-intro { margin: 0 0 14px; opacity: 0.75; font-size: 13px; }
+.fb-fields[hidden], .fb-done[hidden], .fb-copy[hidden] { display: none; }
+.fb-cats { display: flex; gap: 0; margin-bottom: 10px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 9px; overflow: hidden; width: fit-content; }
+.fb-cats button { background: none; border: 0; color: inherit; font: inherit; font-size: 13px; padding: 6px 16px; cursor: pointer; opacity: 0.75; }
+.fb-cats button + button { border-left: 1px solid rgba(255, 255, 255, 0.14); }
+.fb-cats button.on { background: rgba(255, 215, 106, 0.18); color: #ffe39a; opacity: 1; }
+.fb textarea, .fb input[type='text'] {
+  width: 100%; display: block; background: rgba(0, 0, 0, 0.28); color: inherit; font: inherit; font-size: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 9px; padding: 9px 11px; resize: vertical;
+}
+.fb textarea { min-height: 96px; line-height: 1.45; }
+.fb textarea:focus, .fb input:focus, .fb button:focus-visible, .fb summary:focus-visible { outline: 2px solid #ffd76a; outline-offset: 1px; }
+.fb-count { display: block; text-align: right; font-size: 11px; opacity: 0.5; margin: 3px 2px 8px; font-variant-numeric: tabular-nums; }
+.fb-contact { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.fb-contact span { opacity: 0.85; }
+.fb-what { margin: 12px 0 6px; font-size: 12px; line-height: 1.5; opacity: 0.62; }
+.fb-details { font-size: 12px; opacity: 0.8; }
+.fb-details summary { cursor: pointer; color: #9fd3ff; width: fit-content; }
+.fb-details pre { margin: 6px 0 0; padding: 8px 10px; max-height: 120px; overflow: auto; background: rgba(0, 0, 0, 0.3); border-radius: 8px; font: 11px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; }
+.fb-status { min-height: 0; margin: 8px 0 0; font-size: 13px; }
+.fb-status:empty { display: none; }
+.fb-status.warn { color: #ffd2a1; }
+.fb-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; flex-wrap: wrap; position: sticky; bottom: -18px; padding: 8px 0 18px; margin-bottom: -18px; background: rgb(12, 18, 28); }
+.fb-actions button, .fb-done button {
+  background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; font-size: 14px; border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 9px; padding: 7px 16px; cursor: pointer;
+}
+.fb-actions button:hover { background: rgba(255, 255, 255, 0.15); }
+.fb .fb-send { background: #ffd76a; color: #1a1f27; border-color: #ffd76a; font-weight: 600; }
+.fb .fb-send:hover { background: #ffe08a; }
+.fb .fb-send:disabled { opacity: 0.6; cursor: default; }
+.fb .fb-copy { margin-right: auto; }
+.fb-done p { margin: 6px 0 16px; font-size: 15px; }
+.fb-done { text-align: center; }

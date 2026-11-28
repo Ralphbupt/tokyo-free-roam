@@ -21,7 +21,8 @@
   <small>最后更新：〔日期〕 · 运营者：〔运营者名称〕 · 联系：〔联系方式〕</small>
   <h2>不登录（游客）</h2>
   <p>昵称、颜色和设置只保存在你自己的浏览器里（localStorage）。联机时，服务器在内存里临时保存你的昵称、颜色和位置，用来转发给同一房间的其他玩家；你离开房间后即丢弃，不写入任何存储。</p>
-  <h2>用 Google 登录（可选）</h2>
+  <h2>用 Google 登录</h2>
+  <p>一个人玩不需要登录。和其他玩家一起联机时，服务器可能要求先登录；不登录时游戏照常运行，只是单机。</p>
   <p>服务器只保存：</p>
   <ul>
     <li>一个由 Google 账号编号（<code>sub</code>）加密计算出的散列值，用来认出你；无法反推出你的 Google 账号；</li>
@@ -30,8 +31,17 @@
     <li>创建时间和最近登录时间。</li>
   </ul>
   <p>不保存邮箱、姓名、头像，也不向第三方提供任何数据。登录凭证（会话令牌）保存在你的浏览器里，24 小时有效，使用中自动续期，最长 30 天。</p>
+  <h2>反馈</h2>
+  <p>你在游戏里用「反馈」发送的内容会保存在服务器上，只用于改进游戏，不公开、不提供给第三方。每条保存：</p>
+  <ul>
+    <li>你写的内容和所选类型（问题 / 建议 / 其他）；</li>
+    <li>联系方式——只有你自己填写了才有；</li>
+    <li>发送前对话框里列出的技术信息：所在区域和位置、移动方式、画质设置、帧率、显卡类型、屏幕大小、浏览器标识、界面语言、版本号、是否联机、最近几条报错；</li>
+    <li>发送时间，以及由你的网络地址加密计算出的散列值（只用于限制发送频率，不保存地址本身）。</li>
+  </ul>
+  <p>不包含截图、昵称或账号。服务器最多保留最近 5000 条，更早的自动删除。想删除你发过的反馈，请通过上面的联系方式告诉我们大约的发送时间和内容，我们会删除。</p>
   <h2>删除</h2>
-  <p>在游戏的「设置 → 账号」里点「删除账号」，服务器上的这一行记录会立即删除。退出登录只会清除本机的会话。清除浏览器的网站数据可以删掉本机保存的一切。</p>
+  <p>在游戏的「设置 → 账号」里点「删除账号」，服务器上的这一行记录会立即删除。退出登录只会清除本机的会话。清除浏览器的网站数据可以删掉本机保存的一切。反馈的删除见上一节。</p>
   <h2>其他</h2>
   <p>本站不使用广告和第三方统计〔如启用统计，在此说明〕。地图数据：出典：国土交通省 Project PLATEAU · © OpenStreetMap contributors。</p>
 </section>
@@ -40,10 +50,13 @@
   <small>Last updated: [date] · Operator: [name] · Contact: [contact]</small>
   <h2>Guests</h2>
   <p>Your nickname, colour and settings stay in your own browser (localStorage). When you play online, the server holds your nickname, colour and position in memory only to relay them to the players in your room, and forgets them when you leave.</p>
-  <h2>Signing in with Google (optional)</h2>
+  <h2>Signing in with Google</h2>
+  <p>Playing alone needs no sign-in. To play online with others the server may ask you to sign in first; without it the game runs as usual, on your own.</p>
   <p>The server stores only: a keyed hash of your Google account id (<code>sub</code>), which cannot be turned back into your account; the nickname you registered; your game settings; when the account was created and last used. It never stores your email, name or picture, and shares nothing with anyone. Your session token is kept in your browser, valid for 24 hours, renewed while you play, for at most 30 days.</p>
+  <h2>Feedback</h2>
+  <p>What you send with Feedback in the game is stored on the server, used only to improve the game, never published or shared. Each message keeps: your text and its type (bug / idea / other); a contact, only if you typed one; the technical details the dialog lists before sending (district and position, mode, graphics settings, frame rate, GPU class, screen size, browser identifier, interface language, build, online or not, the last few errors); the time, and a keyed hash of your network address (only to limit how often messages can be sent; the address itself is not kept). No screenshot, nickname or account. At most the newest 5,000 messages are kept; older ones are deleted. To have your feedback deleted, contact us (above) with roughly when you sent it and what it said, and we will delete it.</p>
   <h2>Deleting</h2>
-  <p>Settings → Account → Delete account removes your record from the server immediately. Signing out only clears the session on this device. Clearing this site's data in your browser removes everything kept locally.</p>
+  <p>Settings → Account → Delete account removes your record from the server immediately. Signing out only clears the session on this device. Clearing this site's data in your browser removes everything kept locally. Feedback: see above.</p>
 </section>
 </main>
 </body>

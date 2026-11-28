@@ -5,7 +5,7 @@
 // server on the site's own host, or a ws(s):// URL), or ?room=<ws url> in the page's address (for testing
 // against a local server). ?solo turns it off whatever the build says.
 
-import { PROTOCOL_VERSION, encodePose, decodeSnap, POSE_BYTES } from './net-protocol.js';
+import { PROTOCOL_VERSION, CLOSE_SIGNIN, encodePose, decodeSnap, POSE_BYTES } from './net-protocol.js';
 import { t } from './i18n.js';
 
 export function roomUrl() {
@@ -14,6 +14,13 @@ export function roomUrl() {
   let url = q.get('room') || import.meta.env.VITE_ROOM_URL || '';
   if (url === 'same-origin') url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`;
   return /^wss?:\/\//.test(url) ? url : '';
+}
+
+// the HTTP API's origin (accounts, feedback): the room URL with ws -> http and the trailing /ws removed;
+// empty when the site is built without a server
+export function apiBase() {
+  const ws = roomUrl();
+  return ws ? ws.replace(/^ws/, 'http').replace(/\/ws$/, '') : '';
 }
 
 const MAX_SHARD = 15;
@@ -51,7 +58,10 @@ export class Net {
     try {
       const status = this.url.replace(/^ws/, 'http').replace(/\/ws$/, '/api/status');
       const r = await fetch(status, { cache: 'no-store' });
-      if (r.ok && (await r.json()).multiplayer === false) return this.setStatus('off', t('net.off'));
+      const st = r.ok ? await r.json() : {};
+      if (st.multiplayer === false) return this.setStatus('off', t('net.off'));
+      // rooms for signed-in players only, and we have no session: stay solo, open no socket
+      if (st.requireAuth && !this.who.token) return this.setStatus('signin', t('net.signin'));
     } catch { /* no status endpoint: try the socket anyway */ }
     this.open();
   }
@@ -115,6 +125,7 @@ export class Net {
       else if (m.t === 'ev') this.onEvent(m);
       else if (m.t === 'world') this.onWorld(m);
       else if (m.t === 'full') this.full = true;
+      else if (m.t === 'denied') this.denied = m.why || 'signin';
       else if (m.t === 'bye') this.restarting = true;
     } else {
       this.counters.gotBytes += data.byteLength;
@@ -140,6 +151,8 @@ export class Net {
       return this.setStatus('full', t('net.full'));
     }
     if (e.code === 4005) return this.setStatus('old', t('net.old'));
+    // sign-in required (our session was missing, expired or refused): solo until the player signs in, no retries
+    if (e.code === CLOSE_SIGNIN || this.denied) return this.setStatus('signin', t('net.signin'));
     if (e.code === 4004) {
       this.idle = true;
       return this.setStatus('idle', t('net.idle'));

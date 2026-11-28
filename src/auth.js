@@ -9,18 +9,16 @@
 // (24 h, refreshed while in use, at most 30 days) kept in localStorage and sent as a Bearer header to
 // /me, and in the room's hello.
 
-import { roomUrl } from './net.js';
+import { apiBase } from './net.js';
 import { t } from './i18n.js';
+import { online, setOnline } from './online.js';
 import { profile, saveProfile, tidyName } from './start-screen.js';
 import { settings, replaceSettings, setSync, setAccountPage } from './settings.js';
 
 const KEY = 'tokyo-roam.session';
 let status = null;
 
-export function apiBase() {
-  const ws = roomUrl();
-  return ws ? ws.replace(/^ws/, 'http').replace(/\/ws$/, '') : '';
-}
+export { apiBase }; // (net.js: the room server's https origin, empty without a server)
 export function session() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -52,8 +50,21 @@ export async function authStatus() {
   status.google = import.meta.env.VITE_GOOGLE_CLIENT_ID || status.google || '';
   return status;
 }
+// what the server offers, for the start screen, the HUD and the menus (online.js)
+async function loadStatus() {
+  if (!apiBase()) return setOnline({ loaded: true, signedIn: false });
+  let raw = {};
+  try { raw = await api('/api/status'); } catch { /* no server reachable: offline-looking until it answers */ }
+  status = raw.auth || {};
+  status.google = import.meta.env.VITE_GOOGLE_CLIENT_ID || status.google || '';
+  setOnline({ loaded: true, requireAuth: !!raw.requireAuth, signin: !!(status.google || status.mock), feedback: raw.feedback === true, signedIn: !!session() });
+}
 
-const announce = () => window.dispatchEvent(new Event('tokyo:profile')); // multiplayer.js reconnects with the new name/token
+// multiplayer.js reconnects with the new name/token (or drops to solo when sign-in is required and we have none)
+const announce = () => {
+  setOnline({ signedIn: !!session() });
+  window.dispatchEvent(new Event('tokyo:profile'));
+};
 
 async function signedIn(res) {
   keep({ token: res.token, exp: res.exp, nick: res.profile.nick });
@@ -95,11 +106,21 @@ async function refresh() {
     const r = await api('/auth/refresh', { method: 'POST', token: s.token });
     keep({ ...s, token: r.token, exp: r.exp });
   } catch (err) {
-    if (err.status === 401) signOut();
+    if (err.status === 401) expired();
   }
 }
-setInterval(refresh, 30 * 60e3);
+// the session ran out (refused on refresh, or past its time): signed out, and the player is told, never silently
+function expired() {
+  const was = online.signedIn;
+  signOut();
+  if (was) window.dispatchEvent(new CustomEvent('tokyo:notice', { detail: t(online.requireAuth ? 'auth.expiredSolo' : 'auth.expired') }));
+}
+setInterval(() => {
+  refresh();
+  if (online.signedIn && !session()) expired(); // (a laptop asleep past the token's end)
+}, 60e3);
 refresh();
+loadStatus();
 
 // nickname and colour changes from the settings menu
 window.addEventListener('tokyo:nick', async (e) => {
@@ -202,6 +223,8 @@ setAccountPage(async (body, row, L) => {
   privacy.textContent = L('隐私说明：保存了什么、怎么删除', 'プライバシー', 'Privacy: what is stored, how to delete it');
   box.append(note, privacy);
   body.querySelector('.st-signin')?.remove(); // (the tab may have been drawn twice while we waited)
-  const r = row(body, L('登录（可选）', 'ログイン（任意）', 'Sign in (optional)'), L('登录后昵称归你、设置跨设备同步。不登录也能玩。只保存昵称和设置，不保存邮箱和姓名。', 'ログインは任意です。', 'Optional: reserves your name and syncs settings. We keep only the nickname and settings, never your email or name.'), box);
+  const r = online.requireAuth
+    ? row(body, L('登录（联机需要）', 'ログイン（オンラインに必要）', 'Sign in (needed to play online)'), L('登录后可以和同一个区里的其他人一起玩，昵称归你，设置跨设备同步。不登录也能一个人玩。只保存昵称和设置，不保存邮箱和姓名。', 'ログインすると同じエリアの人と一緒に遊べます。ニックネームは自分専用になり、設定も端末間で同期されます。ログインしなくても一人で遊べます。保存するのはニックネームと設定だけで、メールアドレスや名前は保存しません。', 'Signed in, you play with everyone in the district, your name is reserved and your settings follow you. Without signing in you play alone. We keep only the nickname and settings, never your email or name.'), box)
+    : row(body, L('登录（可选）', 'ログイン（任意）', 'Sign in (optional)'), L('登录后昵称归你、设置跨设备同步。不登录也能玩。只保存昵称和设置，不保存邮箱和姓名。', 'ログインするとニックネームが自分専用になり、設定も端末間で同期されます。ログインしなくても遊べます。保存するのはニックネームと設定だけで、メールアドレスや名前は保存しません。', 'Optional: reserves your name and syncs settings. We keep only the nickname and settings, never your email or name.'), box);
   r.classList.add('st-signin');
 });

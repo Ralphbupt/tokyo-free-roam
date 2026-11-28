@@ -41,7 +41,10 @@ import { planLots, addStreetGround } from './street-ground.js';
 import { addTrains } from './trains.js';
 // online play, start screen, settings and sign-in (all optional: see docs/PROTOCOL.md)
 import { device, chooseArea, trackedFetch, fetchBinary, showReady } from './start-screen.js';
-import { setPreset, settings, onSettings, remapKey, applyEngine, openSettings, settingsOpen, onSettingsClose, pauseMenu, skipFrame, speedText } from './settings.js';
+import { setPreset, settings, onSettings, remapKey, applyEngine, openSettings, settingsOpen, onSettingsClose, skipFrame, speedText } from './settings.js';
+import { setFeedbackContext } from './feedback.js'; // (first of the UI modules: it starts keeping console errors)
+import { createPauseMenu } from './pause-menu.js';
+import { createTour } from './tour.js';
 import { createSky, applyUrl } from './sky.js';
 import { createWeatherFeed, WEATHER_SOURCE_DEFAULT } from './weather.js';
 import './auth.js';
@@ -49,7 +52,6 @@ import { createMultiplayer } from './multiplayer.js';
 import { createLook } from './look.js';
 import { t, tx, onLang, progress, placeName } from './i18n.js'; // every visible string: src/i18n.js
 import { langSwitch } from './start-screen.js';
-import { roomUrl } from './net.js';
 import { gpuTimer, autoTune } from './perf.js';
 
 const $ = (id) => document.getElementById(id);
@@ -66,7 +68,10 @@ function showCard(next = card) {
   const [kind, arg] = card;
   if (kind === 'load') overlayText.textContent = t(arg);
   else if (kind === 'progress') overlayText.textContent = progress(arg);
-  else if (kind === 'ready') {
+  else if (kind === 'ready' && device.tour) {
+    overlayTitle.textContent = t(`d.${areaKey}`);
+    overlayText.textContent = t('ready.tour'); // (Tour mode: a tap starts the self-driving car)
+  } else if (kind === 'ready') {
     overlayTitle.textContent = t(`d.${areaKey}`);
     overlayText.replaceChildren(t('ready.click'), document.createElement('br'));
     const sub = document.createElement('span'), k = document.createElement('kbd');
@@ -134,6 +139,7 @@ let lightShow = null;
 let mp = null; // other players and what the room shares (multiplayer.js); offline without a server
 let looker = null; // mouse capture, look, wheel zoom, arrow-key and right-stick look (look.js)
 let skyCtl = null; // the real Tokyo sky: time, sun, moon, weather (sky.js)
+let tour = null; // Tour mode on phones and tablets, or ?tour=1 (tour.js): a self-driving car, no keyboard needed
 const aim = new THREE.Vector3();
 // Fire a ball of light where the camera is looking; the show only reads at night, so night falls with the first shot.
 function fireLight(from, dir) {
@@ -257,11 +263,13 @@ function clearAround(x, z, r = 11) {
   for (const c of traffic.cars) if ((c.x - x) ** 2 + (c.z - z) ** 2 < r * r) c.done = true;
 }
 // N: a car of the lineup, waiting on the road nearest to where you are (or look), facing your way.
-function driveNow() {
-  if (!player) return;
+// at: { x, z } puts it on the road nearest there instead (Tour mode). Returns whether a car was placed.
+function driveNow(at0) {
+  if (!player) return false;
   const v0 = player.vehicle;
   let x = player.pos.x, z = player.pos.z, y = player.pos.y - 1.7, h = player.yaw;
-  if (v0) { x = v0.x; z = v0.z; y = v0.y; h = v0.h; }
+  if (at0) { x = at0.x; z = at0.z; y = 0; }
+  else if (v0) { x = v0.x; z = v0.z; y = v0.y; h = v0.h; }
   else if (player.mode === 'fly') {
     // the ground the camera looks at (or straight below)
     camera.getWorldDirection(aim);
@@ -271,7 +279,7 @@ function driveNow() {
     y = 0;
   }
   const at = laneNear(x, z, y, h);
-  if (!at) return;
+  if (!at) return false;
   if (v0) {
     player.exit() || (player.vehicle = null, player.mode = 'walk');
     const i = loose.indexOf(v0);
@@ -286,6 +294,7 @@ function driveNow() {
   clearAround(at.x, at.z);
   player.mode = 'walk';
   player.enter(car);
+  return true;
 }
 // R: back on the road, facing along it, stopped (for a car stuck against a wall or turned round).
 function resetCar() {
@@ -379,27 +388,34 @@ function viewport(w, h) {
 
 // ---------------------------------------------------------------- input
 const locked = () => document.pointerLockElement === canvas;
+let pauseMenu = null; // (pause-menu.js, made once the city is ready)
+const paused = () => !!pauseMenu?.shown;
 function start() {
   if (!player) return;
   player.active = true;
   audio.unlock();
+  pauseMenu?.hide();
   overlay.classList.add('hidden');
+  if (tour) return tour.begin(); // (no mouse capture: a finger drags the view)
   looker?.lock(); // raw mouse where the browser offers it; if refused, dragging with a button held looks
 }
-overlay.addEventListener('click', start);
+// The pause menu over the stopped game (Esc, or the mouse released): resume, settings, feedback, district, account.
+function pause() {
+  if (!player || !player.active || !pauseMenu) return;
+  showCard(['paused']);
+  overlay.classList.remove('hidden');
+  pauseMenu.show();
+  player.active = false;
+  player.keys.clear();
+  if (locked()) document.exitPointerLock?.();
+}
+overlay.addEventListener('click', start); // (a click outside the menu; the menu's own clicks stop at the menu)
 canvas.addEventListener('click', () => {
-  if (player && !locked()) start();
+  if (player && !locked() && !tour) start();
 });
 document.addEventListener('pointerlockchange', () => {
   if (!player) return;
-  if (!locked() && player.active) {
-    // Esc releases the mouse; keep the world visible but say how to get back in
-    showCard(['paused']);
-    overlay.classList.remove('hidden');
-    pauseMenu({ resume: start });
-    player.active = false;
-    player.keys.clear();
-  }
+  if (!locked() && player.active) pause(); // Esc releases the mouse: the game pauses
 });
 // (mouse movement, buttons and the wheel are look.js's; clicks never fire anything in the game)
 window.addEventListener('keydown', (ev) => {
@@ -413,10 +429,16 @@ window.addEventListener('keydown', (ev) => {
     e.preventDefault();
     return;
   }
+  // Tour mode: no keyboard controls (Esc still pauses on a desktop testing it with ?tour=1)
+  if (tour && player.active) {
+    if (e.code === 'Escape') pause();
+    return;
+  }
   if (directorUI.handleKey(e)) return; // the shot panel's own keys, and any key while a shot plays
   // Esc: the search box and the shot panel's text fields take it first; with the mouse captured the browser
-  // uses it to release the mouse (then the pause card offers the menu); otherwise it opens the menu
-  if (e.code === 'Escape' && !locked()) return openSettings();
+  // uses it to release the mouse (then the game pauses); playing without a capture it pauses; on the start
+  // card it opens the settings. (While paused, pause-menu.js has the keys.)
+  if (e.code === 'Escape' && !locked()) return player.active ? pause() : openSettings();
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   player.keys.add(e.code);
@@ -424,7 +446,7 @@ window.addEventListener('keydown', (ev) => {
     // on the title card: Enter starts straight in a car
     if (e.code === 'Enter' && overlay.classList.contains('ready')) {
       start();
-      driveNow();
+      if (!tour) driveNow();
     }
     if (e.code === 'Space' && overlay.classList.contains('ready')) start(); // Space starts too, as games do
     return;
@@ -524,6 +546,7 @@ function updateHud(fps) {
 // ---------------------------------------------------------------- loop
 const clock = new THREE.Clock();
 let night = 0, hudTimer = 0, frames = 0, fpsTime = 0, fps = 60;
+const fpsRing = [];
 const look = new THREE.Vector3(), filmed = new THREE.Vector3();
 // Day (0) or night (1): read it with no argument, or switch at once, without the usual dusk.
 function nightNow(v) {
@@ -649,6 +672,7 @@ function tick(dt, pose, fine = false) {
     else {
       if (looker && !pose) looker.update(dt); // this frame's look input, before the player moves
       player.update(dt);
+      if (tour && !pose) tour.camera(dt); // Tour mode: the aerial view, and a wider lens in portrait
     }
     if (mp && !pose) mp.chase(dt); // flying in the sword view: the camera sits behind the sword
     if (!pose && camera.fov !== lensNow) scaleLights(); // the driving cameras widen the lens with speed
@@ -763,6 +787,8 @@ function tick(dt, pose, fine = false) {
     hudTimer += dt;
     if (fpsTime >= 0.5) {
       fps = frames / fpsTime;
+      fpsRing.push(fps); // (the last 5 s, for the feedback dialog)
+      if (fpsRing.length > 10) fpsRing.shift();
       frames = 0;
       fpsTime = 0;
     }
@@ -781,7 +807,7 @@ function tick(dt, pose, fine = false) {
 async function boot() {
   showCard(['load', 'load.data']);
   // Which district of Tokyo: ?area=shinjuku (the list is in tools/area.mjs).
-  areaKey = await chooseArea(!!roomUrl()); // ?area=, or the start screen's district picker
+  areaKey = await chooseArea(); // ?area=, or the start screen's district picker
   showCard(['load', 'load.data']);
   preloadTreeAtlases(); // the biggest download (trees.js), alongside the city's own data rather than after it
   const res = await trackedFetch(`/cities/${areaKey}.json`);
@@ -978,7 +1004,20 @@ async function boot() {
     }
   });
   autoTune({ quality, settings, setPreset, onSettings, busy: () => recorder.busy });
-  onSettingsClose(() => { if (overlay.classList.contains('hidden')) start(); });
+  pauseMenu = createPauseMenu({ resume: start });
+  onSettingsClose(() => {
+    if (overlay.classList.contains('hidden') && !tour) start();
+    else if (paused()) pauseMenu.focus();
+  });
+  // Tour mode (phones and tablets, or ?tour=1): the self-driving car starts on the first tap
+  if (device.tour) tour = createTour({ player: p, camera, canvas, looker, city, graph, traffic, placeCar: (x, z) => driveNow({ x, z }), resetCar, scaleLights });
+  // what the feedback dialog attaches (feedback.js shows it to the player before sending)
+  setFeedbackContext(() => ({
+    area: areaKey,
+    pos: p.vehicle ? [p.vehicle.x, p.vehicle.y || 0, p.vehicle.z] : [p.pos.x, p.pos.y, p.pos.z],
+    mode: p.mode, tour: !!tour, preset: settings().graphics.preset, scale: post.scale,
+    fps: fpsRing.length ? fpsRing.reduce((a, b) => a + b, 0) / fpsRing.length : fps, online: !!mp?.online,
+  }));
 
   const s = world.stats;
   const drawCounts = () => ($('counts').textContent = t('counts', { b: s.buildings.toLocaleString(), r: s.roads.toLocaleString(), t: s.trees.toLocaleString(), c: cars.parkedCount.toLocaleString() }));
@@ -1008,11 +1047,11 @@ async function boot() {
 
   performance.mark('tokyo:ready');
   // handy for debugging from the console
-  window.__game = { labels, shadow, quality, setPreset, settings, mp, looker, settingsOpen, THREE, renderer, scene, camera, player, tick, viewport, nightNow, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, towers, signs, street, bridges, rails, lightShow, fireLight, fireFireworks, festival, goWatchFireworks, nearestFestival, loose, directorUI, carRig, driveNow, resetCar, DriveSim, driveWorld, driveShot, director, recorder, record, post, models, treeModels, enterCar, farCity, setNight: (v) => skyCtl.setMode(v ? 'night' : 'day'), sky: skyCtl, startWeatherFeed, get weatherFeed() { return weatherFeed; } };
+  window.__game = { tour, pause, labels, shadow, quality, setPreset, settings, mp, looker, settingsOpen, THREE, renderer, scene, camera, player, tick, viewport, nightNow, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, towers, signs, street, bridges, rails, lightShow, fireLight, fireFireworks, festival, goWatchFireworks, nearestFestival, loose, directorUI, carRig, driveNow, resetCar, DriveSim, driveWorld, driveShot, director, recorder, record, post, models, treeModels, enterCar, farCity, setNight: (v) => skyCtl.setMode(v ? 'night' : 'day'), sky: skyCtl, startWeatherFeed, get weatherFeed() { return weatherFeed; } };
 }
 
 frame();
-window.__build = '2026-11-27.2'; // changing this changes the bundle's file name (see docs: a bad cached copy of a hashed file can only be escaped by a new name)
+window.__build = '2026-11-27.3'; // changing this changes the bundle's file name (see docs: a bad cached copy of a hashed file can only be escaped by a new name)
 boot().catch((err) => {
   console.error(err);
   showCard(['failed', String(err.message || err)]);
