@@ -26,9 +26,12 @@ npm run dev        # http://localhost:5183/?area=shibuya
 
 五个区的城市数据已经在 `public/cities/` 里，不用下载任何东西。没有配置服务器时是单机模式。
 
+区与区之间的地方（神田、秋叶原、上野；青山、外苑）是 1 公里见方的瓦片，不进 git（见 `docs/TILES.md`）。`npm run data:pull` 从 GitHub Release `tiles-v1` 下载到 `public/tiles/`；没有它们游戏照常运行，区与区之间是远景城市。
+
 | 命令 | 作用 |
 | --- | --- |
 | `npm run dev` | 开发服务器，端口 5183 |
+| `npm run data:pull` | 下载区与区之间的瓦片到 `public/tiles/`（可选） |
 | `npm run build` | 正式构建到 `dist/`（生成 WebP 贴图，去掉只给 Blender 用的文件） |
 | `node tools/test-astro.mjs` | 太阳、月亮的计算对照参考值 |
 | `node tools/look-test.mjs out --url http://localhost:5183` | 视角和操作的 20 项检查（需要开发服务器和 Chrome） |

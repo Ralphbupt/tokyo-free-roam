@@ -5,7 +5,7 @@ Thanks for wanting to improve the city. 中文在下半部分。
 ## How to send a change
 
 1. Fork the repository and create a branch from `main`.
-2. `npm ci`, then `npm run dev` (http://localhost:5183).
+2. `npm ci`, then `npm run dev` (http://localhost:5183). Optional: `npm run data:pull` for the full-detail tiles between the districts.
 3. Make **one change per pull request**. Small pull requests get merged; large mixed ones get asked to split.
 4. Before and after the change, take stills from the same camera and put both in the pull request:
    ```bash
@@ -48,7 +48,7 @@ Use the in-game feedback form (pause menu → Feedback) or open an issue with th
 ## 怎么提交改动
 
 1. Fork 仓库，从 `main` 建分支。
-2. `npm ci`，然后 `npm run dev`（http://localhost:5183）。
+2. `npm ci`，然后 `npm run dev`（http://localhost:5183）。可选：`npm run data:pull` 下载区与区之间的全细节瓦片。
 3. **一个 PR 只改一件事。** 小的 PR 容易合并，大而杂的会被要求拆开。
 4. 改之前和改之后，用同一个机位各截一组图，都放进 PR：
    ```bash

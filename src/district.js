@@ -103,6 +103,23 @@ export function excludeBoxes(city, boxes) {
   out.lod2Keep = (x, z) => inside(x, z) < 0;
   return { city: out, foreign: foreign.filter((f) => f.buildings.length) };
 }
+// A box less other boxes, as rectangles (none if it is all covered).
+export function subtractBoxes(box, minus) {
+  let rects = [box];
+  for (const m of minus) {
+    const next = [];
+    for (const r of rects) {
+      if (m.x0 >= r.x1 || m.x1 <= r.x0 || m.z0 >= r.z1 || m.z1 <= r.z0) { next.push(r); continue; }
+      if (m.z0 > r.z0) next.push({ x0: r.x0, x1: r.x1, z0: r.z0, z1: m.z0 });
+      if (m.z1 < r.z1) next.push({ x0: r.x0, x1: r.x1, z0: m.z1, z1: r.z1 });
+      const z0 = Math.max(r.z0, m.z0), z1 = Math.min(r.z1, m.z1);
+      if (m.x0 > r.x0) next.push({ x0: r.x0, x1: m.x0, z0, z1 });
+      if (m.x1 < r.x1) next.push({ x0: m.x1, x1: r.x1, z0, z1 });
+    }
+    rects = next;
+  }
+  return rects;
+}
 // The street plan's furniture inside the boxes, hidden (street-furniture.js skips hidden items everywhere).
 function hideInPlan(plan, boxes) {
   if (!boxes.length) return;
@@ -156,7 +173,8 @@ export class District {
   constructor(ds, frame) {
     this.ds = ds;
     this.key = ds.key;
-    const o = offsetIn(frame, ds);
+    // (a tile, tiles.js, brings its own shift into the session frame)
+    const o = ds.place || offsetIn(frame, ds);
     // the first district is exactly at the origin (its offset is zero up to rounding: make it exactly zero)
     this.offset = new THREE.Vector3(Math.abs(o.x) < 1e-6 ? 0 : o.x, 0, Math.abs(o.z) < 1e-6 ? 0 : o.z);
     this.group = new THREE.Group();
@@ -240,6 +258,8 @@ export class District {
     progress('load', 'load.landmarks');
     this.landmarks = await step('landmarks', () => placeLandmarks(scene, city, shared.landmarkModels));
     this.world = await step('city', () => buildCity(city, scene, (msg) => progress('progress', msg), this.landmarks, { ground: !!opts.ground, slice, lod2Keep: city.lod2Keep }));
+    // (a tile's LOD2 bytes are not needed once built: only the current district's are read again, showfx.js)
+    if (this.ds.tile) city.lod2Data = this.raw.lod2Data = null;
     this.towers = await step('towers', () => addTowers(scene, city));
     this.signs = await step('signs', () => addSigns(scene, city));
     // one set of solids for the street plan and the player (the plan used to make its own)
@@ -278,7 +298,7 @@ export class District {
     this.bridges = await step('bridges', () => addBridgeStructures(scene, city));
     this.rails = await step('rails', () => addRails(scene, city));
     progress('load', 'load.trees');
-    this.trees = new Trees(scene, city.trees, city.treeKinds);
+    this.trees = new Trees(scene, city.trees, city.treeKinds, { shareShapes: !!this.ds.tile });
     this.treeModels = await this.trees.loadModels();
     await step('trees', () => this.trees.build());
     progress('load', 'load.roofs');
@@ -293,12 +313,20 @@ export class District {
     this.lots = lots;
     // the district's own ground over its box: drawn after the far city's ground layers and before the
     // district's own, so that none of the far city's ground shows inside the box
+    // (a tile's leaves out the districts' boxes: there the far city's ground shows until that district comes)
     {
-      const b = this.ds.bounds, g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute([b.x0, 0, b.z0, b.x1, 0, b.z0, b.x1, 0, b.z1, b.x0, 0, b.z1], 3));
-      g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array([0, 127, 0, 0, 127, 0, 0, 127, 0, 0, 127, 0]), 3, true));
-      g.setAttribute('aColor', new THREE.BufferAttribute(new Uint8Array([...GROUND_COLOUR, ...GROUND_COLOUR, ...GROUND_COLOUR, ...GROUND_COLOUR]), 3, true));
-      g.setIndex([0, 2, 1, 0, 3, 2]);
+      const rects = this.ds.tile ? subtractBoxes(this.ds.bounds, boxes) : [this.ds.bounds];
+      const g = new THREE.BufferGeometry(), pos = [], idx = [];
+      for (const b of rects) {
+        const v = pos.length / 3;
+        pos.push(b.x0, 0, b.z0, b.x1, 0, b.z0, b.x1, 0, b.z1, b.x0, 0, b.z1);
+        idx.push(v, v + 2, v + 1, v, v + 3, v + 2);
+      }
+      const n = pos.length / 3;
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(n * 3).map((_, i) => (i % 3 === 1 ? 127 : 0)), 3, true));
+      g.setAttribute('aColor', new THREE.BufferAttribute(new Uint8Array(n * 3).map((_, i) => GROUND_COLOUR[i % 3]), 3, true));
+      g.setIndex(idx);
       const mask = new THREE.Mesh(g, flatMaterial({ decal: true, doubleSide: true, surface: 1 }));
       mask.name = 'District ground';
       mask.renderOrder = -49.45;
@@ -306,7 +334,7 @@ export class District {
       scene.add(mask);
     }
     // plain copies of the buildings left to another district, for when that one is gone
-    await step('stand-ins', () => {
+    if (opts.standIns !== false) await step('stand-ins', () => {
       const material = buildingMaterial();
       for (let k = 0; k < exclude.length; k++) {
         const f = foreign.find((x) => x.box === exclude[k].box);
@@ -379,7 +407,7 @@ export class District {
       g.dispose();
     }
     // (the trees' instanced copies of their shapes: their sources too)
-    for (const b of this.trees?.local || []) for (const x of [b.core, b.detail]) x.source.dispose();
+    if (!this.trees?.shareShapes) for (const b of this.trees?.local || []) for (const x of [b.core, b.detail]) x.source.dispose();
     this.trees?.plane?.dispose();
     for (const m of materials) {
       if (live.has(m)) continue;

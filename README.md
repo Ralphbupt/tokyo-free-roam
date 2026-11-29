@@ -26,9 +26,12 @@ npm run dev        # http://localhost:5183/?area=shibuya
 
 The city data for all five districts is in `public/cities/`, so this works without downloading anything. With no server configured the game is single-player.
 
+The land between the districts (Kanda, Akihabara, Ueno; Aoyama, Gaien) comes as 1 km tiles that are not in git (`docs/TILES.md`). `npm run data:pull` downloads them from the GitHub Release `tiles-v1` into `public/tiles/`; without them the game is the same, with the far city between the districts.
+
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Development server on port 5183 |
+| `npm run data:pull` | Download the tiles between the districts into `public/tiles/` (optional) |
 | `npm run build` | Production build in `dist/` (adds WebP textures, leaves out Blender-only files) |
 | `node tools/test-astro.mjs` | Sun and moon maths against reference values |
 | `node tools/look-test.mjs out --url http://localhost:5183` | Camera and controls, 20 checks (needs the dev server and Chrome) |

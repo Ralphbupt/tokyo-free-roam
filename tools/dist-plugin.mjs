@@ -10,9 +10,9 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync 
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 
-// (and the 1 km tiles between the districts, public/tiles/: no released game loads them yet, and they ship as a
-// GitHub Release asset; drop this line when the tile loader goes live)
-const BLENDER_ONLY = [/^models\/trees\/.*\.glb$/, /^models\/trees\/manifest\.json$/, /^tiles\//];
+//  - the 1 km tiles between the districts (public/tiles/, src/tiles.js) ship as they are, their LOD2 gzipped
+//    like the districts'; they are not in git: the deploy fetches them first (npm run data:pull)
+const BLENDER_ONLY = [/^models\/trees\/.*\.glb$/, /^models\/trees\/manifest\.json$/];
 const ATLASES = [/^models\/trees\/tree-(sprays|impostors)\.png$/, /^signs\/signs-[a-z]+\.png$/, /^street\/atlas\.png$/];
 
 export function distPlugin() {
@@ -41,7 +41,7 @@ export function distPlugin() {
         for (const f of readdirSync(join(out, rel), { withFileTypes: true })) {
           const r = rel ? `${rel}/${f.name}` : f.name;
           if (f.isDirectory()) walk(r);
-          else if (/^cities\/.*\.lod2\.bin$/.test(r)) {
+          else if (/^(cities|tiles)\/.*\.lod2\.bin$/.test(r)) {
             const raw = readFileSync(join(out, r));
             if (raw[0] !== 0x1f) writeFileSync(join(out, r), gzipSync(raw, { level: 9 }));
           } else if (ATLASES.some((re) => re.test(r))) {

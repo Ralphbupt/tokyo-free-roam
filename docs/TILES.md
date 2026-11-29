@@ -121,3 +121,142 @@ Then run the build steps again.
 
   The remaining 0.1 m is the 0.1 m rounding of both files. With the exact affine the district and tile geometry agree to that rounding.
 - **Node key limit.** The node key `round(x*10)*100003 + round(z*10)` collides once z spans more than 10 km. The world frame's z runs from −4036 to +4036 for the five districts, so it is safe now. It is not safe for all of Tokyo.
+# Stage C2: tiles streaming in at runtime, dissolves, far-city colours, hosting
+
+Diffs are against `/Users/liko/tokyo-blender` as it stood at hand-back (after the world-room merge into
+`src/main.js`, 3-way merged; every diff passes `patch --dry-run -p1` on a fresh copy, and the patched copy
+plus `new-files/` builds and passes look-test 20/20 and i18n 0).
+
+Apply: `for d in merge-diffs/*.diff merge-diffs/.*.diff; do patch -p1 < $d; done; cp -R merge-diffs/new-files/* .`
+
+## Files
+
+New (`new-files/`):
+- `src/tiles.js`: tile index, placement, the shared byte budget, the streamer (load / release / traffic share).
+- `src/fade.js`: the screen-door dissolve (shader variant patched in per material, compiled off-thread first).
+- `tools/tiles-pack.mjs` (`npm run tiles:pack`), `tools/data-pull.mjs` (`npm run data:pull`).
+
+Changed:
+- `src/main.js`: tiles in `shownList()` (so traffic, lights, colliders, labels, landing all include them); `arrive()` /
+  `leave()` with dissolves (districts arrive with a dissolve too; districts still leave without one); district
+  loading shares the budget with tiles; tiles never become `current`; far city gets tile buckets; lights re-baked
+  once per frame at most and released tiles freed one per frame; `?notiles` switch; `window.__game.tiles/fader`.
+- `src/district.js`: a dataset may bring its own shift (`ds.place`); tiles skip stand-ins and leave district boxes
+  out of their ground mask; tiles share tree shapes; tile LOD2 bytes dropped after build.
+- `src/far-city.js`: buckets may carry `minus` boxes (tile box less district boxes); `lookOf` now uses the
+  district/tile palette, height mix and facade styles of `tools/build-city.mjs`.
+- `src/trees.js`: `shareShapes` option; growing a batch frees only its own per-tree buffers (needed once shapes
+  are shared; harmless otherwise).
+- `tools/dist-plugin.mjs`: `tiles/` stays in dist, its `.lod2.bin` gzipped like the districts'.
+- `.github/workflows/deploy.yml`: `npm run data:pull` before the build. `package.json`: two scripts.
+  `.gitignore`: `release/`. README (en/zh) and CONTRIBUTING: one line each about `data:pull`.
+
+## Decisions taken (the user may want to revisit)
+
+1. **Placement**: one plain shift per region, fitted to the districts that region touches as they are placed this
+   session (seams 0.2-1.1 m by start district). The world-room `src/world-frame.js` maps points outside districts
+   with `offsetIn(session, WORLD)`; my shift differs from that by at most 1.1 m (x only; z identical):
+   shibuya start kanda +0.90 / aoyama -0.75, shinjuku +0.02 / +0.10, tower +1.09 / -0.94, marunouchi +0.42 / -0.31,
+   asakusa -0.73 / +0.82 m. So a remote player between districts is drawn up to ~1 m off the tile city. If exact
+   agreement matters more than the seams, replace `regionShift()` in `src/tiles.js` by `offsetIn(frameDs, WORLD)`
+   (one line), at the cost of tile-to-district seams of up to ~2 m instead of ~1 m.
+2. **Overlap rule**: a tile never builds anything whose point (building outline mean, tree, lamp, sign, ...) lies in
+   any district box, loaded or not (`district.js excludeBoxes`). Those places stay the far city's until the district
+   itself loads. Roads only partly inside are kept whole (as stage B does between districts). Tiles >= 99.5 %
+   inside districts are never loaded (-2_2, -2_3).
+3. **Budget**: tiles and districts share one budget = the two largest districts' city files (7.35 MB). A tile counts
+   `city bytes x (1 - 0.5 x district share) + 0.25 MB`. Nearer first: a tile may evict tiles, or districts other than
+   the current / far-city one, that are >= 150 m further; a district evicts tiles further than itself.
+4. **Fade**: 1 s screen-door dissolve; the far buildings it replaces dissolve the other way pixel for pixel. Tiles
+   dissolve out when released. Districts dissolve in; their release (at 3 km) still pops, as in stage B.
+5. **Far-city palette** changed for everyone (statistical match to the full-detail look, see numbers).
+
+## Numbers
+
+Flights: headless Chrome (Metal), 1280x633 canvas, positions driven from a script, frame deltas of rAF with the
+still captures cut out. Routes: Marunouchi (1400,-300) -> Akihabara -> Ueno -> Asakusa (4.7 km); Shibuya station ->
+Omotesando -> Gaien -> Aoyama-itchome -> Tokyo Tower (5.7 km). 55 m/s at 250 m, 40 m/s at 80 m.
+
+| flight | before: p95 / worst ms | after (final3): p95 / worst ms | frames >50 ms before / after |
+| --- | --- | --- | --- |
+| M 250 m day | 18.1 / 83.7 | 18.1 / 40.0 (final4: 17.9 / 37.7) | 1 / 0 |
+| M 80 m night | 17.9 / 35.7 | 18.1 / 37.5 | 0 / 0 |
+| M 80 m day | - | 17.9 / 37.0 | - / 0 |
+| M 250 m night | - | 18.1 / 34.4 | - / 0 |
+| S 250 m day | 17.9 / 277.1 | 17.9 / 54.5 | 5 / 1 |
+| S 80 m night | 17.8 / 59.0 | 18.1 / 52.1 (final4: 18.1 / 51.6) | 3 / 1 |
+| S 80 m day | - | 17.8 / 54.5 | - / 2 |
+| S 250 m night | - | 17.8 / 53.9 | - / 1 |
+
+Median 16.7 ms (vsync) everywhere. The remaining 50 ms frames are inside district loads (stage B's own slices:
+`load tower`, `load marunouchi`), not tile loads. Tile loads take 0.3-0.9 s of 5 ms slices. Two fixes found on the
+way: compiling the dissolve variant for the screen instead of a render target recompiled every program on first
+draw (a 100 ms frame); releasing 7 tiles at once (when Asakusa takes the budget) re-baked the light map 7 times and
+freed 7 tiles in one frame (81 ms). Both fixed.
+Without tiles (`public/tiles` removed): same event sequence as before; M 250 day p95 18.0 / worst 37.9 ms (before 83.7:
+the district dissolve compile fix also covers it).
+
+Memory, JS heap after two forced GCs / geometry bytes held (MB), hovering at 250 m until settled:
+
+| place | stage B (no tiles) | with tiles (final) |
+| --- | --- | --- |
+| Tokyo st north | 357 / 303 (M+T) | 293 / 283 (M + 6 tiles) |
+| Akihabara | 370 / 310 (M+A) | 287 / 280 (M + 5) |
+| Ueno | 370 / 310 (M+A) | 284 / 279 (M + 5) |
+| Asakusa edge | 357 / 346 (M+A) | 354 / 309 (A + 4) |
+| Omotesando | 368 / 286 (S+T) | 263 / 249 (S + 6) |
+| Gaien | 328 / 269 (S+Shinjuku) | 273 / 254 (S + 7) |
+| Aoyama-itchome | 369 / 286 (S+T) | **393 / 310 (S+T + 2)** |
+
+Stage B's own peak in these measurements is 370 MB heap / 346 MB geometry. One point is over on heap: S + Tower +
+2 tiles at Aoyama-itchome, +23 MB (6 %); geometry stays under. Before the tree-shape sharing a tile held ~17 MB of
+cloned tree shapes; that is gone. The byte budget is a proxy; tightening `TILE_FIXED` in `src/tiles.js` removes the
+overshoot at the price of fewer tiles (I measured a stricter weighting: Akihabara then had only 3 tiles).
+
+Colour match (far city vs full detail, mean linear RGB of buildings by height band, all 28 tiles vs Marunouchi's far
+file within 5 km): before, the far city's low buildings were 10-18 % brighter and its 15-45 m buildings had no glass
+(detail: 10 %). After: within 1-3 % in every band, glass shares equal (0 / 10 / 45 / 71 %). Individual buildings
+still change colour in the dissolve (the far city has no per-building seed shared with the generator).
+
+## Stills (all in `P-tiles/`, scratch)
+
+- Flights, every 400 m: `final3/{m,s}{80,250}{d,n}-NN.png` (contact sheets `final3/sheet-*.png` where made,
+  `final/sheet-m80n.png`, `after3/sheet.png`, `final4/sheet-m250d.png`); before: `before/*.png`.
+- Handover mid-dissolve (8 s fade for the camera): `fade2/fade-0-before.png`, `fade-1-early`, `fade-2-mid`,
+  `fade-3-late`, `fade-5-all`; crops `fade2/crop-*.png`; colour pair sheet `fade2/colour-pair-sheet.png`
+  (top left: old far palette, top right: new far palette, bottom: mid-dissolve, full detail).
+- Seams: `seams/seam-tt-{day,night,above}.png` (tile 1_-2 / 1_-3 on Chuo-dori),
+  `seams/seam-td-M-*.png` (tile 1_-1 / Marunouchi north edge), `seams/seam-td-T*.png` (tile -3_1 / Tower west edge,
+  Aoyama-dori), `seams/seam-td-S-*.png` (tile -4_2 / Shibuya east edge).
+
+## Weak or unverified
+
+- Shadows do not dissolve (shadow pass draws the new buildings from the first frame).
+- Parked cars, and materials shared with what is already showing, pop instead of dissolving.
+- Traffic is per tile: cars leave at a tile seam (`road leaves the map`) instead of driving on. Visible at street level only.
+- Minimap, search, transit lines and the room stay the current district's while over tiles (the map is empty there).
+- With the memory cap, coverage thins when two districts are held: e.g. arriving at Asakusa evicts the tiles behind,
+  and near Ueno some of Ueno Park was far city for a few seconds in the final M flight.
+- Districts leaving at 3 km still pop (far city back in one frame), as stage B.
+- Phones/tablets: unchanged by construction (`STREAMING` false there, so the tile index is never fetched); not run on a device.
+- Real-GPU check at night only in headless Chrome with Metal; lights, signs, shadows looked right in the night flights.
+
+## Release commands (not run; nothing created, uploaded or pushed)
+
+```bash
+cd /Users/liko/tokyo-blender
+npm run tiles:pack        # checks every file against index.json -> release/tiles-v1.tar.gz (+ .sha256), 6.6 MB
+gh release create tiles-v1 release/tiles-v1.tar.gz release/tiles-v1.tar.gz.sha256 \
+  --repo Ralphbupt/tokyo-free-roam --title "Tiles v1" \
+  --notes "1 km tiles between the districts (docs/TILES.md)."
+# later rebuilds: gh release upload tiles-v1 release/tiles-v1.tar.gz release/tiles-v1.tar.gz.sha256 --clobber
+npm run data:pull         # check: downloads, verifies, unpacks into public/tiles/v1 ("already complete" if same)
+```
+
+The deploy workflow runs `npm run data:pull` before `npm run build`; with no release it says so and builds without
+tiles (exit 0); a wrong download fails the deploy (exit 1). `dist/tiles` is 17 MB (lod2 gzipped), 79 files.
+After the first deploy with tiles, also check `https://tokyo.liko.page/tiles/v1/index.json` is 200 application/json
+(the client treats an HTML answer as "no tiles").
+
+Tested: pack -> serve -> pull round trip gives identical files; a second pull skips; an HTML answer fails with a
+message; the real release URL (none yet) exits 0 with "no tiles release".

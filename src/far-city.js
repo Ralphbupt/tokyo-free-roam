@@ -2,8 +2,8 @@
 // horizon (public/cities/<key>.far.json, written by tools/far-city.mjs), and Tokyo Tower and Skytree.
 //
 // Buildings go through the same building material as the district's own, so day and night, lit windows
-// and the haze all match; only their colours and facade styles are chosen here, for Tokyo (pale tile and
-// concrete, grey-blue glass towers), because PLATEAU has heights and outlines but no materials.
+// and the haze all match; only their colours and facade styles are chosen here (lookOf: the districts' own
+// palette and mix), because PLATEAU has heights and outlines but no materials.
 // The ground layers are decals at y = 0 like the district's (city.js), drawn just before them so that
 // where the two overlap at the seam the district's own wins.
 
@@ -19,13 +19,38 @@ const hash = (a, b) => {
   return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
 };
 
-// Tokyo's ordinary buildings are faced in pale tile, painted render and concrete; towers in grey-blue glass.
-const TILE = [0xdcd8cf, 0xd3cec3, 0xe2ded4, 0xc9c5bb, 0xd2c9b6, 0xd9cfbd, 0xc4c1ba, 0xcbc6b8];
-const CONCRETE = [0xb3b2ad, 0xa8a8a4, 0x9d9e9c, 0xb9b5ac, 0x8f9193];
-const GLASS = [0x7f93a2, 0x6f8595, 0x8b9ca8, 0x627788, 0x95a6b0, 0x748896];
+// The far city's buildings take the same palette, the same mix by height and the same facade styles as the
+// districts' and tiles' own buildings where OpenStreetMap says nothing of their walls (tools/build-city.mjs
+// fallbackColour, styleOf), so that when a district or tile comes in over them (fade.js) the city keeps its
+// tone: a building may change colour, the neighbourhood does not. (Measured on the tiles: low buildings
+// were 10-18 % brighter out here, and the mid-rise had no glass at all.) PLATEAU gives no materials.
+const PAL = {
+  white: [0xe4e2dc, 0xdcd9d1, 0xe9e6de, 0xd3d1ca, 0xdfdcd2, 0xcfcdc8, 0xe6e1d6],
+  beige: [0xd6ccb6, 0xcec3ab, 0xdbd2bf, 0xc6baa2, 0xd2c7b4, 0xbfb49e],
+  grey: [0xa9a9a5, 0x9c9d9d, 0xb4b3ad, 0x8e9092, 0xbdbbb5, 0x84878a],
+  brown: [0x8c7765, 0x7d6a5c, 0x9a8672, 0x6f6157, 0xa39080],
+  dark: [0x5a5d60, 0x4c4f53, 0x66686a, 0x54514e],
+  glass: [0x6f8ea3, 0x5f7f96, 0x7c9aa9, 0x53708a, 0x86a2ae, 0x4d6679, 0x6a8791],
+  steel: [0x5c6468, 0x6b7378, 0x4b5257, 0x7a8287],
+};
+// [share, palette, glass] by height, as tools/build-city.mjs
+const MIX = [
+  [100, [[0.6, 'glass', 1], [0.16, 'steel', 1], [0.16, 'white', 0], [0.08, 'grey', 0]]],
+  [45, [[0.38, 'glass', 1], [0.1, 'steel', 1], [0.26, 'white', 0], [0.16, 'grey', 0], [0.1, 'beige', 0]]],
+  [15, [[0.1, 'glass', 1], [0.34, 'white', 0], [0.22, 'grey', 0], [0.18, 'beige', 0], [0.1, 'brown', 0], [0.06, 'dark', 0]]],
+  [-1, [[0.4, 'white', 0], [0.2, 'beige', 0], [0.2, 'grey', 0], [0.12, 'brown', 0], [0.08, 'dark', 0]]],
+];
 // roofs of houses: grey or dark slate metal and tile, now and then a brown one
 const HOUSE_ROOF = [0x6b6d70, 0x5d6166, 0x7c7d7c, 0x6f655c];
 const pick = (list, r) => list[Math.floor(r * list.length) % list.length];
+// tools/build-city.mjs styleOf
+function styleOf(c, g, h, k) {
+  const r = (c >> 16) & 255, gr = (c >> 8) & 255, b = c & 255;
+  const l = 0.299 * r + 0.587 * gr + 0.114 * b, spread = Math.max(r, gr, b) - Math.min(r, gr, b);
+  if (g) return l < 118 && spread < 26 ? 5 : h < 40 && k < 0.5 ? 4 : 3;
+  if (h < 13) return 1;
+  return h < 60 && k >= 0.68 ? 0 : 4;
+}
 
 // What a PLATEAU outline and height becomes: a building record as city.json has them (see tools/build-city.mjs:
 // c colour, s seed 0..999, st facade style, g glass, rc roof colour).
@@ -34,17 +59,13 @@ function lookOf(h, x, z) {
   const ix = Math.round(x), iz = Math.round(z);
   const r = hash(ix, iz), r2 = hash(iz + 7, ix - 3), r3 = hash(ix * 3 + 1, iz * 5 + 2);
   const rec = { s: Math.floor(r3 * 1000) };
-  if (h >= 90 ? r < 0.72 : h >= 45 ? r < 0.3 : false) {
-    // curtain wall; the odd dark metal grid among the towers
-    rec.g = 1;
-    if (r2 < 0.12) { rec.c = 0x5c6368; rec.st = 5; }
-    else { rec.c = pick(GLASS, r2); rec.st = 3; }
-  } else {
-    rec.c = r2 < 0.72 ? pick(TILE, r3 * 7.1) : pick(CONCRETE, r3 * 5.3);
-    // ribbon windows (offices, flats with balconies) or punched windows (smaller blocks)
-    rec.st = h >= 24 ? (r3 < 0.7 ? 4 : 0) : r3 < 0.45 ? 4 : 0;
-    if (h < 12 && r2 > 0.35) rec.rc = pick(HOUSE_ROOF, r);
-  }
+  const table = MIX.find(([above]) => h > above)[1];
+  let acc = 0, row = table[table.length - 1];
+  for (const t of table) if (r < (acc += t[0])) { row = t; break; }
+  rec.c = pick(PAL[row[1]], r2);
+  if (row[2]) rec.g = 1;
+  rec.st = styleOf(rec.c, row[2], h, hash(ix * 5 + 3, iz * 7 + 1));
+  if (h < 12 && !row[2] && r3 > 0.35) rec.rc = pick(HOUSE_ROOF, r);
   return rec;
 }
 
@@ -55,11 +76,12 @@ const RINGS = [2000, 6000, Infinity];
 
 // Which of the other districts' boxes a point lies in, as a key ('' for none, '2', '1,3'): the far city's
 // buildings, lamps and crowns inside a district's box are hidden while that district is drawn in full.
+// (a box may carry `minus`, boxes it does not claim: a tile's box less the districts' boxes, src/tiles.js)
+const inside = (b, x, z) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1;
 const bucketOf = (boxes, x, z) => {
   let k = '';
   for (let i = 0; i < boxes.length; i++) {
-    const b = boxes[i].box;
-    if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) k += (k ? ',' : '') + i;
+    if (inside(boxes[i].box, x, z) && !boxes[i].minus?.some((m) => inside(m, x, z))) k += (k ? ',' : '') + i;
   }
   return k;
 };
