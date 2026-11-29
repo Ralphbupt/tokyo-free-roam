@@ -55,6 +55,9 @@ export const t = (k, ...a) => (STRINGS[current.lang]?.[k] ?? STRINGS.zh[k] ?? k)
 // ---------------------------------------------------------------- actions (rows of the key table)
 // canonical: the code the game tests; label: [zh, ja, en]; def: default [primary, secondary]; short: in
 // the HUD's short key list
+// Driving is switched off for now (it has problems to sort out first): walking and flying only. ?drive
+// turns it back on for testing. Tour mode on phones still rides its self-driving car.
+export const DRIVING = new URLSearchParams(globalThis.location?.search || '').has('drive');
 const ACTIONS = [
   { g: 'gMove', code: 'KeyW', def: ['KeyW', 'ArrowUp'], label: ['前进 · 油门', '前進・アクセル', 'Forward · Throttle'], short: 1 },
   { g: 'gMove', code: 'KeyS', def: ['KeyS', 'ArrowDown'], label: ['后退 · 刹车倒车', '後退・ブレーキ', 'Back · Brake/reverse'], short: 1 },
@@ -71,6 +74,7 @@ const ACTIONS = [
   { g: 'gWalk', code: 'KeyR', def: ['KeyR', ''], label: ['开车时回到路上', '道路に戻る（運転中）', 'Back on the road (driving)'] },
   { g: 'gWalk', code: 'KeyY', def: ['KeyY', ''], label: ['鸣笛（开车时）', 'クラクション', 'Horn (driving)'] },
   { g: 'gUi', code: 'KeyF', def: ['KeyF', ''], label: ['搜索地点并导航', '場所を検索', 'Search & navigate'], short: 1 },
+  { g: 'gUi', code: 'KeyT', def: ['KeyT', ''], label: ['地图（铁路和地铁线路）', '地図（鉄道・地下鉄の路線）', 'Map (rail and subway lines)'], short: 1 },
   { g: 'gUi', code: 'KeyM', def: ['KeyM', ''], label: ['静音', 'ミュート', 'Mute'] },
   { g: 'gUi', code: 'KeyH', def: ['KeyH', ''], label: ['隐藏界面', 'UI を隠す', 'Hide HUD'] },
   { g: 'gUi', code: 'KeyB', def: ['KeyB', ''], label: ['镜头设计', 'カメラ設計', 'Shot designer'] },
@@ -87,6 +91,7 @@ const ACTIONS = [
   { g: 'gLook', code: 'LookUp', def: ['', ''], lookDef: ['ArrowUp', ''], label: ['视角向上', '視点 上', 'Look up'] },
   { g: 'gLook', code: 'LookDown', def: ['', ''], lookDef: ['ArrowDown', ''], label: ['视角向下', '視点 下', 'Look down'] },
 ];
+if (!DRIVING) for (const a of ACTIONS) { if (a.code === 'KeyE' || a.code === 'KeyN') delete a.short; if (a.code === 'KeyV') a.short = 1; }
 const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 // a row's default keys: with keyboard look on, the arrows leave the movement rows for the look rows
 function defOf(a) {
@@ -130,7 +135,7 @@ function defaults() {
     },
     graphics: { preset, ...GRAPHICS[preset], fov: 70, fpsCap: 60, showFps: true },
     audio: { master: 1, muteUnfocused: true },
-    game: { units: 'kmh', sharedTime: true, names: true, labels: false, festival: true, nameReach: 600, hud: true, shake: 1, timeMode: 'real', timeSpeed: 1, weather: 'real', clock: true }, // shake: camera shake on impacts, 0..1; timeMode…clock: the sky (sky.js, via main.js)
+    game: { units: 'kmh', sharedTime: true, names: true, labels: false, transit: 'map', festival: true, nameReach: 600, hud: true, shake: 1, timeMode: 'real', timeSpeed: 1, weather: 'real', clock: true }, // shake: camera shake on impacts, 0..1; timeMode…clock: the sky (sky.js, via main.js)
   };
 }
 // stored settings over the defaults, one level deep, so options added later get their default values
@@ -175,6 +180,8 @@ function changed(fromServer = false) {
   }
 }
 export function setSync(fn) { syncSettings = fn; }
+// change one setting from outside the menu (the big map's checkbox: nav.js), as the menu would
+export function setSetting(path, value) { set(path, value); }
 export function replaceSettings(saved) {
   current = merge(defaults(), saved);
   changed(true);
@@ -653,6 +660,7 @@ function drawAudio(body) {
 function drawGame(body) {
   row(body, L('速度单位', '速度の単位', 'Speed units'), '', choice('game.units', [['kmh', 'km/h'], ['mph', 'mph']]));
   row(body, L('显示建筑和地点名称', '建物・場所の名前を表示', 'Show building and place names'), L('飞行和步行时浮在地标上方的名字', 'ランドマークの上に浮かぶ名前', 'The names floating over landmarks'), toggle('game.labels'));
+  row(body, L('铁路和地铁线路', '鉄道・地下鉄の路線', 'Rail and subway lines'), L('小地图和地图（T）上画出线路和车站。选“地图和城市中”时，飞行中还会把地下的线路画在地面上，并在车站上方标出站名。', 'ミニマップと地図（T）に路線と駅を表示。「地図と街の中」では、飛行中に地下の路線を地面に描き、駅名も表示します。', 'Lines and stations on the minimap and the map (T). “Maps and city” also draws the underground lines on the ground and names the stations while you fly.'), choice('game.transit', [['off', L('关', 'オフ', 'Off')], ['map', L('仅地图', '地図のみ', 'Maps only')], ['all', L('地图和城市中', '地図と街の中', 'Maps and city')]]));
   row(body, L('花火大会', '花火大会', 'Fireworks festivals'), L('每晚东京各地的花火大会（隅田川、东京湾、神宫外苑……），跟随东京时间；关掉后不放也不出声。', '毎晩、東京各地の花火大会（隅田川・東京湾・神宮外苑…）。東京時間に合わせて開催。オフで表示も音もなし。', 'Nightly fireworks festivals around Tokyo (Sumida, the bay, Jingu…) on Tokyo time. Off: none drawn or heard.'), toggle('game.festival'));
   row(body, L('显示其他玩家昵称', '他プレイヤーの名前', 'Show player names'), '', toggle('game.names'));
   row(body, L('昵称显示距离', '名前の表示距離', 'Name label distance'), L('超过这个距离昵称渐隐（飞行中的玩家加倍）。', 'この距離を超えると名前が消えます。', 'Names fade out beyond this distance (doubled for flyers).'), slider('game.nameReach', 100, 2000, 50, (v) => `${v} m`));

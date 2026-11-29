@@ -30,6 +30,7 @@ import { createDirectorUI } from './director-ui.js';
 import { createRecorder } from './recorder.js';
 import { createPost } from './post.js';
 import { Labels } from './labels.js';
+import { Transit, loadTransit } from './transit.js';
 import { placeDrones, useCityLasers } from './showfx.js';
 import { planFromEvent } from './fireworks.js';
 import { Fireworks } from './fireworks-view.js';
@@ -41,7 +42,7 @@ import { planLots, addStreetGround } from './street-ground.js';
 import { addTrains } from './trains.js';
 // online play, start screen, settings and sign-in (all optional: see docs/PROTOCOL.md)
 import { device, chooseArea, trackedFetch, fetchBinary, showReady } from './start-screen.js';
-import { setPreset, settings, onSettings, remapKey, applyEngine, openSettings, settingsOpen, onSettingsClose, skipFrame, speedText } from './settings.js';
+import { DRIVING, setPreset, settings, onSettings, remapKey, applyEngine, openSettings, settingsOpen, onSettingsClose, skipFrame, speedText, setSetting, keyName } from './settings.js';
 import { setFeedbackContext } from './feedback.js'; // (first of the UI modules: it starts keeping console errors)
 import { createPauseMenu } from './pause-menu.js';
 import { createTour } from './tour.js';
@@ -79,7 +80,7 @@ function showCard(next = card) {
     k.textContent = 'Enter';
     const [before, after] = t('ready.enter').split('{k}');
     sub.append(before, k, after);
-    overlayText.append(sub);
+    if (DRIVING) overlayText.append(sub);
   } else if (kind === 'paused') {
     overlayTitle.textContent = t('pause.title');
     overlayText.textContent = t('pause.click');
@@ -125,6 +126,7 @@ let directorUI = null; // the shot-design panel (B)
 let recorder = null; // records a shot to video, frame by exact frame (Z in the shot panel)
 let nav = null; // minimap, search, route
 let labels = null; // names over the landmarks (labels.js)
+let transit = null; // the railway and subway network (transit.js), loaded after the city is up
 let trees = null;
 let street = null; // lamp posts, signals, poles and wires... (street-furniture.js)
 let shadow = null;
@@ -446,7 +448,7 @@ window.addEventListener('keydown', (ev) => {
     // on the title card: Enter starts straight in a car
     if (e.code === 'Enter' && overlay.classList.contains('ready')) {
       start();
-      if (!tour) driveNow();
+      if (!tour && DRIVING) driveNow();
     }
     if (e.code === 'Space' && overlay.classList.contains('ready')) start(); // Space starts too, as games do
     return;
@@ -454,15 +456,16 @@ window.addEventListener('keydown', (ev) => {
   if (e.code === 'Tab') e.preventDefault();
   if (mp && mp.key(e.code)) return; // emotes 1-4, horn Y, sword view X, player list Tab
   if (e.code === 'KeyF') return nav.openSearch();
+  if (e.code === 'KeyT') return nav.openMap(); // the big map, with the rail and subway lines
   if (e.code === 'KeyM') audio.setMuted(!audio.muted);
   if (e.code === 'KeyC' && player.mode === 'walk') player.thirdPerson = !player.thirdPerson;
   if (e.code === 'KeyC' && player.mode === 'drive') player.nextView(); // (C is 下降 when flying; only a view change in a car)
-  if (e.code === 'KeyN') driveNow();
+  if (e.code === 'KeyN' && DRIVING) driveNow();
   if (e.code === 'KeyR' && player.mode === 'drive') resetCar();
   if (e.code === 'KeyV') player.toggleMode();
   if (e.code === 'KeyE') {
     const was = player.mode;
-    if (was === 'walk') enterCar();
+    if (was === 'walk' && DRIVING) enterCar();
     else if (was === 'drive' && player.speed < 3) player.exit();
     if (player.mode !== was) audio.door();
   }
@@ -492,7 +495,7 @@ function pollPad() {
   if (player.mode === 'drive') {
     if (now[3] && !padWas[3]) player.nextView();
     if (now[2] && !padWas[2]) resetCar();
-  } else if (now[0] && !padWas[0]) driveNow();
+  } else if (now[0] && !padWas[0] && DRIVING) driveNow();
   padWas = now;
 }
 // the driving panel: speed, gear, revs, which car and which view (refreshed every frame while driving)
@@ -526,7 +529,7 @@ function updateHud(fps) {
   const m = city.meta;
   const lat = m.lat0 - player.pos.z / m.mz, lon = m.lon0 + player.pos.x / m.mx;
   hud.mode.textContent = t(player.mode === 'drive' ? 'mode.drive' : player.mode === 'fly' ? 'mode.fly' : player.onGround ? 'mode.walk' : 'mode.fall');
-  const tip = player.mode === 'walk' && player.active && carInReach() ? t('tip.enter') : player.mode === 'drive' && player.speed < 3 ? t('tip.exit') : '';
+  const tip = DRIVING && player.mode === 'walk' && player.active && carInReach() ? t('tip.enter') : player.mode === 'drive' && player.speed < 3 ? t('tip.exit') : '';
   prompt.textContent = tip;
   prompt.classList.toggle('show', !!tip);
   hud.pos.textContent = `${lat.toFixed(5)}°N  ${lon.toFixed(5)}°E`;
@@ -749,6 +752,7 @@ function tick(dt, pose, fine = false) {
       trees.update(camera.position);
       street.update(camera.position, traffic);
       labels.update(camera, player.mode === 'fly' ? 6000 : 1200);
+      if (transit) transit.update(camera, !!pose || recorder.busy); // (nothing unless the lines are on in the city: settings game.transit; never in a shot)
     }
     lightShow.update(dt, camera.position);
     // (not in shots, not when switched off in the settings: 游戏 / 花火大会)
@@ -911,6 +915,9 @@ async function boot() {
     document.exitPointerLock?.();
   };
   nav.onClose = start;
+  nav.isMapKey = (ev) => !ev.code.startsWith('Shift') && remapKey(ev)?.code === 'KeyT'; // (the player may have moved it: settings.js)
+  nav.mapKeyName = () => keyName((settings().controls.bind.KeyT || ['KeyT'])[0] || 'KeyT');
+  nav.onTransitMode = (mode) => setSetting('game.transit', mode); // the big map's checkbox
 
   const p = new Player(camera, colliders, city.meta.spawn, city.meta.bounds);
   p.solids = solidsAround;
@@ -1028,6 +1035,7 @@ async function boot() {
     drawCounts();
     labels.relabel?.();
     nav.relabel?.();
+    transit?.relabel();
     updateHud(fps);
   });
   $('brand').append(langSwitch('hud-lang')); // the small language switch in the HUD's title panel
@@ -1044,6 +1052,16 @@ async function boot() {
     farCity = await addFarCity(scene, city, far);
     showFar(settings().graphics);
   }
+
+  // the railway and subway network (tools/transit.mjs): stations to search for, lines on the maps; fetched
+  // now, after the city, so it never holds up the first load (and the game is whole without it)
+  loadTransit(areaKey).then((data) => {
+    if (!data) return;
+    transit = new Transit(data, city);
+    nav.setTransit(transit);
+    onSettings((st) => transit.setMode(st.game?.transit || 'map', scene, $('hud'))); // off / maps / maps and city
+    if (window.__game) window.__game.transit = transit;
+  });
 
   performance.mark('tokyo:ready');
   // handy for debugging from the console

@@ -1,8 +1,10 @@
-// Finding your way: the round minimap, place search, and a route with a light beam at the destination.
+// Finding your way: the round minimap, place search, the big map (T), and a route with a light beam at the
+// destination. The railway and subway lines (transit.js) are drawn on both maps once they have loaded.
 
 import { t, placeName, placeSub } from './i18n.js';
 import * as THREE from 'three';
 import { env } from './shaders.js';
+import { norm, lineName } from './transit.js';
 
 const S = 0.4; // map pixels per metre in the pre-drawn city map
 const MARGIN = 400;
@@ -106,23 +108,41 @@ export class Nav {
   }
 
   // ---------------------------------------------------------------- search
+  // Names are compared without case, accents, spaces or punctuation, and with kanji in their simplified
+  // forms (transit.js norm), so "omotesando" finds Omote-sando and 涩谷 finds 渋谷. A station is also found
+  // by the lines that stop there (p.alias: 銀座線, Ginza Line, 银座线).
   find(query) {
-    const q = query.trim().toLowerCase();
+    const q = norm(query);
     if (!q) return [];
     const hits = [];
     for (const p of this.city.places) {
-      const en = p.n.toLowerCase();
+      const names = (p._norm ||= [p.n, p.en, p.ja, p.zh].filter(Boolean).map(norm));
       let score = 0;
-      if (en.startsWith(q)) score = 100;
-      else if (en.includes(q)) score = 50;
-      if (p.ja && p.ja.includes(query.trim())) score = Math.max(score, p.ja.startsWith(query.trim()) ? 100 : 60);
-      if (p.zh && p.zh.includes(query.trim())) score = Math.max(score, p.zh.startsWith(query.trim()) ? 100 : 60);
+      names.forEach((s, i) => {
+        if (s.startsWith(q)) score = Math.max(score, 100);
+        else if (s.includes(q)) score = Math.max(score, i === 0 ? 50 : 60);
+      });
+      if (p.alias) for (const s of p.alias) {
+        if (s.startsWith(q)) score = Math.max(score, 60);
+        else if (q.length > 1 && s.includes(q)) score = Math.max(score, 35);
+      }
       if (!score) continue;
-      // famous places (the ones with a Chinese name) and tall towers first, short names before long ones
-      hits.push({ p, score: score + (p.star || p.zh ? 45 : 0) + (p.pin ? 20 : 0) + Math.min(p.h || 0, 450) / 12 - en.length * 0.15 });
+      // the whole name typed: that place first (渋谷 -> 渋谷駅, before the towers called 渋谷 something)
+      const st = p.station;
+      if (names.includes(q) || (st && (st._norm ||= [st.ja, st.en, st.zh].map(norm)).includes(q))) score += 60;
+      // famous places (the ones with a Chinese name, stations among them) and tall towers first, big
+      // interchanges before small stations, short names before long ones
+      const len = (p.en || p.n).length;
+      hits.push({ p, score: score + (p.star || p.zh ? 45 : 0) + (p.pin ? 20 : 0) + Math.min(p.h || 0, 450) / 12 + (p.station ? Math.min(p.station.l.length, 6) : 0) - len * 0.15 });
     }
     hits.sort((a, b) => b.score - a.score);
     return hits.slice(0, 8).map((h) => h.p);
+  }
+
+  // the railway and subway network (transit.js), once it has loaded: its stations become places to search for
+  setTransit(transit) {
+    this.transit = transit;
+    transit.addPlaces(this.city.places);
   }
 
   _wireSearch() {
@@ -149,6 +169,22 @@ export class Nav {
         const info = document.createElement('span');
         info.textContent = p.h ? `${Math.round(p.h)} m` : '';
         li.append(name, info);
+        // a station: the lines that stop there, each a coloured dot and its name
+        if (p.station && p.station.lines.length) {
+          li.classList.add('st');
+          const lines = document.createElement('small');
+          // (the line that was searched for first)
+          const q = norm(input.value);
+          const first = p.station.lines.filter((l) => [l.ja, l.en, l.zh].some((n) => norm(n).startsWith(q)));
+          for (const l of new Set([...first, ...p.station.lines])) {
+            const one = document.createElement('span');
+            const dot = document.createElement('i');
+            dot.style.background = l.c;
+            one.append(dot, lineName(l, true));
+            lines.append(one);
+          }
+          li.append(lines);
+        }
         li.addEventListener('mousedown', (e) => {
           e.preventDefault();
           this.closeSearch(p);
@@ -208,6 +244,8 @@ export class Nav {
 
   // ---------------------------------------------------------------- destination and route
   setDestination(place) {
+    // (a station's place may stand in its building, for its label; place.go is the street spot beside it)
+    if (place?.go) place = { ...place, x: place.go.x, z: place.go.z };
     this.dest = place;
     this.route = null;
     this.routeAge = 9;
@@ -281,7 +319,10 @@ export class Nav {
       hudDest.text.textContent = t('nav.arrived', { name: this.arrivedName });
     } else hudDest.row.hidden = true;
 
+    this.focus = focus;
+    this.heading = heading;
     if (++this.frame % 2 === 0) this._drawMinimap(focus, heading, altitude);
+    if (this.mapOpen && this.frame % 6 === 0) this._drawBigMap();
   }
 
   _drawMinimap(focus, heading, altitude) {
@@ -299,6 +340,11 @@ export class Nav {
     ctx.rotate(-heading);
     ctx.scale(k, k);
     ctx.drawImage(this.map, -(focus.x - this.x0) * S, -(focus.z - this.z0) * S);
+    // the railway and subway lines (settings game.transit: off, maps, maps and city)
+    if (this.transit && this.transit.mode !== 'off') {
+      const r = range * 1.45;
+      this.transit.drawLines(ctx, focus.x, focus.z, S, size / 190 / k, [focus.x - r, focus.z - r, focus.x + r, focus.z + r]);
+    }
     if (this.route) {
       const p = this.route.pts;
       ctx.beginPath();
@@ -346,6 +392,198 @@ export class Nav {
     ctx.arc(c, c, rim, 0, Math.PI * 2);
     ctx.lineWidth = size * 0.014;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+    ctx.stroke();
+  }
+
+  // ---------------------------------------------------------------- the big map (T)
+  // The whole district from above, with the railway and subway lines, the stations' names, where you are
+  // and where you are going. Click a station (or any place on the map near one) to go there.
+  openMap() {
+    if (this.mapOpen || this.searching) return;
+    if (!this.mapEl) this._makeBigMap();
+    this.mapOpen = true;
+    this.onOpen();
+    this.mapEl.classList.add('show');
+    this._fillLegend();
+    this._drawBigMap();
+  }
+
+  closeMap(place) {
+    if (!this.mapOpen) return;
+    this.mapOpen = false;
+    this.mapEl.classList.remove('show');
+    if (place) this.setDestination(place);
+    this.onClose();
+  }
+
+  _makeBigMap() {
+    const el = (this.mapEl = document.createElement('div'));
+    el.id = 'bigmap';
+    el.innerHTML = '<canvas></canvas><aside class="panel"><b></b><ul></ul><label><input type="checkbox"> <span></span></label><p></p></aside>';
+    document.body.append(el);
+    this.mapCanvas = el.querySelector('canvas');
+    const box = el.querySelector('input');
+    box.addEventListener('change', () => this.onTransitMode?.(box.checked ? 'all' : 'map'));
+    // (the keys while it is open: T or Esc close it, F opens the search instead; nothing reaches the game)
+    window.addEventListener('keydown', (e) => {
+      if (!this.mapOpen) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.code === 'Escape' || this.isMapKey?.(e)) this.closeMap(null);
+      else if (e.code === 'KeyF') {
+        // straight over to the search box (the game stays paused in between)
+        this.mapOpen = false;
+        this.mapEl.classList.remove('show');
+        this.openSearch();
+      }
+    }, true);
+    window.addEventListener('keyup', (e) => this.mapOpen && e.stopImmediatePropagation(), true);
+    this.mapCanvas.addEventListener('mousemove', (e) => (this.mapCanvas.style.cursor = this._stationAt(e) ? 'pointer' : 'default'));
+    this.mapCanvas.addEventListener('click', (e) => {
+      const st = this._stationAt(e);
+      if (st) this.closeMap(st.place);
+    });
+    el.querySelector('aside').addEventListener('click', (e) => e.stopPropagation());
+    window.addEventListener('resize', () => this.mapOpen && this._drawBigMap());
+  }
+
+  _fillLegend() {
+    const aside = this.mapEl.querySelector('aside');
+    aside.querySelector('b').textContent = t('map.title');
+    const ul = aside.querySelector('ul');
+    ul.innerHTML = '';
+    for (const l of this.transit ? this.transit.legend() : []) {
+      const li = document.createElement('li');
+      const bar = document.createElement('i');
+      bar.style.background = l.c;
+      li.append(bar, document.createTextNode(lineName(l)));
+      li.title = lineName(l);
+      ul.append(li);
+    }
+    const label = aside.querySelector('label');
+    label.hidden = !this.transit;
+    label.querySelector('input').checked = this.transit?.mode === 'all';
+    label.querySelector('span').textContent = t('map.city');
+    aside.querySelector('p').textContent = t(this.transit ? 'map.hint' : 'map.hint.plain', { key: this.mapKeyName?.() || 'T' });
+  }
+
+  // how the map fits the window: the district and its margin, left of the legend on a wide window
+  _fit() {
+    const W = window.innerWidth, H = window.innerHeight;
+    const side = W > 900 ? 300 : 0, pad = 24;
+    const f = Math.min((W - side - 2 * pad) / this.map.width, (H - 2 * pad) / this.map.height);
+    const w = this.map.width * f, h = this.map.height * f;
+    return { W, H, f, left: (W - side - w) / 2, top: (H - h) / 2, w, h };
+  }
+
+  _stationAt(e) {
+    if (!this.transit) return null;
+    const { f, left, top } = this._fit();
+    let best = null, bd = 16 * 16;
+    for (const st of this.transit.stations) {
+      const x = left + (st.sx - this.x0) * S * f, y = top + (st.sz - this.z0) * S * f;
+      const d = (x - e.clientX) ** 2 + (y - e.clientY) ** 2;
+      if (d < bd) { bd = d; best = st; }
+    }
+    return best;
+  }
+
+  _drawBigMap() {
+    const cv = this.mapCanvas, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const { W, H, f, left, top, w, h } = this._fit();
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+      cv.width = Math.round(W * dpr);
+      cv.height = Math.round(H * dpr);
+    }
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(left, top, w, h, 14);
+    ctx.clip();
+    ctx.drawImage(this.map, left, top, w, h);
+    // the district's own box; outside it the city is only the far skyline
+    const b = this.city.meta.bounds, k = S * f;
+    const X = (x) => left + (x - this.x0) * k, Y = (z) => top + (z - this.z0) * k;
+    ctx.fillStyle = 'rgba(8, 12, 18, 0.35)';
+    ctx.beginPath();
+    ctx.rect(left, top, w, h);
+    ctx.rect(X(b.x1), Y(b.z0), X(b.x0) - X(b.x1), Y(b.z1) - Y(b.z0));
+    ctx.fill('evenodd');
+    ctx.translate(left, top);
+    if (this.transit && this.transit.mode !== 'off') this.transit.drawLines(ctx, this.x0, this.z0, k, 1, null, { width: 3.4, dot: 4.2 });
+    ctx.translate(-left, -top);
+    if (this.route) {
+      const p = this.route.pts;
+      ctx.beginPath();
+      ctx.moveTo(X(p[0]), Y(p[1]));
+      for (let i = 2; i < p.length; i += 2) ctx.lineTo(X(p[i]), Y(p[i + 1]));
+      ctx.strokeStyle = '#ffd76a';
+      ctx.lineWidth = 3;
+      ctx.lineJoin = ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    // the stations' names, the busiest first; one that would overlap another is left out
+    if (this.transit && this.transit.mode !== 'off') {
+      ctx.font = `600 13px -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans', sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
+      const placed = [];
+      for (const st of this.transit.stations) {
+        const name = placeName(st.place);
+        const tw = ctx.measureText(name).width, x = X(st.sx), y = Y(st.sz);
+        // right of the dot, else left, else above
+        const tries = [[x + 9, y, 'left'], [x - 9, y, 'right'], [x, y - 15, 'center'], [x, y + 15, 'center']];
+        for (const [tx, ty, align] of tries) {
+          const x0 = align === 'left' ? tx : align === 'right' ? tx - tw : tx - tw / 2;
+          const box = [x0 - 2, ty - 9, x0 + tw + 2, ty + 9];
+          if (box[0] < left || box[2] > left + w || box[1] < top || box[3] > top + h) continue;
+          if (placed.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) continue;
+          placed.push(box, [x - 6, y - 6, x + 6, y + 6]);
+          ctx.textAlign = align;
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'rgba(10, 14, 20, 0.9)';
+          ctx.strokeText(name, tx, ty);
+          ctx.fillStyle = '#fff';
+          ctx.fillText(name, tx, ty);
+          break;
+        }
+      }
+    }
+    ctx.restore();
+    // the destination, and you (an arrow pointing the way you face)
+    if (this.dest) {
+      ctx.beginPath();
+      ctx.arc(X(this.dest.x), Y(this.dest.z), 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffd76a';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#1a1f27';
+      ctx.stroke();
+    }
+    if (this.focus) {
+      ctx.save();
+      ctx.translate(X(this.focus.x), Y(this.focus.z));
+      ctx.rotate(this.heading || 0);
+      ctx.beginPath();
+      ctx.moveTo(0, -12);
+      ctx.lineTo(8, 9);
+      ctx.lineTo(0, 4.5);
+      ctx.lineTo(-8, 9);
+      ctx.closePath();
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#1a1f27';
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.beginPath();
+    ctx.roundRect(left + 0.5, top + 0.5, w - 1, h - 1, 14);
     ctx.stroke();
   }
 }

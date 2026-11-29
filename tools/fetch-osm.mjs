@@ -1,6 +1,6 @@
 // Downloads raw OpenStreetMap data for the play area from the Overpass API.
 // Usage: node tools/fetch-osm.mjs
-// Output: data/raw/<area>/{osm-buildings,roads,nature,rails,street}.json (buildings.json itself comes from tools/plateau-buildings.mjs)  (© OpenStreetMap contributors, ODbL)
+// Output: data/raw/<area>/{osm-buildings,roads,nature,rails,street,transit}.json (buildings.json itself comes from tools/plateau-buildings.mjs)  (© OpenStreetMap contributors, ODbL)
 
 import { mkdir, writeFile, stat } from 'node:fs/promises';
 import { AREA } from './area.mjs';
@@ -14,6 +14,8 @@ const ENDPOINTS = [
 
 const { south, west, north, east } = AREA.bbox;
 const B = `(${south},${west},${north},${east})`;
+// the box with about 750 m more on every side: the lines run on past the district's edge on the maps
+const BX = `(${south - 0.007},${west - 0.0083},${north + 0.007},${east + 0.0083})`;
 
 const QUERIES = {
   'osm-buildings': `
@@ -66,6 +68,23 @@ const QUERIES = {
       way["leisure"~"^(track|schoolyard)$"]${B};
     );
     out geom;`,
+  // The railway and subway network for station search and the line maps (tools/transit.mjs ->
+  // public/cities/<area>.transit.json): stations and their street entrances in the district; every passenger
+  // route relation that passes near it, with its member geometry cut to the wider box; the tags of those
+  // member ways (tunnel or not); and the route masters that group a line's directions. Optional, like rails.
+  transit: `
+    [out:json][timeout:240];
+    (
+      nwr["railway"="station"]${B};
+      node["railway"~"^(subway_entrance|train_station_entrance)$"]${BX};
+    );
+    out center tags;
+    relation["type"="route"]["route"~"^(subway|train|light_rail|monorail|tram)$"]${BX}->.r;
+    .r out geom${BX};
+    way(r.r)${BX};
+    out tags;
+    rel(br.r)["type"="route_master"];
+    out body;`,
 };
 
 async function run(name, query) {
@@ -116,13 +135,13 @@ await mkdir(AREA.raw, { recursive: true });
 let failed = false;
 // --only roads   fetch just that one (the others have stand-ins; useful when the servers are struggling)
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
-for (const name of ['roads', 'nature', 'osm-buildings', 'rails', 'street'].filter((n) => !only || n === only)) {
+for (const name of ['roads', 'nature', 'osm-buildings', 'rails', 'street', 'transit'].filter((n) => !only || n === only)) {
   try {
     await run(name, QUERIES[name]);
   } catch (e) {
     console.log(e.message);
     // (the railways are optional: a district without them still builds, so they do not stop `npm run data`)
-    if (name !== 'rails' && name !== 'street') failed = true;
+    if (name !== 'rails' && name !== 'street' && name !== 'transit') failed = true;
   }
 }
 if (failed) process.exitCode = 1;
