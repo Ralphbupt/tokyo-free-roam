@@ -19,6 +19,7 @@ import { sunPosition, moonPosition, nightFromAltitude } from './astro.js';
 export { nightFromAltitude };
 import { normalise, weatherOf, labelOf, LOOKS } from './weather.js';
 import { t as tr, weatherWord } from './i18n.js'; // the HUD line in the chosen language
+import { createStars } from './stars.js';
 
 // ---- the world's clock
 let clockOffset = 0;
@@ -131,6 +132,8 @@ export function createSky({ city, scene }) {
   const toXZ = (la, lo) => [(lo - lon) * m.mx, -(la - lat) * m.mz];
   const precip = makePrecip();
   scene.add(precip);
+  const stars = createStars(); // the real stars and planets (stars.js)
+  scene.add(stars.mesh);
 
   const s = {
     mode: 'real',
@@ -260,6 +263,7 @@ export function createSky({ city, scene }) {
     legacy,
     hud,
     precip,
+    stars,
   };
 
   function startBlend(now = false) {
@@ -338,6 +342,7 @@ export function createSky({ city, scene }) {
     env.uStarRot.value.identity();
     env.uMoon.value.set(0.009, 0, 1, 0);
     precip.visible = false;
+    stars.mesh.visible = false;
   }
 
   const sunV = new THREE.Vector3(), moonV = new THREE.Vector3(), key = new THREE.Vector3(), tmp = new THREE.Vector3();
@@ -497,6 +502,8 @@ export function createSky({ city, scene }) {
       u.uWind.value.set(Math.sin(toward), -Math.cos(toward)).multiplyScalar(Math.min(w.wind, 12) * 0.8);
       precip.geometry.instanceCount = Math.round(MAX_DROPS * (u.uKind.value ? 0.6 : 1) * Math.min(1, amount));
     }
+    // the stars and planets for this moment (the fixed looks: those of the clock's time, by their own darkness)
+    stars.update({ now, lat, lon, sunAlt: realSky ? sun.alt : null, night: t, camY: camera ? camera.position.y : 0 });
     return t;
   }
 

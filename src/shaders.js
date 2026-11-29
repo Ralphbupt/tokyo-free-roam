@@ -1463,11 +1463,7 @@ export function skyMaterial() {
         vec3 d = normalize(vDir);
         if (uSkyMode > 0.5) {
           vec3 col = skyBase(d);
-          // stars, turning with the sky; fewer under a bright moon or the city's glow on the haze
-          vec3 g = floor((uStarRot * d) * 420.0);
-          float s = fract(sin(dot(g, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-          float seen = smoothstep(0.82, 1.0, uNight) * (1.0 - 0.55 * uMoon.y * uMoon.z) * (1.0 - smoothstep(0.2, 0.9, uWeather.x));
-          col += vec3(0.9, 0.95, 1.0) * step(0.9985, s) * smoothstep(0.06, 0.35, d.y) * seen * (0.4 + 0.6 * fract(s * 91.0));
+          // (the stars and planets of the real sky are points of their own, drawn after the dome: src/stars.js)
           float sd = max(dot(d, uSunTrue), 0.0);
           col += vec3(1.0, 0.93, 0.78) * pow(sd, 900.0) * 3.0 * (1.0 - uWeather.z) * smoothstep(-0.02, 0.01, uSunTrue.y);
           col = moonDisc(d, col);
@@ -1484,3 +1480,6 @@ export function skyMaterial() {
       }`,
   });
 }
+
+// the sky's uniforms and functions, for the real stars (src/stars.js: dimmed by skyClouds where each one is)
+export { COMMON as SKY_COMMON_GLSL, SKY as SKY_GLSL };

@@ -14,6 +14,7 @@
     "data:far": "node tools/far-city.mjs",
     "data": "node tools/fetch-osm.mjs && node tools/plateau-buildings.mjs && node tools/build-city.mjs && node tools/street-data.mjs && node tools/transit.mjs",
     "data:transit": "node tools/transit.mjs",
+    "stars": "node tools/stars.mjs data/raw/bsc5/bsc5.dat.gz",
     "models": "node tools/build-models.mjs",
     "trees:bake": "node tools/tree-bake.mjs",
     "export": "node tools/export-blender.mjs",
