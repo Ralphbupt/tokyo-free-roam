@@ -10,7 +10,9 @@ import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync 
 import { gzipSync } from 'node:zlib';
 import { join } from 'node:path';
 
-const BLENDER_ONLY = [/^models\/trees\/.*\.glb$/, /^models\/trees\/manifest\.json$/];
+// (and the 1 km tiles between the districts, public/tiles/: no released game loads them yet, and they ship as a
+// GitHub Release asset; drop this line when the tile loader goes live)
+const BLENDER_ONLY = [/^models\/trees\/.*\.glb$/, /^models\/trees\/manifest\.json$/, /^tiles\//];
 const ATLASES = [/^models\/trees\/tree-(sprays|impostors)\.png$/, /^signs\/signs-[a-z]+\.png$/, /^street\/atlas\.png$/];
 
 export function distPlugin() {

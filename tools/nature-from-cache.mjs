@@ -4,7 +4,8 @@
 // Usage: node tools/nature-from-cache.mjs      (fetch-osm.mjs then sees the file and skips it;
 //        run  node tools/fetch-osm.mjs --force  later for a fresh, complete download)
 
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { AREA } from './area.mjs';
@@ -21,6 +22,25 @@ for (const file of ['tokyo.green.overpass.17.22km.json', 'tokyo.water.overpass.j
     kept++;
   }
   console.log(`${file}: ${kept} in the area`);
+}
+// A REGION (tools/world.mjs) fetches in pieces: the pieces Overpass did deliver (data/raw/world/<region>/osm/*/nature.json,
+// which have the single trees and piers the cache lacks) go in too, each element once.
+if (AREA.region) {
+  const seen = new Set(elements.map((e) => `${e.type}/${e.id}`));
+  const dir = `${AREA.raw}/osm`;
+  for (const piece of existsSync(dir) ? (await readdir(dir)).sort() : []) {
+    const f = `${dir}/${piece}/nature.json`;
+    if (!existsSync(f)) continue;
+    let added = 0;
+    for (const el of JSON.parse(await readFile(f, 'utf8')).elements) {
+      const k = `${el.type}/${el.id}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      elements.push(el);
+      added++;
+    }
+    console.log(`${f}: ${added} more from the download`);
+  }
 }
 await mkdir(AREA.raw, { recursive: true });
 await writeFile(`${AREA.raw}/nature.json`, JSON.stringify({ elements }));

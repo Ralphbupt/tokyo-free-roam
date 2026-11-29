@@ -157,7 +157,13 @@ const AVENUES = [
   { name: /^行幸通り$/, kind: 'ginkgo', size: [1.04, 1.12], spacing: 8, share: 1 },
   { name: /仲通り$/, kind: 'zelkova', size: [0.92, 1.02], spacing: 9, share: 0.97 },
   { name: /^(青山通り|外苑西通り|外苑東通り|御堂筋|昭和通り)$/, kind: 'ginkgo', size: [1.0, 1.12], spacing: 9, share: 0.92 },
+  // Avenues known by place, where the street's OSM name runs on far beyond them: `at` is a [south, west,
+  // north, east] box, and only the stretches of the street inside it count (needs the projection).
+  // Jingu Gaien's ginkgo avenue: the stretch of route 414 (四谷角筈線) from Aoyama-dori to the picture gallery
+  { name: /^四谷角筈線$/, at: [35.6736, 139.7172, 35.6785, 139.7196], kind: 'ginkgo', size: [1.5, 1.72], spacing: 8.5, share: 1 },
 ];
+// the `at` boxes above in metres, set by generate() from its projection (none without one)
+let avenueBoxes = [];
 const MAJOR = { spacing: 9.5, share: 0.88, bare: 0.12, size: [0.98, 1.16] }; // trunk, primary, secondary
 const MINOR = { spacing: 10, share: 0.55, bare: 0.5, size: [0.9, 1.08] }; // named tertiary roads 11 m or wider
 // the usual street trees of a main road, picked by its name
@@ -191,7 +197,9 @@ const textSeed = (text) => {
 function streetRule(r) {
   if (r.k !== 0 || isRaised(r) || r.c == null || r.c > 2) return null;
   const name = r.n ?? '';
-  const named = AVENUES.findIndex((a) => a.name.test(name));
+  const mid = r.p.length >= 4 ? [(r.p[0] + r.p[r.p.length - 2]) / 2, (r.p[1] + r.p[r.p.length - 1]) / 2] : null;
+  const named = AVENUES.findIndex((a, i) => a.name.test(name) && (!a.at || (mid && avenueBoxes[i] &&
+    mid[0] >= avenueBoxes[i].x0 && mid[0] <= avenueBoxes[i].x1 && mid[1] >= avenueBoxes[i].z0 && mid[1] <= avenueBoxes[i].z1)));
   if (named >= 0) return 'avenue ' + named;
   if (r.c <= 1) return r.w >= 9 ? 'major' : null; // not the ramps and links
   return name && r.w >= 11 ? 'minor' : null;
@@ -723,6 +731,11 @@ function thin(trees, count, seed) {
 function generate(city, mapped, { seed = 1, density = 1, max = 90000, extra = [], project = null } = {}) {
   if (!(density > 0) || !(max >= 1)) return [];
   const { bounds } = city.meta;
+  avenueBoxes = AVENUES.map((a) => {
+    if (!a.at || !project) return null;
+    const [x0, z1] = project(a.at[0], a.at[1]), [x1, z0] = project(a.at[2], a.at[3]);
+    return { x0, x1, z0, z1 };
+  });
   const site = newSite(city, mapped, extra, groundsIn(project, bounds));
   const planted = [];
   const boost = Math.sqrt(Math.max(1, density));

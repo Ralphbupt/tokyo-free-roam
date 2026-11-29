@@ -25,7 +25,8 @@
     "data:plateau": "node tools/plateau-buildings.mjs",
     "data:lod2": "node tools/lod2-fetch.mjs && node tools/lod2.mjs",
     "data:street": "node tools/street-data.mjs",
-    "street:atlas": "python3 tools/make_street_atlas.py"
+    "street:atlas": "python3 tools/make_street_atlas.py",
+    "tiles:build": "for r in kanda aoyama; do export REGION=$r; node tools/fetch-osm.mjs && node tools/plateau-buildings.mjs && node tools/lod2.mjs && node tools/build-city.mjs && node tools/street-data.mjs && node tools/transit.mjs && node tools/tiles-cut.mjs || exit 1; done"
   },
   "dependencies": {
     "three": "^0.170.0"

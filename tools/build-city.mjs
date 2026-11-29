@@ -1,6 +1,8 @@
 // Turns the raw Overpass downloads in data/raw/ into the compact public/city.json the game loads.
 // Usage: node tools/build-city.mjs
 // Coordinates in the output are metres in a local frame: +x east, +z south, origin at the bbox centre.
+// With REGION (tools/world.mjs) it builds a region's whole box in the one world frame instead, uncut, to
+// data/raw/world/<region>/build/city.json; tools/tiles-cut.mjs then cuts that into 1 km tiles.
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -14,10 +16,9 @@ import { applyLod2 } from './lod2-city.mjs';
 import { fitRoads } from './road-fit.mjs';
 
 const { south, west, north, east } = AREA.bbox;
-const lat0 = (south + north) / 2;
-const lon0 = (west + east) / 2;
-const MX = 111320 * Math.cos((lat0 * Math.PI) / 180);
-const MZ = 110574;
+// the projection: a district's own (origin at its box's centre), or for a REGION the world's
+const { lat0, lon0, mx: MX, mz: MZ } = AREA.frame;
+const REGION = AREA.region;
 const X = (lon) => (lon - lon0) * MX;
 const Z = (lat) => -(lat - lat0) * MZ;
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -346,10 +347,13 @@ const landmarkPlaces = []; // every landmark, building or not, for the search an
 {
   const rows = [];
   const pct = (h, want) => (want ? `${h >= want ? '+' : ''}${Math.round(((h - want) / want) * 100)}%` : '');
-  for (const def of TOKYO_LANDMARKS[AREA.key] || []) {
+  // (a REGION takes every entry, of any district or gap, that stands in its box: they are all by latitude
+  // and longitude, so a tile shows the same landmarks whichever run built it)
+  const defs = REGION ? Object.values(TOKYO_LANDMARKS).flat() : TOKYO_LANDMARKS[AREA.key] || [];
+  for (const def of defs) {
     const x = X(def.lon), z = Z(def.lat);
     if (x < BOUNDS.x0 || x > BOUNDS.x1 || z < BOUNDS.z0 || z > BOUNDS.z1) {
-      console.log(`landmark ${def.id}: outside the district, skipped`);
+      if (!REGION) console.log(`landmark ${def.id}: outside the district, skipped`);
       continue;
     }
     const place = { n: def.en, ja: def.ja, zh: def.zh, x: r1(x), z: r1(z), h: 0, star: 1 };
@@ -594,6 +598,9 @@ function emit(rec, isPart) {
     g = fb.g;
   }
   const out = { p: flat(rec.poly.outer), h: r1(h), c: tame(c), s: Math.floor(hash(seedId) * 1000) };
+  // REGION: the point that says which tile the building belongs to (tools/tiles-cut.mjs): the middle of its
+  // outline, the same for every piece of it (parts and massing tiers); dropped when the tiles are written
+  if (REGION) out._o = interiorPoint((rec.parent || rec).poly.outer).map(r1);
   // one style for a whole building, however many parts it is mapped in
   out.st = styleOf(out.c, g, rec.parent ? Math.max(num(pt.height) || 0, h) : h, seedId);
   if (isPart) out.pt = 1;
@@ -863,6 +870,29 @@ for (const el of rawN) {
   const x = X(el.lon), z = Z(el.lat);
   trees.push(r1(x), r1(z), Math.round((0.75 + hash(el.id) * 0.55) * 100) / 100);
 }
+// (an OSM tree whose point falls inside a surveyed PLATEAU outline is a roof garden or a mapping slip: dropped)
+{
+  const G = 40, grid = new Map();
+  for (const b of buildings) {
+    if ((b.m || 0) >= 2) continue;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < b.p.length; i += 2) { x0 = Math.min(x0, b.p[i]); x1 = Math.max(x1, b.p[i]); z0 = Math.min(z0, b.p[i + 1]); z1 = Math.max(z1, b.p[i + 1]); }
+    for (let i = Math.floor(x0 / G); i <= Math.floor(x1 / G); i++)
+      for (let j = Math.floor(z0 / G); j <= Math.floor(z1 / G); j++) (grid.get(i * 65536 + j) || grid.set(i * 65536 + j, []).get(i * 65536 + j)).push(b.p);
+  }
+  const inFlat = (x, z, p) => {
+    let inside = false;
+    for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) inside = !inside;
+    return inside;
+  };
+  let w = 0;
+  for (let r = 0; r < trees.length; r += 3) {
+    const x = trees[r], z = trees[r + 1];
+    if ((grid.get(Math.floor(x / G) * 65536 + Math.floor(z / G)) || []).some((p) => inFlat(x, z, p))) continue;
+    trees[w++] = x; trees[w++] = z; trees[w++] = trees[r + 2];
+  }
+  trees.length = w;
+}
 const mappedTrees = trees.length / 3;
 // The rest of the district's trees are planted by rule (tools/plant-trees.mjs): rows along the main roads
 // only, woods and groves in the parks with the lawns left open, dark forest in Meiji Jingu and the
@@ -905,7 +935,8 @@ for (let i = 0; i < trees.length; i += 3) treeKinds.push(kindAt.get(trees[i] + '
 
 // ---------- PLATEAU LOD2: the real shapes of the buildings that matter (tools/lod2.mjs, tools/lod2-city.mjs) ----------
 // Each replaces the outlines it stands on (they stay in buildings with l2 = 1: colliders, signs, minimap).
-const lod2 = await applyLod2({ area: AREA.key, buildings, landmarks: landmarks.map((l) => l.out), towers, outFile: AREA.cityFile.replace(/\.json$/, '.lod2.bin') });
+await mkdir(AREA.cityFile.replace(/\/[^/]*$/, ''), { recursive: true });
+const lod2 = await applyLod2({ area: AREA.key, src: `${AREA.raw}/lod2.json`, buildings, landmarks: landmarks.map((l) => l.out), towers, outFile: AREA.cityFile.replace(/\.json$/, '.lod2.bin') });
 
 // ---------- streets fitted to the buildings (tools/road-fit.mjs) ----------
 // OSM's guessed widths (VEH above) put the PLATEAU walls on many carriageways: each stretch between
@@ -920,7 +951,7 @@ const lod2 = await applyLod2({ area: AREA.key, buildings, landmarks: landmarks.m
 // ---------- signs ----------
 // Big screens, the vertical signboards on the facades, window signs and rooftop billboards, by the
 // zones in tools/signage.mjs (art: tools/make_signs.py -> public/signs/).
-const signs = placeSigns({ area: AREA.key, buildings, roads, outlines, landmarkIds: landmarks.map((l) => l.id), rails, X, Z });
+const signs = placeSigns({ area: AREA.key, raw: AREA.raw, region: !!REGION, buildings, roads, outlines, landmarkIds: landmarks.map((l) => l.id), rails, X, Z });
 
 // ---------- write ----------
 const city = {
@@ -931,6 +962,7 @@ const city = {
     bounds: { x0: r1(BOUNDS.x0), x1: r1(BOUNDS.x1), z0: r1(BOUNDS.z0), z1: r1(BOUNDS.z1) },
     spawn: { x: r1(X(AREA.spawn.lon)), z: r1(Z(AREA.spawn.lat)), y: AREA.spawn.alt, yaw: AREA.spawn.yaw || 0 },
     attribution: '出典：国土交通省 Project PLATEAU · © OpenStreetMap contributors',
+    ...(REGION ? { frame: 'world', region: { key: REGION.key, tiles: REGION.tiles, core: REGION.core, box: REGION.box } } : {}),
   },
   buildings, roads, areas, trees, treeKinds, places,
   landmarks: landmarks.map((l) => l.out),
@@ -941,7 +973,6 @@ const city = {
 };
 await mkdir('public', { recursive: true });
 const json = JSON.stringify(city);
-await mkdir('public/cities', { recursive: true });
 await writeFile(AREA.cityFile, json);
 const count = (arr, f) => arr.reduce((m, e) => ((m[f(e)] = (m[f(e)] || 0) + 1), m), {});
 console.log(`buildings: ${buildings.length} (${outlines.length} outlines, ${parts.length} parts, ${skippedOutlines} outlines replaced by parts)`);

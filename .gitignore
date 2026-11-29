@@ -6,6 +6,10 @@ __pycache__/
 # raw OSM downloads; regenerate with `npm run data`
 data/raw/
 
+# the 1 km tiles between the districts (stage C): built by `npm run tiles:build`, shipped as a GitHub Release
+# asset, never committed
+public/tiles/
+
 # the generated models as they come from the generator (large); the game uses the small ones beside them
 public/models/*/raw/
 

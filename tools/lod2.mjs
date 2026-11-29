@@ -11,7 +11,7 @@
 //   lowest ground point, the same projection as build-city.mjs, so they land on the PLATEAU footprints).
 // 出典：国土交通省 Project PLATEAU
 
-import { createReadStream, existsSync, readdirSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { writeFile, mkdir } from 'node:fs/promises';
 import { AREA } from './area.mjs';
 import { LANDMARKS } from './landmarks.mjs';
@@ -19,8 +19,7 @@ import { WARDS, AREA_WARDS, meshesIn } from './lod2-sources.mjs';
 
 const MIN_H = +(process.env.LOD2_MIN || 60);
 const { south, west, north, east } = AREA.bbox;
-const lat0 = (south + north) / 2, lon0 = (west + east) / 2;
-const MX = 111320 * Math.cos((lat0 * Math.PI) / 180), MZ = 110574; // as build-city.mjs
+const { lat0, lon0, mx: MX, mz: MZ } = AREA.frame; // as build-city.mjs (a district's own frame, or the world's for a REGION)
 const X = (lon) => (lon - lon0) * MX, Z = (lat) => -(lat - lat0) * MZ;
 
 // Low buildings whose shape matters, besides tools/landmarks.mjs (a point inside each one).
@@ -46,10 +45,13 @@ const EXTRA = {
     ['asakusashrine', 35.71500, 139.79760],
   ],
 };
+// (a REGION takes every district's entries that stand in its box: they are all by latitude and longitude)
+const byPlace = (table) => (AREA.region ? Object.values(table).flat() : table[AREA.key] || []);
 const POINTS = [
-  ...(LANDMARKS[AREA.key] || []).filter((l) => !l.place && !l.tower).map((l) => [l.id, l.lat, l.lon]),
-  ...(EXTRA[AREA.key] || []),
-].map(([id, lat, lon]) => ({ id, x: X(lon), z: Z(lat) }));
+  ...byPlace(LANDMARKS).filter((l) => !l.place && !l.tower).map((l) => [l.id, l.lat, l.lon]),
+  ...byPlace(EXTRA),
+].filter(([, lat, lon]) => !AREA.region || (lat > south && lat < north && lon > west && lon < east))
+  .map(([id, lat, lon]) => ({ id, x: X(lon), z: Z(lat) }));
 
 const inRing = (x, z, r) => {
   let inside = false;
@@ -95,7 +97,12 @@ const KIND = { WallSurface: 'W', RoofSurface: 'R', GroundSurface: 'G', ClosureSu
 // ---------- the buildings ----------
 const files = [];
 const meshes = new Set(meshesIn(AREA.bbox));
-for (const code of AREA_WARDS[AREA.key]) {
+// (a REGION: every ward of tools/lod2-sources.mjs whose PLATEAU footprints reach into its box)
+const wardsHere = AREA.region
+  ? Object.entries(JSON.parse(readFileSync('data/plateau-index.json', 'utf8')))
+      .filter(([code, b]) => WARDS[code] && b.north > south && b.south < north && b.east > west && b.west < east).map(([code]) => +code)
+  : AREA_WARDS[AREA.key];
+for (const code of wardsHere) {
   const dir = WARDS[code].dir;
   if (!existsSync(dir)) {
     console.log(`  ${code}: no folder ${dir} (run tools/lod2-fetch.mjs)`);

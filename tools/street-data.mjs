@@ -153,12 +153,19 @@ try {
 } catch (e) {
   console.log(`(no camera paths: ${e.message})`);
 }
-// squares OSM does not outline as a whole, given here by hand (metres in the city's frame): paved in granite
-// (street-ground.js 'stone'), under the lawns, roads and plazas OSM does have
-const SQUARES = {
-  marunouchi: [[40, -330, 165, -330, 165, -60, 40, -60]], // Tokyo Station, Marunouchi side (駅前広場 and 行幸通り's start)
-};
-for (const p of SQUARES[AREA.key] || []) out.lots.push({ k: 'stone', p });
+// squares OSM does not outline as a whole, given here by hand ([lat, lon] corners): paved in granite
+// (street-ground.js 'stone'), under the lawns, roads and plazas OSM does have. By latitude and longitude, so
+// a district or a REGION of tiles (tools/world.mjs) takes every one in its box.
+const SQUARES = [
+  // Tokyo Station, Marunouchi side (駅前広場 and 行幸通り's start)
+  [[35.6824844, 139.7644424], [35.6824844, 139.7658247], [35.6800426, 139.7658247], [35.6800426, 139.7644424]],
+];
+for (const corners of SQUARES) {
+  const p = corners.flatMap(([lat, lon]) => [r1(X(lon)), r1(Z(lat))]);
+  let inside = false;
+  for (let i = 0; i < p.length; i += 2) if (p[i] > bounds.x0 && p[i] < bounds.x1 && p[i + 1] > bounds.z0 && p[i + 1] < bounds.z1) inside = true;
+  if (inside) out.lots.push({ k: 'stone', p });
+}
 await writeFile(AREA.cityFile.replace(/\.json$/, '.street.json'), JSON.stringify(out));
 const count = {};
 for (const l of out.lots) count[l.k] = (count[l.k] || 0) + 1;

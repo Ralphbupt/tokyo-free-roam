@@ -43,10 +43,27 @@ export const AREAS = {
   },
 };
 
+import { parseRegion, WORLD } from './world.mjs';
+
 // Packed PLATEAU footprints, one file per municipality code, kept by the ~/tokyo-nights project.
 export const PLATEAU_DIR = '~/tokyo-nights/data/raw/plateau-bin';
 
-const key = globalThis.process?.env?.AREA || 'shibuya';
-if (!AREAS[key]) throw new Error(`Unknown AREA "${key}". Known: ${Object.keys(AREAS).join(', ')}`);
-// raw: where this district's downloads go.  cityFile: what the browser loads for it.
-export const AREA = { key, ...AREAS[key], raw: `data/raw/${key}`, cityFile: `public/cities/${key}.json` };
+// A district's frame: origin at its box's centre, metres per degree of longitude taken there.
+const frameOf = ({ south, west, north, east }) => {
+  const lat0 = (south + north) / 2, lon0 = (west + east) / 2;
+  return { lat0, lon0, mx: 111320 * Math.cos((lat0 * Math.PI) / 180), mz: 110574 };
+};
+
+// REGION (tools/world.mjs) builds a run of 1 km tiles in the one world frame instead of a district:
+//   REGION=kanda node tools/build-city.mjs   (or REGION=x0,z0,x1,z1 in km; see tools/world.mjs)
+// AREA then describes the region's whole build box (its tiles plus an apron), downloads go to
+// data/raw/world/<region>/ and the uncut city to data/raw/world/<region>/build/city.json, which
+// tools/tiles-cut.mjs cuts into public/tiles/. `region` is set only then.
+const region = parseRegion();
+const key = region ? `world-${region.key}` : globalThis.process?.env?.AREA || 'shibuya';
+if (!region && !AREAS[key]) throw new Error(`Unknown AREA "${key}". Known: ${Object.keys(AREAS).join(', ')}`);
+// raw: where this district's downloads go.  cityFile: what the browser loads for it.  frame: its projection.
+export const AREA = region
+  ? { key, name: region.name, bbox: region.bbox, spawn: region.spawn, raw: `data/raw/world/${region.key}`,
+      cityFile: `data/raw/world/${region.key}/build/city.json`, frame: { ...WORLD }, region }
+  : { key, ...AREAS[key], raw: `data/raw/${key}`, cityFile: `public/cities/${key}.json`, frame: frameOf(AREAS[key].bbox) };

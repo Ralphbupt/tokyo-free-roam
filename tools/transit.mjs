@@ -17,8 +17,7 @@ import { AREA } from './area.mjs';
 import { simplify } from '../src/kanji.js';
 
 const { south, west, north, east } = AREA.bbox;
-const lat0 = (south + north) / 2, lon0 = (west + east) / 2;
-const MX = 111320 * Math.cos((lat0 * Math.PI) / 180), MZ = 110574;
+const { lat0, lon0, mx: MX, mz: MZ } = AREA.frame; // a district's own frame, or the world's for a REGION (tools/world.mjs)
 const X = (lon) => (lon - lon0) * MX;
 const Z = (lat) => -(lat - lat0) * MZ;
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -344,7 +343,7 @@ stations.sort((a, b) => b.l.length - a.l.length || a.ja.localeCompare(b.ja));
 for (const line of lines) { delete line.stops; delete line.opKey; }
 
 const out = { lines, stations, attribution: '© OpenStreetMap contributors' };
-const file = `public/cities/${AREA.key}.transit.json`;
+const file = AREA.cityFile.replace(/\.json$/, '.transit.json');
 await writeFile(file, JSON.stringify(out));
 const text = JSON.stringify(out);
 console.log(`${AREA.key}: ${lines.length} lines (${lines.map((l) => l.ref).join(' ')}), ${stations.length} stations -> ${file} (${(text.length / 1024).toFixed(0)} KB)`);
