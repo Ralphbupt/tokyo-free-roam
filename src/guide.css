@@ -1,0 +1,29 @@
+/* The first-visit guide (src/guide.js): a small card at the top centre, between the title and the status
+   panel; the HUD's .panel look. Only its Skip button takes the mouse. */
+#guide {
+  top: 14px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px;
+  max-width: min(640px, calc(100vw - 560px)); padding: 8px 8px 8px 14px;
+  font-size: 13px; line-height: 1.5;
+  transition: opacity 0.3s, border-color 0.3s;
+}
+#guide.gone { opacity: 0; }
+#guide.ok { border-color: rgba(255, 215, 106, 0.7); }
+#guide .g-dots { display: flex; gap: 4px; flex: none; }
+#guide .g-dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); transition: background 0.3s; }
+#guide .g-dots i.on { background: #ffd76a; }
+#guide .g-text { flex: 1 1 auto; min-width: 0; }
+#guide .g-text.in { animation: guide-in 0.35s ease both; }
+#guide.ok .g-text::after { content: ' ✓'; color: #ffd76a; font-weight: 600; }
+#guide .g-skip {
+  flex: none; pointer-events: auto; cursor: pointer; padding: 3px 6px 3px 10px; border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06); color: inherit;
+  font: inherit; font-size: 12px; opacity: 0.8; white-space: nowrap;
+}
+#guide .g-skip:hover { opacity: 1; background: rgba(255, 255, 255, 0.12); }
+#guide .g-skip kbd { color: inherit; opacity: 0.8; font-size: 10px; }
+@keyframes guide-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+/* a narrow window: no room between the title and the status panel, so just below them, full width */
+@media (max-width: 860px) {
+  #guide { top: 206px; left: 14px; right: 14px; transform: none; max-width: none; }
+}

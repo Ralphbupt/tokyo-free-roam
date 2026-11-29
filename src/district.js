@@ -20,7 +20,7 @@
 
 import * as THREE from 'three';
 import { buildCity, buildingsMesh } from './city.js';
-import { buildingMaterial, flatMaterial } from './shaders.js';
+import { buildingMaterial, flatMaterial, shopSpill } from './shaders.js';
 import { Colliders } from './collide.js';
 import { RoadGraph, Traffic } from './traffic.js';
 import { Trees } from './trees.js';
@@ -267,10 +267,12 @@ export class District {
       for (let i = 0; i < at.count; i++) {
         const cool = rnd(i, 1) < 0.25; // most are warm; some newer, whiter ones
         if (at.getY(i) < 6) lit.push(at.getX(i), at.getZ(i), 7, 1.1, 0.86, 0.56); // a path lamp: lower, and its pool smaller
-        else lit.push(at.getX(i), at.getZ(i), 13, ...(cool ? [1.25, 1.3, 1.28] : [1.55, 1.18, 0.76]));
+        // (pools wide enough to meet the next lamp's: a Tokyo main road is lit end to end, not in spots)
+        else lit.push(at.getX(i), at.getZ(i), 16, ...(cool ? [1.3, 1.36, 1.34] : [1.6, 1.22, 0.8]));
       }
       for (const v of city.signs?.l || []) lit.push(v); // the glow of the signboards and screens (tools/signage.mjs)
       for (const v of plan.lights) lit.push(v); // vending machines and bus shelters
+      for (const v of shopSpill(city.buildings)) lit.push(v); // the shop fronts' light on the pavement (shaders.js)
       return lit;
     });
     this.bridges = await step('bridges', () => addBridgeStructures(scene, city));

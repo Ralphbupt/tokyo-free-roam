@@ -8,7 +8,10 @@
 //                         that player.js / drive.js / main.js already test, so nothing there changes.
 //   openSettings(tab)     the menu;  pauseMenu(handlers) the buttons on the pause card
 //   applyEngine(handles)  wires the graphics / audio / view options to the running game (see main.js)
-//   skipFrame()           true when the frame-rate cap says: not yet
+//   skipFrame(away)       true when the frame-rate cap says: not yet. away: nobody is watching the city (a
+//                         menu or the map over it); then, and while the window is in the background, a
+//                         few frames a second are drawn. idling(): whether the last frame was such a one
+//   fpsCapNow()           the frame-rate cap in force (power saving holds it to 30)
 //   lookScale()           { x, y } for mouse look (sensitivity, invert Y)
 //   speedText(mps)        "42 km/h" or "26 mph"
 //
@@ -23,7 +26,7 @@ import { gpuClass } from './perf.js';
 import { avatarPicker, AVATAR_STRINGS } from './avatars.js';
 import { lang as i18nLang, setLang, setLangHandler, urlLang, onLang, t as T } from './i18n.js';
 
-const VERSION = 6; // 2: separate horizontal / vertical sensitivity, camera options (look.js); 3: the language is chosen from the browser; 4: 60 frames a second unless asked otherwise; 5: building and place names start hidden; 6: flying follows where you look
+const VERSION = 7; // 2: separate horizontal / vertical sensitivity, camera options (look.js); 3: the language is chosen from the browser; 4: 60 frames a second unless asked otherwise; 5: building and place names start hidden; 6: flying follows where you look; 7: Apple chips and laptop graphics start at 中
 const KEY = 'tokyo-roam.settings';
 
 // ---------------------------------------------------------------- strings
@@ -128,9 +131,10 @@ const GRAPHICS = {
   high: { scale: 1, samples: 4, dynamic: true, bloom: 1, far: true, traffic: 1, shadows: true, wires: true, farRange: 0, maxPixels: 5.2e6, minPixels: 0.9e6 },
   ultra: { scale: 1, samples: 4, dynamic: false, bloom: 1, far: true, traffic: 1.3, shadows: true, wires: true, farRange: 0, maxPixels: 8.3e6, minPixels: 0.9e6 },
 };
-// the first preset: by the device, and the graphics card's kind (perf.js; integrated cards start at medium)
+// the first preset: by the device, and the graphics card's kind (perf.js): integrated cards, every Apple
+// chip and laptop graphics start at medium (高 kept a laptop's fans going); desktop cards at high
 // (phones and tablets, in Tour mode, start in Performance: the player's own choice, once made, is kept)
-const autoPreset = () => (device.touchOnly ? 'perf' : device.lowEnd ? (device.small ? 'low' : 'medium') : { integrated: 'medium', software: 'perf' }[gpuClass()] || 'high');
+const autoPreset = () => (device.touchOnly ? 'perf' : device.lowEnd ? (device.small ? 'low' : 'medium') : { integrated: 'medium', apple: 'medium', laptop: 'medium', software: 'perf' }[gpuClass()] || 'high');
 // a preset chosen for the player (main.js steps it down once on a first visit if even the lowest picture is slow)
 export function setPreset(p) {
   if (!GRAPHICS[p]) return;
@@ -146,7 +150,9 @@ function defaults() {
       bind: {}, sensX: 1, sensY: 1, driveSens: 1, invertY: false, smooth: 0, fovScale: true, trackpadBoost: 1.6,
       arrowLook: false, boostToggle: false, padSens: 1, padDead: 0.15, autoCentre: true, centreDelay: 2, flyPitchMove: true,
     },
-    graphics: { preset, ...GRAPHICS[preset], fov: 70, fpsCap: 60, showFps: true },
+    // presetChosen: the player picked the preset or changed one of its options (not Auto-detect); powerSave:
+    // at most 30 frames a second and the render scale a step lower (apply, skipFrame below)
+    graphics: { preset, ...GRAPHICS[preset], fov: 70, fpsCap: 60, showFps: true, presetChosen: false, powerSave: false },
     audio: { master: 1, muteUnfocused: true },
     game: { units: 'kmh', sharedTime: true, names: true, labels: false, transit: 'map', festival: true, nameReach: 600, hud: true, shake: 1, timeMode: 'real', timeSpeed: 1, weather: 'real', clock: true }, // shake: camera shake on impacts, 0..1; timeMode…clock: the sky (sky.js, via main.js)
   };
@@ -170,6 +176,10 @@ function merge(base, saved) {
   if ((saved.v || 1) < 5) out.game.labels = false;
   // before version 6 W flew level whatever the view: now it flies where you look (look down and press W to descend)
   if ((saved.v || 1) < 6) out.controls.flyPitchMove = true;
+  // before version 7 Apple M Pro/Max chips and laptop graphics started at 高 (fans at full on a MacBook):
+  // still on that first 高, they move to the device's start now. (Version 6 did not record whether the
+  // player had picked 高 themselves; presetChosen does from now on.)
+  if ((saved.v || 1) < 7 && out.graphics.preset === 'high' && base.graphics.preset !== 'high' && gpuClass.wasHigh) out.graphics = { ...out.graphics, preset: base.graphics.preset, ...GRAPHICS[base.graphics.preset] };
   out.v = VERSION;
   return out;
 }
@@ -206,6 +216,7 @@ function set(path, value) {
   if (b) current[a] = { ...current[a], [b]: value };
   else current[a] = value;
   if (a === 'graphics' && b !== 'preset' && b in GRAPHICS.high) current.graphics.preset = 'custom';
+  if (a === 'graphics' && (b === 'preset' || b in GRAPHICS.high)) current.graphics.presetChosen = true;
   changed();
 }
 
@@ -314,8 +325,9 @@ function apply(s) {
   const g = s.graphics;
   // the quality ladder main.js climbs down when frames are slow, rebuilt from the chosen limits
   if (quality) {
-    const steps = [[g.samples, g.scale]];
-    if (g.dynamic) for (const f of [0.88, 0.78, 0.69, 0.61, 0.54, 0.48]) if (g.scale * f >= 0.3) steps.push([Math.min(g.samples, 2), Math.round(g.scale * f * 100) / 100]);
+    // (power saving: the top a step lower, as 高 to 中)
+    const top = g.powerSave ? Math.round(g.scale * 80) / 100 : g.scale, steps = [[g.samples, top]];
+    if (g.dynamic) for (const f of [0.88, 0.78, 0.69, 0.61, 0.54, 0.48]) if (top * f >= 0.3) steps.push([Math.min(g.samples, 2), Math.round(top * f * 100) / 100]);
     quality.steps = steps;
     quality.step = Math.min(quality.step, steps.length - 1);
     quality.apply();
@@ -343,9 +355,17 @@ function apply(s) {
     });
   }
 }
-let lastDraw = 0;
-export function skipFrame() {
-  const cap = current.graphics.fpsCap;
+let lastDraw = 0, idle = false, unfocused = false;
+// (the window's own blur and focus, not document.hasFocus(): a page that never had the focus, as in the
+// headless tools, is not in the background)
+globalThis.addEventListener?.('blur', () => (unfocused = true));
+globalThis.addEventListener?.('focus', () => (unfocused = false));
+const IDLE_FPS = 10;
+export const fpsCapNow = () => (current.graphics.powerSave ? Math.min(current.graphics.fpsCap || 30, 30) : current.graphics.fpsCap);
+export const idling = () => idle;
+export function skipFrame(away = false) {
+  idle = !!(away || unfocused || document.hidden);
+  const cap = idle ? IDLE_FPS : fpsCapNow();
   if (!cap) return false;
   const now = performance.now();
   if (now - lastDraw < 1000 / cap - 2) return true;
@@ -648,7 +668,7 @@ function drawGraphics(body) {
   auto.textContent = L('自动检测', '自動検出', 'Auto-detect');
   auto.addEventListener('click', () => {
     const p = autoPreset();
-    current.graphics = { ...current.graphics, preset: p, ...GRAPHICS[p] };
+    current.graphics = { ...current.graphics, preset: p, ...GRAPHICS[p], presetChosen: false };
     changed();
     draw();
   });
@@ -656,6 +676,7 @@ function drawGraphics(body) {
   pr.className = 'st-buttons';
   pr.append(presetSel, auto);
   row(body, L('画质预设', 'プリセット', 'Quality preset'), L('一次设好下面各项。自动检测按这台设备的内存、核心数和屏幕来选。', '下の項目をまとめて設定します。', 'Sets the options below at once. Auto-detect looks at this device’s memory, cores and screen.'), pr);
+  row(body, T('set.powerSave'), T('set.powerSaveHint'), toggle('graphics.powerSave'));
   row(body, L('渲染比例上限', 'レンダースケール上限', 'Render scale (max)'), L('画面最多按窗口像素的多少来画。低一些更流畅、更模糊。', '描画解像度の上限。', 'The most of the window’s pixels the scene is drawn at. Lower is smoother and softer.'), slider('graphics.scale', 0.4, 1, 0.05, (v) => `${Math.round(v * 100)}%`));
   row(body, L('动态分辨率', '動的解像度', 'Dynamic resolution'), L('帧率不够时自动降低渲染比例，宽裕时再升回来。', 'フレームレートに合わせて解像度を自動調整。', 'Lowers the render scale when frames are slow, raises it again when there is time.'), toggle('graphics.dynamic'));
   row(body, L('抗锯齿', 'アンチエイリアス', 'Anti-aliasing'), L('边缘多重采样：每像素 0、2 或 4 个样本。', 'エッジのマルチサンプル数。', 'Edge multisampling: 0, 2 or 4 samples per pixel.'), choice('graphics.samples', [[0, L('关', 'オフ', 'Off')], [2, '2×'], [4, '4×']]));

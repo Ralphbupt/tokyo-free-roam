@@ -888,7 +888,7 @@ export function* planStreetSteps(city, opts = {}) {
         const yaw = yawOf(-nx, -nz); // +z of the pole faces across the street
         const transformer = hash2(px, pz, 4) < 0.22, lamp = !transformer && hash2(px, pz, 8) < 0.5;
         (transformer ? P.upoleT : lamp ? P.upoleL : P.upole).add(px, 0, pz, yaw);
-        if (lamp) P.lights.push(px - nx * 0.9, pz - nz * 0.9, 6, 0.95, 0.9, 0.78);
+        if (lamp) P.lights.push(px - nx * 0.9, pz - nz * 0.9, 8, 1.15, 1.1, 0.98); // (a pole lamp's pool spans the lane)
         poleSpots.add(px, pz);
         taken.add(px, pz);
         const c = Math.cos(yaw), sn = Math.sin(yaw);

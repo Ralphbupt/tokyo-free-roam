@@ -1,14 +1,16 @@
-// Tour mode (观光模式): what phones and tablets get, since driving, walking and flying need a keyboard and
-// mouse. The player rides a car that drives itself around the district's landmark (autodrive.js's Route and
+// Tour mode (观光模式 / Auto tour): on phones and tablets the "Auto tour" button of touch flight (touch.js)
+// starts it, for watching rather than playing. The player rides a car that drives itself around the district's landmark (autodrive.js's Route and
 // Pilot, the film's driver, steering the player's own car through player.autopilot), filmed by the chase
 // camera. One finger drags the view round (look.js's orbit); a button switches to a slow aerial orbit of the
 // landmark and back. Buttons: aerial / street, settings, feedback, another district (the language switch is
-// the HUD's). No joystick, no manual driving. Desktop: ?tour=1.
+// the HUD's); with touch flight (opts.fly): fly myself, aerial / street, the menu. Desktop: ?tour=1.
 //
 //   const tour = createTour({ ... })   (main.js)
 //   tour.begin()        put the car on the road near the landmark and set off (on the first tap)
 //   tour.camera(dt)     after player.update: the aerial camera, and a wider lens in portrait
 //   tour.hold           true while a menu or dialog is open: the car pulls up and waits
+//   tour.running        between begin() and end()
+//   tour.end()          out of the car and the tour's buttons gone (touch.js: back to flying)
 import './tour.css';
 import { Route, Pilot } from './autodrive.js';
 import { t, tx } from './i18n.js';
@@ -27,10 +29,10 @@ export function landmarkOf(city) {
   return list[0] ? { x: list[0].x, z: list[0].z, h: list[0].h, id: list[0].id } : { x: 0, z: 0, h: 150, id: 'centre' };
 }
 
-export function createTour({ player, camera, canvas, looker, city, graph, traffic, placeCar, resetCar, scaleLights }) {
+export function createTour({ player, camera, canvas, looker, city, graph, traffic, placeCar, resetCar, scaleLights, fly, menu }) {
   const lm = landmarkOf(city);
   let route = null, pilot = null, stuckT = 0, aerial = false, angle = 0, tilt = 0.42, started = false;
-  const tour = { hold: false, get aerial() { return aerial; }, landmark: lm };
+  const tour = { hold: false, get aerial() { return aerial; }, get running() { return started; }, landmark: lm };
 
   // ---- the drive
   const near = graph.nodes.filter((n) => n.out.length && Math.hypot(n.x - lm.x, n.z - lm.z) < AROUND);
@@ -93,6 +95,24 @@ export function createTour({ player, camera, canvas, looker, city, graph, traffi
     player.autopilot = drive;
     plan();
     bar.hidden = false;
+  };
+  tour.end = () => {
+    if (!started) return;
+    started = false;
+    if (aerial) setAerial(false);
+    document.body.classList.remove('tour');
+    bar.hidden = true;
+    player.autopilot = null;
+    route = pilot = null;
+    finger = null;
+    const v = player.vehicle;
+    if (v) {
+      if (!player.exit()) { player.vehicle = null; player.mode = 'walk'; }
+      player.pos.set(v.x, (v.y || 0) + 30, v.z); // (flying away from the car, above it)
+    }
+    camera.fov = 70;
+    camera.updateProjectionMatrix();
+    scaleLights?.();
   };
 
   // ---- the cameras
@@ -171,11 +191,13 @@ export function createTour({ player, camera, canvas, looker, city, graph, traffi
     bar.append(b);
     return b;
   };
-  const airBtn = button(null, () => setAerial(!aerial), 'tour-main');
+  if (fly) button('tour.fly', fly, 'tour-main'); // (touch flight: back to flying, the menu has the rest)
+  const airBtn = button(null, () => setAerial(!aerial), fly ? '' : 'tour-main');
   tx(airBtn, () => t(aerial ? 'tour.street' : 'tour.air'));
-  button('tour.settings', () => openSettings());
-  const fbBtn = button('tour.feedback', () => openFeedback());
-  button('tour.district', () => {
+  if (menu) button('touch.menu', menu);
+  else button('tour.settings', () => openSettings());
+  const fbBtn = menu ? { hidden: true } : button('tour.feedback', () => openFeedback());
+  if (!menu) button('tour.district', () => {
     const u = new URL(location.href);
     u.searchParams.delete('area');
     location.href = u;
@@ -185,7 +207,7 @@ export function createTour({ player, camera, canvas, looker, city, graph, traffi
   tx(hint, () => t('tour.hint'));
   for (const ev of ['mousedown', 'mouseup', 'pointerdown']) bar.addEventListener(ev, (e) => e.stopPropagation());
   document.getElementById('hud').append(bar, hint);
-  const drawEntries = () => (fbBtn.hidden = !feedbackAvailable());
+  const drawEntries = () => (fbBtn.hidden = menu ? true : !feedbackAvailable());
   drawEntries();
   onOnline(drawEntries);
   return tour;
