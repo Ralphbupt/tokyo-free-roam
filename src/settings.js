@@ -23,7 +23,7 @@ import { gpuClass } from './perf.js';
 import { avatarPicker, AVATAR_STRINGS } from './avatars.js';
 import { lang as i18nLang, setLang, setLangHandler, urlLang, onLang, t as T } from './i18n.js';
 
-const VERSION = 5; // 2: separate horizontal / vertical sensitivity, camera options (look.js); 3: the language is chosen from the browser; 4: 60 frames a second unless asked otherwise; 5: building and place names start hidden
+const VERSION = 6; // 2: separate horizontal / vertical sensitivity, camera options (look.js); 3: the language is chosen from the browser; 4: 60 frames a second unless asked otherwise; 5: building and place names start hidden; 6: flying follows where you look
 const KEY = 'tokyo-roam.settings';
 
 // ---------------------------------------------------------------- strings
@@ -144,7 +144,7 @@ function defaults() {
     lang: i18nLang(), // (src/i18n.js: ?lang=, the saved choice, else the browser's languages)
     controls: {
       bind: {}, sensX: 1, sensY: 1, driveSens: 1, invertY: false, smooth: 0, fovScale: true, trackpadBoost: 1.6,
-      arrowLook: false, boostToggle: false, padSens: 1, padDead: 0.15, autoCentre: true, centreDelay: 2, flyPitchMove: false,
+      arrowLook: false, boostToggle: false, padSens: 1, padDead: 0.15, autoCentre: true, centreDelay: 2, flyPitchMove: true,
     },
     graphics: { preset, ...GRAPHICS[preset], fov: 70, fpsCap: 60, showFps: true },
     audio: { master: 1, muteUnfocused: true },
@@ -168,6 +168,8 @@ function merge(base, saved) {
   if ((saved.v || 1) < 4 && !out.graphics.fpsCap) out.graphics.fpsCap = 60;
   // before version 5 the names over buildings and places were on from the start: off until asked for
   if ((saved.v || 1) < 5) out.game.labels = false;
+  // before version 6 W flew level whatever the view: now it flies where you look (look down and press W to descend)
+  if ((saved.v || 1) < 6) out.controls.flyPitchMove = true;
   out.v = VERSION;
   return out;
 }
@@ -573,7 +575,7 @@ function drawControls(body) {
   row(body, L('镜头自动回正', 'カメラ自動復帰', 'Camera auto-centre'), L('松开鼠标一会儿、车在走时，镜头自己转回车后（车越快回得越快）。', '一定時間でカメラが車の後ろに戻ります。', 'After you stop moving the mouse, with the car moving, the camera eases back behind it (faster at speed).'), toggle('controls.autoCentre'));
   row(body, L('回正前等待', '復帰までの待ち', 'Auto-centre delay'), '', slider('controls.centreDelay', 0.5, 5, 0.1, (v) => `${v.toFixed(1)} s`));
   heading(body, L('飞行', '飛行', 'Flying'));
-  row(body, L('前进跟随视线俯仰', '視線の向きに前進', 'Fly where you look'), L('关（默认）：W 在水平面前进，Space/E 上升、Q/C 下降，地平线不动。开：朝视线方向飞，包括上下。', 'オフ：水平に前進。オン：視線の方向へ。', 'Off (default): W moves level, Space/E climb, Q/C sink. On: fly along the view, up and down included.'), toggle('controls.flyPitchMove'));
+  row(body, L('前进跟随视线俯仰', '視線の向きに前進', 'Fly where you look'), L('开（默认）：朝视线方向飞，朝下看按 W 就是下降。关：W 只在水平面前进，用 Space/E 上升、Q/C 下降。', 'オン（既定）：視線の方向へ飛びます。オフ：水平に前進し、上下は Space/E・Q/C。', 'On (default): W flies where you look, so look down to descend. Off: W stays level; Space/E climb, Q/C descend.'), toggle('controls.flyPitchMove'));
   heading(body, L('手柄', 'ゲームパッド', 'Gamepad'));
   row(body, L('右摇杆灵敏度', '右スティック感度', 'Right stick sensitivity'), '', slider('controls.padSens', 0.2, 3, 0.05, f2));
   row(body, L('右摇杆死区', '右スティックのデッドゾーン', 'Right stick dead zone'), L('摇杆偏离中心多少才开始转（老手柄漂移时调大）。', 'スティックの遊び。', 'How far the stick must move before the view turns (raise it if an old pad drifts).'), slider('controls.padDead', 0.05, 0.4, 0.01, f2));
