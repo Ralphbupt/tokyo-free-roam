@@ -81,4 +81,7 @@ html.touch-device body:has(#overlay:not(.hidden)) #brand { visibility: hidden; }
 /* the big map in a short landscape window: the legend down the right side, the map keeps the height */
 @media (orientation: landscape) and (max-height: 560px) {
   html.touch-device #bigmap aside { top: calc(10px + env(safe-area-inset-top)); bottom: calc(10px + env(safe-area-inset-bottom)); left: auto; right: calc(10px + env(safe-area-inset-right)); width: min(30vw, 260px); max-height: none; }
+  html.touch-device #bigmap .map-ctl { top: auto; right: auto; left: calc(10px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); }
 }
+/* the map's zoom buttons: big enough for a finger */
+html.touch-device #bigmap .map-ctl button { width: 44px; height: 44px; }
