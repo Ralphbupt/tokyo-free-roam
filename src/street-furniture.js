@@ -23,7 +23,7 @@ import { parkCars, paintFor } from './cars.js';
 import { DRIVE_SIDE } from './handedness.js';
 import { env, SHADER_COMMON, lightsMaterial } from './shaders.js';
 import { Shape, Placed, PlacedGroup, streetMaterial, RECTS, SIGN } from './street-kit.js';
-import { planSquares, SQUARE_KINDS } from './squares.js';
+import { planSquaresSteps, SQUARE_KINDS } from './squares.js';
 
 // ---------------------------------------------------------------- helpers
 const hash2 = (x, z, k = 0) => {
@@ -364,7 +364,7 @@ function wireMaterial() {
       varying float vCover;
       varying vec3 vWorld;
       void main() {
-        vec3 p = position;
+        vec3 p = (modelMatrix * vec4(position, 1.0)).xyz; // (a district's group may sit at an offset: src/district.js)
         vec3 toCam = cameraPosition - p;
         float d = length(toCam);
         if (d > 470.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; } // beyond the fade: nothing to draw
@@ -515,6 +515,16 @@ function boundsOf(shape) {
 // What goes where, worked out once (the game and the Blender export both call this).
 // opts: { lamps: [x, y, z, ...] the street lights (city.js), street: <area>.street.json or null, area: key }
 export function planStreet(city, opts = {}) {
+  const steps = planStreetSteps(city, opts);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+// The plan in steps (a generator: each yield is a pause between parts of the work), for a district built
+// between frames while flying (src/district.js); planStreet() runs it through at once.
+export function* planStreetSteps(city, opts = {}) {
   const t0 = performance.now();
   let sweptOff = 0;
   const area = city.meta.key || 'shibuya';
@@ -522,7 +532,8 @@ export function planStreet(city, opts = {}) {
   const colliders = opts.colliders || new Colliders(city.buildings);
   // the dressed squares and Ginza (src/squares.js); their trees join the city's (once), before anything
   // below looks at where the trees are
-  const squares = planSquares(city, street, colliders);
+  const squares = yield* planSquaresSteps(city, street, colliders);
+  yield "squares";
   if (!city._squareTrees) {
     city._squareTrees = true;
     for (let i = 0; i < squares.trees.length; i += 3) {
@@ -628,6 +639,7 @@ export function planStreet(city, opts = {}) {
   }
   for (const v of squares.lights) P.lights.push(v);
 
+  yield "junctions: clusters of graph n";
   // ---- junctions: clusters of graph nodes (a big junction is mapped as several), their arms
   const sig = new PointGrid(30);
   for (let i = 0; i < street.sig.length; i += 2) sig.add(street.sig[i], street.sig[i + 1]);
@@ -682,6 +694,7 @@ export function planStreet(city, opts = {}) {
     if (!boxGrid.has(k)) boxGrid.set(k, []);
     boxGrid.get(k).push(b);
   }
+  yield "traffic signals";
   // ---- traffic signals
   let boardCount = 0;
   const boardBase = { shibuya: 0, shinjuku: 3, marunouchi: 6, tower: 9, asakusa: 12 }[area] ?? 0;
@@ -780,6 +793,7 @@ export function planStreet(city, opts = {}) {
     if (group.heads.length || group.peds.length) P.signals.push(group);
   }
 
+  yield "stop signs (止まれ) where a minor";
   // ---- stop signs (止まれ) where a minor street meets a bigger one without signals; painted 止まれ goes
   // with them (street-ground.js reads plan.stops)
   P.stops = [];
@@ -805,6 +819,7 @@ export function planStreet(city, opts = {}) {
     }
   }
 
+  yield "blue bicycle-lane arrows along";
   // ---- blue bicycle-lane arrows along the keep-left edge of the wider side streets
   city.roads.forEach((r, ri) => {
     if (r.k !== 0 || r.y || r.c !== 2 || r.w < 8 || r.o) return;
@@ -825,6 +840,7 @@ export function planStreet(city, opts = {}) {
     }
   });
 
+  yield "utility poles and overhead wir";
   // ---- utility poles and overhead wires: narrow streets, outside the districts with buried lines
   // (and round the big stations, whose redeveloped surroundings have their lines underground)
   const stations = (city.rails?.pf || []).map((pf) => pf.b);
@@ -843,8 +859,10 @@ export function planStreet(city, opts = {}) {
   }
   const poleSpots = new PointGrid(20);
   let spans = 0;
-  city.roads.forEach((r, ri) => {
-    if (r.k !== 0 || (r.c ?? 3) < 2 || r.w > 9.5 || r.y) return;
+  for (let ri = 0; ri < city.roads.length; ri++) {
+    const r = city.roads[ri];
+    if (ri % 300 === 299) yield "utility poles";
+    if (r.k !== 0 || (r.c ?? 3) < 2 || r.w > 9.5 || r.y) continue;
     const side = hash2(r.p[0], r.p[1], ri) < 0.5 ? 1 : -1;
     let prev = null, carry = 6 + hash2(r.p[2], r.p[3], 1) * 10;
     for (let i = 0; i + 3 < r.p.length; i += 2) {
@@ -916,8 +934,9 @@ export function planStreet(city, opts = {}) {
       }
       carry -= L;
     }
-  });
+  }
 
+  yield "guard pipes along the kerbs of";
   // ---- guard pipes along the kerbs of the main roads (not at junctions, crossings, bus stops or driveways)
   {
     const degree = new Map(), key = (x, z) => Math.round(x * 10) * 100003 + Math.round(z * 10);
@@ -960,6 +979,7 @@ export function planStreet(city, opts = {}) {
     });
   }
 
+  yield "bus stops: OSM's, at the kerb";
   // ---- bus stops: OSM's, at the kerb of the nearest road, a shelter where there is room
   for (let i = 0; i < street.bus.length; i += 2) {
     const x = street.bus[i], z = street.bus[i + 1];
@@ -984,6 +1004,7 @@ export function planStreet(city, opts = {}) {
     }
   }
 
+  yield "vending machines in pairs agai";
   // ---- vending machines in pairs against the walls, facing the street, each pair a small pool of light at night
   const VENDING_TINT = [[0.84, 0.16, 0.16], [0.12, 0.37, 0.75], [0.96, 0.96, 0.95], [0.16, 0.55, 0.31]];
   const r0 = RECTS.vending(0);
@@ -1048,6 +1069,7 @@ export function planStreet(city, opts = {}) {
     });
   }
 
+  yield "bicycles: rows at OSM's bicycl";
   // ---- bicycles: rows at OSM's bicycle parking, and along the pavements near the stations
   const bikeRow = (x, z, n, seed) => {
     const near = roads.nearest(x, z, (s) => s.k === 0 && !s.raised);
@@ -1080,6 +1102,7 @@ export function planStreet(city, opts = {}) {
     }
   }
 
+  yield "round signs along the main roa";
   // ---- round signs along the main roads: speed limits every few hundred metres, no entry where one-way streets end
   {
     const r40 = RECTS.sign(SIGN.limit40);
@@ -1127,6 +1150,7 @@ export function planStreet(city, opts = {}) {
       }
   }
 
+  yield "lamp posts under the street li";
   // ---- lamp posts under the street lights (placed last, so that nothing else depends on the lamps given:
   // the bake places signals without them, and its signal numbers must be the game's)
   const lamps = opts.lamps || [];
@@ -1165,6 +1189,7 @@ export function planStreet(city, opts = {}) {
     }
   }
 
+  yield "the last word: nothing that st";
   // ---- the last word: nothing that stands on the ground stands in a carriageway, on a crossing or in a
   // junction box; what does (placed by an earlier rule's fallback) goes, with whatever stands on it
   {
@@ -1193,6 +1218,7 @@ export function planStreet(city, opts = {}) {
     plan.lampsDropped = lamps.length / 3 - keep.length / 3;
   }
 
+  yield "keep the film's camera paths c";
   // ---- keep the film's camera paths clear (street.clear, from tools/street-data.mjs: points along every
   // shot in shots/tokyo/<area>.json): nothing may stand within CLEAR metres of where a low camera passes (a clear foreground)
   const clear = new PointGrid(10);
@@ -1453,6 +1479,14 @@ export const FOOTPRINT = {
 // driveways), none on a piece of furniture or against a wall; and no two neighbours of the same model and colour.
 const CAR_SIZE = { sedan: [4.6, 1.85], suv: [4.8, 1.95], van: [5.3, 2.0], truck: [7.6, 2.4], bus: [12, 2.55] };
 export function parkedCars(city, graph, plan, lots) {
+  const steps = parkedCarsSteps(city, graph, plan, lots);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+// The same in steps (a generator), for a district built between frames (src/district.js).
+export function* parkedCarsSteps(city, graph, plan, lots) {
   if (plan._parked) return plan._parked;
   const roads = new RoadIndex(city.roads);
   const boxes = plan.junctions.map((j) => [j.x, j.z, Math.max(...j.arms.map((a) => a.w)) / 2]);
@@ -1509,7 +1543,13 @@ export function parkedCars(city, graph, plan, lots) {
         }
     return !walls(c, half, wid);
   };
-  const all = kerb.concat(lots.cars).filter((c) => fits(c, c.type));
+  yield 'parked: kerbs';
+  const all = [], every = kerb.concat(lots.cars);
+  for (let i = 0; i < every.length; i++) {
+    if (i % 500 === 499) yield "parked: fits";
+    if (fits(every[i], every[i].type)) all.push(every[i]);
+  }
+  yield 'parked: fits';
   // neighbours: the same model in the same colour twice running gets another colour (or, a third time, model,
   // if the other model fits there too: it may be longer or wider)
   for (let i = 1; i < all.length; i++) {

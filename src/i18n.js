@@ -156,6 +156,11 @@ const S = {
   'zoom.first': ['第一人称', '一人称視点', 'First person'],
   'zoom.chase': ['追车距离 {p}%', '追従距離 {p}%', 'Chase distance {p}%'],
   'zoom.fly': ['飞行速度 ×{v}', '飛行速度 ×{v}', 'Flight speed ×{v}'],
+  // ---- flying across Tokyo (main.js: the world section)
+  'world.enter': ['进入{area}', '{area}に入りました', 'Entering {area}'],
+  'world.noland': ['这里没有街道，只能飞行。飞到街区上空再按 V 降落', 'ここには道がありません。街区の上まで飛んでから V で降りてください', 'No streets here, only flying. Fly over a district, then press V to land'],
+  'world.loading': ['街道还在加载，稍等片刻再降落', '街を読み込み中です。少し待ってから降りてください', 'The streets are still loading: land in a moment'],
+  'world.edge': ['街道到此为止。按 V 起飞，可以飞到别的街区', '道はここまでです。V で飛び立てば別の街区へ行けます', 'The streets end here. Press V to fly on to another district'],
   'sword.on': ['御剑视角：开（飞行时）', '御剣ビュー：オン（飛行中）', 'Sword view: on (while flying)'],
   'sword.off': ['御剑视角：关', '御剣ビュー：オフ', 'Sword view: off'],
   // ---- search and navigation

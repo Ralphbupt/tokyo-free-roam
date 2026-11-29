@@ -80,6 +80,7 @@ function atlases() {
     const loader = new THREE.TextureLoader();
     atlasTextures = SIGN_ATLASES.map((f) => {
       const t = loader.load(atlasUrl(f));
+      t.userData.shared = true; // (one copy for every district: src/district.js never frees it)
       t.anisotropy = 8;
       t.generateMipmaps = true;
       t.minFilter = THREE.LinearMipmapLinearFilter;
@@ -96,6 +97,7 @@ let screenTexture = null;
 function screenAtlas() {
   if (!screenTexture) {
     screenTexture = new THREE.TextureLoader().load(atlasUrl(SCREEN_ATLAS));
+    screenTexture.userData.shared = true;
     screenTexture.anisotropy = 8;
     screenTexture.minFilter = THREE.LinearMipmapLinearFilter;
   }

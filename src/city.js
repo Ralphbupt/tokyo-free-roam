@@ -313,23 +313,31 @@ const AREA_COLOUR = {
 const ROAD_COLOUR = [[74, 76, 81], [171, 168, 160], [192, 191, 186]];
 const GROUND_COLOUR = [150, 149, 145];
 
+// The ground under everything: 60 km across, below every other ground layer (main.js puts one in the world).
+export function groundPlane() {
+  const g = new THREE.PlaneGeometry(60000, 60000);
+  g.rotateX(-Math.PI / 2);
+  const col = new Uint8Array(4 * 3);
+  for (let i = 0; i < 4; i++) col.set(GROUND_COLOUR, i * 3);
+  g.setAttribute('aColor', new THREE.BufferAttribute(col, 3, true));
+  const ground = new THREE.Mesh(g, flatMaterial({ surface: 1 }));
+  ground.renderOrder = -50;
+  ground.frustumCulled = false;
+  ground.name = 'Ground';
+  return ground;
+}
+
 // ---------------------------------------------------------------- everything
 // skip: landmark numbers that have their own model, whose plain extruded pieces should be left out.
-export async function buildCity(city, scene, onProgress = () => {}, skip = new Set()) {
+// opts: ground (false: no ground plane; a district streamed in next to another has the first one's),
+// slice (an async breath between the chunks of buildings: district.js), lod2Keep(x, z) (which LOD2
+// buildings to draw: district.js leaves out those inside another district's box)
+export async function buildCity(city, scene, onProgress = () => {}, skip = new Set(), opts = {}) {
   const stats = { triangles: 0, buildings: city.buildings.length, roads: city.roads.length, trees: city.trees.length / 3 };
+  const breathe = opts.slice || tick;
 
   // ground
-  {
-    const g = new THREE.PlaneGeometry(60000, 60000);
-    g.rotateX(-Math.PI / 2);
-    const col = new Uint8Array(4 * 3);
-    for (let i = 0; i < 4; i++) col.set(GROUND_COLOUR, i * 3);
-    g.setAttribute('aColor', new THREE.BufferAttribute(col, 3, true));
-    const ground = new THREE.Mesh(g, flatMaterial({ surface: 1 }));
-    ground.renderOrder = -50;
-    ground.frustumCulled = false;
-    scene.add(ground);
-  }
+  if (opts.ground !== false) scene.add(groundPlane());
 
   // parks, water, piers, plazas
   onProgress('铺设公园与河道…');
@@ -355,7 +363,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   decal(green, -49, flatMaterial({ decal: true, doubleSide: true, surface: 2 }));
   decal(water, -48, waterMaterial());
   decal(hard, -47, flatMaterial({ decal: true, doubleSide: true, surface: 4 }));
-  await tick();
+  await breathe();
 
   // roads
   onProgress('铺设路网…');
@@ -426,7 +434,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   lights.visible = false;
   scene.add(lights);
   stats.lamps = lamps.length / 3;
-  await tick();
+  await breathe();
 
   // buildings, grouped into square chunks so the renderer can cull what is off screen
   const chunks = new Map();
@@ -449,11 +457,11 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
     stats.triangles += o.idx.length / 3;
     done += list.length;
     onProgress(`建造楼宇 ${done.toLocaleString()} / ${city.buildings.length.toLocaleString()}`);
-    await tick();
+    await breathe();
   }
   // the PLATEAU LOD2 buildings (city.lod2Data: the bytes of public/<city.lod2.file>, loaded by the caller)
   if (city.lod2Data) {
-    stats.lod2 = addLod2(scene, city.lod2Data, material);
+    stats.lod2 = addLod2(scene, city.lod2Data, material, opts.lod2Keep);
     stats.triangles += stats.lod2.triangles;
   }
   // Tokyo Station, built in code on its LOD2 footprint (src/station.js; city.lod2.station)

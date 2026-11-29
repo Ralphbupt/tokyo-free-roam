@@ -140,11 +140,13 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
   (city.landmarks || []).forEach((lm, i) => {
     const model = models.get(lm.id);
     if (!model) return;
-    const geo = model.geo;
+    // (copies: the models are loaded once and shared by every district that is built, streamed in or again)
+    const geo = model.geo.clone();
+    model.map.userData.shared = true;
     geo.computeBoundingBox();
     const b = geo.boundingBox;
     const fit = fitMatrix(lm, { min: b.min.toArray(), max: b.max.toArray() }, turns);
-    const { farGeo } = model;
+    const farGeo = model.farGeo ? model.farGeo.clone() : null;
     // Floodlit at night, as these buildings are (the material needs to know how tall this one stands).
     const y0 = b.min.clone().applyMatrix4(fit).y, y1 = b.max.clone().applyMatrix4(fit).y;
     const mesh = new THREE.Mesh(geo, landmarkMaterial(model.map, { ground: Math.min(y0, y1), height: Math.abs(y1 - y0), accent: CROWN_LIGHT[lm.id], seed: i * 0.37, windows: PLAIN_WINDOWS.has(lm.id) ? 0.6 : 0 }));
@@ -162,6 +164,7 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
     geo.computeBoundingSphere();
     mesh.layers.enable(1); // casts sun shadows
     mesh.name = lm.id;
+    mesh.userData.lodGeos = farGeo ? [geo, farGeo] : [geo]; // (both, for freeing: district.js)
     scene.add(mesh);
     placed.add(i);
   });

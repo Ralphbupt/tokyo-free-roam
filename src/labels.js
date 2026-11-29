@@ -20,7 +20,7 @@ const CSS = `
 `;
 
 export class Labels {
-  // city: city.json; parent: the element to draw into (the HUD)
+  // city: city.json (or null); parent: the element to draw into (the HUD)
   constructor(city, parent) {
     const style = document.createElement('style');
     style.textContent = CSS;
@@ -28,7 +28,17 @@ export class Labels {
     this.root = document.createElement('div');
     this.root.id = 'labels';
     parent.prepend(this.root);
-    this.items = (city.places || []).filter((p) => p.pin).map((p) => {
+    this.items = [];
+    if (city) this.addSet('', city.places);
+    this.v = new THREE.Vector3();
+    this.visible = true;
+  }
+
+  // A district's names (src/district.js): its places, in its own metres, and where its origin is in the world.
+  addSet(key, places, offset = { x: 0, z: 0 }) {
+    this.removeSet(key);
+    for (const p of places || []) {
+      if (!p.pin) continue;
       const el = document.createElement('div');
       el.className = 'lbl';
       // the name in the chosen language, the other form below (src/i18n.js placeName / placeSub)
@@ -38,10 +48,15 @@ export class Labels {
       el.append(name, en);
       this.root.append(el);
       // over the roof of a building or tower; over a street, park or bridge, a little above the ground
-      return { p, el, at: new THREE.Vector3(p.x, (p.h || 0) + (p.h ? 10 : 30), p.z), w: 0, shown: false };
+      this.items.push({ key, p, el, at: new THREE.Vector3(p.x + offset.x, (p.h || 0) + (p.h ? 10 : 30), p.z + offset.z), w: 0, shown: false });
+    }
+  }
+  removeSet(key) {
+    this.items = this.items.filter((it) => {
+      if (it.key !== key) return true;
+      it.el.remove();
+      return false;
     });
-    this.v = new THREE.Vector3();
-    this.visible = true;
   }
 
   // Is a building between the camera and this label's point? (this.colliders: the buildings, collide.js;
