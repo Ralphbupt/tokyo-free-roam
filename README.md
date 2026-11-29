@@ -10,7 +10,7 @@ Tokyo in the browser. Walk or fly through five districts built from surveyed bui
 - **Real shapes**: building footprints and heights from [Project PLATEAU](https://www.mlit.go.jp/plateau/) (MLIT), real roof shapes for several hundred landmarks and towers, roads, rails and parks from OpenStreetMap.
 - **Real sky**: the sun, moon, lights and weather follow Tokyo right now. Every evening there are fireworks festivals at several sites.
 - **Two ways to move**: walk as a small mascot, or fly. The streets have left-hand traffic and signals; driving yourself is switched off for now while it is reworked (`?drive` turns it on for testing).
-- **Shared world**: one room per district. The client is open source; the room server is not part of this repository, but its wire protocol is documented in [docs/PROTOCOL.md](docs/PROTOCOL.md), so you can write your own.
+- **Shared world**: one room per district, or, on a server that offers it, one room for all of Tokyo in which each player sees the people near them. The client is open source; the room server is not part of this repository, but its wire protocol is documented in [docs/PROTOCOL.md](docs/PROTOCOL.md), so you can write your own.
 - **A film pipeline**: the same city exports to Blender and renders with Cycles (`tools/blender_*.py`, `tools/render/`).
 
 No pedestrians are generated, on purpose. Every shop name and advert is made up.

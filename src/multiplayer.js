@@ -13,6 +13,12 @@
 // mp.key(code), mp.chase(), mp.shareShow(from, dir), mp.shareFireworks(seed, at, yaw), mp.requestTime(mode),
 // and sets mp.onWorld(world, now) / mp.onShow(from, dir) / mp.onFireworks({ seed, at, yaw }).
 // The nearest remote cars are drawn by their own CarRig (rolling, steering wheels, lamps): rig() makes one.
+//
+// Rooms: a server with a world room (docs/PROTOCOL.md) has everyone in one room and sends each player only
+// who is near; then what goes over the wire is in the world frame (src/world-frame.js converts to and from
+// the session's frame), flying between districts changes nothing, people coming into or going out of view
+// (join / leave with aoi) are not announced, and the count is the server's online total. Otherwise one room
+// per district, as below.
 
 import * as THREE from 'three';
 import { Net, roomUrl } from './net.js';
@@ -24,10 +30,13 @@ import { settings, onSettings } from './settings.js';
 import { session } from './auth.js';
 import { avatarSystem, avatarKey, avatarIndex, avatarInfo, carBump } from './avatars.js';
 import { t } from './i18n.js';
+import { worldMap } from './world-frame.js';
+import { datasetOf } from './datasets.js';
 
 const SEND_HZ = 12;
 
-export function createMultiplayer({ scene, camera, player, area, hud, env, rig = null }) {
+// frame: the session's frame (lat0, lon0, mx, mz: the first district's; main.js wframe)
+export function createMultiplayer({ scene, camera, player, area, hud, env, rig = null, frame = null }) {
   const url = roomUrl();
   const remote = new RemotePlayers(scene, hud);
   const ui = new NetHud(hud, remote);
@@ -40,6 +49,11 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   // district's origin lies in the world (src/datasets.js), so world = room + off.
   let off = { x: 0, z: 0 };
   const toRoom = (p) => (off.x || off.z ? { ...p, x: p.x - off.x, z: p.z - off.z } : p);
+  // In the world room the wire is in the world frame instead (net.frame === 'world').
+  const wmap = worldMap(frame || datasetOf(area));
+  const inWorld = () => net?.frame === 'world';
+  const toWire = (p) => (inWorld() ? wmap.toWorld({ ...p }) : toRoom(p));
+  const fromWire = (x, z) => (inWorld() ? wmap.fromWorld({ x, z }) : { x: x + off.x, z: z + off.z });
   const pose = { mode: 'fly', vehicle: null, flags: 0, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vy: 0, vz: 0, steer: 0 };
   const RIGS = 3, rigs = []; // the nearest remote cars, drawn in full (car-rig.js)
   const near = [];
@@ -66,7 +80,8 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     started = true;
     const p = profile();
     sword.setColour(COLOURS[p.colour] || COLOURS[0], avatarKey(p.avatar));
-    net = new Net(url, area, { name: p.name, colour: p.colour, av: avatarIndex(avatarKey(p.avatar)), token: session()?.token });
+    const world = !new URLSearchParams(location.search).has('districtroom');
+    net = new Net(url, area, { name: p.name, colour: p.colour, av: avatarIndex(avatarKey(p.avatar)), token: session()?.token }, { world });
     net.onStatus = (status, text) => {
       mp.online = status === 'online';
       ui.status(status, text);
@@ -75,23 +90,36 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       remote.clear();
       for (const o of m.players) remote.add(o);
       ui.self(m);
+      ui.total = inWorld() && Number.isInteger(m.online) ? m.online : null; // (a district room: everyone in it is shown)
       ui.refresh(net?.id);
       mp.world = m.world;
       if (settings().game.sharedTime && m.world) mp.onWorld(m.world, true);
       lastSent = null; // send our pose straight away
     };
-    net.onJoin = (m) => { remote.add(m); ui.refresh(net?.id); ui.toast(t('mp.join', { name: m.name })); };
+    // (aoi: came into or went out of view in the world room; still online, so no notice)
+    net.onJoin = (m) => {
+      remote.add(m);
+      ui.refresh(net?.id);
+      if (!m.aoi) ui.toast(t('mp.join', { name: m.name }));
+    };
     net.onLeave = (m) => {
       if (m.all) remote.clear();
       else {
         const p = remote.players.get(m.id);
-        if (p) ui.toast(t('mp.leave', { name: p.name }));
+        if (p && !m.aoi) ui.toast(t('mp.leave', { name: p.name }));
         remote.remove(m.id);
       }
       ui.refresh(net?.id);
     };
+    // the total is the server's alone (it says when it changed, at most every 10 s; the HUD shows at least those shown)
+    net.onOnline = (m) => {
+      if (!inWorld() || !Number.isInteger(m.n)) return;
+      ui.total = m.n;
+      ui.refresh(net?.id);
+    };
     net.onSnap = (s) => {
-      if (off.x || off.z) for (const q of s.players) { q.x += off.x; q.z += off.z; }
+      if (inWorld()) for (const q of s.players) wmap.fromWorld(q);
+      else if (off.x || off.z) for (const q of s.players) { q.x += off.x; q.z += off.z; }
       remote.receive(s, net?.id);
     };
     net.onWorld = (m) => {
@@ -101,8 +129,13 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     };
     net.onEvent = (m) => {
       const who = remote.players.get(m.from);
-      if (m.k === 'show' && m.from !== net?.id) mp.onShow(new THREE.Vector3(m.o[0] + off.x, m.o[1], m.o[2] + off.z), new THREE.Vector3(...m.d), who?.name);
-      else if (m.k === 'fx' && m.f === FX_FIREWORKS && m.from !== net?.id && m.a.length === 5) mp.onFireworks({ seed: m.a[0], at: [m.a[1] + off.x, m.a[2], m.a[3] + off.z], yaw: m.a[4] });
+      if (m.k === 'show' && m.from !== net?.id) {
+        const o = fromWire(m.o[0], m.o[2]);
+        mp.onShow(new THREE.Vector3(o.x, m.o[1], o.z), new THREE.Vector3(...m.d), who?.name);
+      } else if (m.k === 'fx' && m.f === FX_FIREWORKS && m.from !== net?.id && m.a.length === 5) {
+        const o = fromWire(m.a[1], m.a[3]);
+        mp.onFireworks({ seed: m.a[0], at: [o.x, m.a[2], o.z], yaw: m.a[4] });
+      }
       else if (m.k === 'emote') remote.emote(m.from, m.e);
       else if (m.k === 'horn' && who?.view) honk(who.view, camera.position);
     };
@@ -118,6 +151,8 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     area = key;
     off = { x: offset.x, z: offset.z };
     mp.area = key;
+    if (net) net.area = key; // (the district's room, should the server lose its world room on a restart)
+    if (net?.world) return; // one world room for the whole trip: nothing to switch
     if (net) {
       net.stop();
       net = null;
@@ -190,12 +225,12 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       if (sendT >= 1 / SEND_HZ && (changed || p.mode !== lastMode)) {
         // a jump (search's teleport, entering a car) is not motion: say so, so nobody sees us glide there
         if (lastSent && Math.hypot(p.x - lastSent.x, p.z - lastSent.z) > 320 * Math.max(sendT, 0.05) + 10) p.flags |= FLAG_TELEPORT;
-        net.pose(toRoom(p));
+        net.pose(toWire(p));
         lastSent = { ...p };
         lastMode = p.mode;
         sendT = 0;
       } else if (!rested && still > 0.25) {
-        net.pose(toRoom({ ...p, vx: 0, vy: 0, vz: 0, flags: p.flags | FLAG_REST })); // stopped: the last word
+        net.pose(toWire({ ...p, vx: 0, vy: 0, vz: 0, flags: p.flags | FLAG_REST })); // stopped: the last word
         rested = true;
       }
       remote.update(dt, net.now(), camera, env.uNight.value);
@@ -234,11 +269,15 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   };
   // K: the same fireworks show for everyone (same seed, site and direction)
   mp.shareFireworks = (seed, at, yaw) => {
-    if (mp.online) net.event('fx', { f: FX_FIREWORKS, a: [seed, at[0] - off.x, at[1], at[2] - off.z, yaw] });
+    if (!mp.online) return;
+    const o = inWorld() ? wmap.toWorld({ x: at[0], z: at[2] }) : { x: at[0] - off.x, z: at[2] - off.z };
+    net.event('fx', { f: FX_FIREWORKS, a: [seed, o.x, at[1], o.z, yaw] });
   };
   // G: tell the room where the light was fired from
   mp.shareShow = (from, dir) => {
-    if (mp.online) net.event('show', { o: [from.x - off.x, from.y, from.z - off.z], d: [dir.x, dir.y, dir.z] });
+    if (!mp.online) return;
+    const o = inWorld() ? wmap.toWorld({ x: from.x, z: from.z }) : { x: from.x - off.x, z: from.z - off.z };
+    net.event('show', { o: [o.x, from.y, o.z], d: [dir.x, dir.y, dir.z] });
   };
 
   // keys only multiplayer uses (codes after the player's key bindings): returns true when handled
