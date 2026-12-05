@@ -35,37 +35,37 @@
    "duration": 5.5,
    "ease": "out",
    "night": true,
-   "intent": "Ginza at night: from 58 m, Tokyo Tower at the end of Chuo-dori, the camera drops forward into the ribbon of bronze lamps and glowing flagship facades.",
+   "intent": "Ginza at night from a drone 135 m up, long lens straight down Chuo-dori: the ribbon of bronze lamps and traffic between the lit blocks, Tokyo Tower at the end; the camera glides forward and down to 110 m.",
    "keys": [
     {
      "pos": [
-      296,
-      60,
-      689
+      453.1,
+      135,
+      500.2
      ],
      "yaw": 221,
-     "pitch": -17,
-     "fov": 60
+     "pitch": -8,
+     "fov": 30
     },
     {
      "pos": [
-      287,
-      44,
-      699
-     ],
-     "yaw": 221,
-     "pitch": -13,
-     "fov": 60
-    },
-    {
-     "pos": [
-      279,
-      31,
-      707
+      413.8,
+      122.5,
+      545.5
      ],
      "yaw": 221,
      "pitch": -9,
-     "fov": 60
+     "fov": 30
+    },
+    {
+     "pos": [
+      374.4,
+      110,
+      590.8
+     ],
+     "yaw": 221,
+     "pitch": -10,
+     "fov": 30
     }
    ]
   },

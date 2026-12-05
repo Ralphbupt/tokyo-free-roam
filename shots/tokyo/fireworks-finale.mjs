@@ -20,35 +20,39 @@ const C = (beat, type, rel, D, el, r, colours, extra = {}) => {
     h: Math.round(cam[1] + D * Math.tan(el * rad)), size: Math.round(D * Math.tan(r * rad)) };
 };
 const cues = [
+  // Nothing may cross the drones' word while it is up (17 degrees either side of the bearing, 5.5-22 up, from
+  // this camera): every burst sits on a flank (its near edge, rel - r, at least 20 degrees out) or low under the
+  // word (top, el + r, under 4 degrees), and so does its rising trail, which climbs straight up from its mortar.
   // 120: 東京 resolved: a pair of triple-petal shells high on either flank, small peonies low over the roofs
   C(120, 'shin', -30, 1600, 10, 5.5, ['champagne', null, 'red', null, 'gold'], { cores: 2 }),
   C(120, 'shin', 30, 1600, 10, 5.5, ['silver', null, 'gold', null, 'red'], { cores: 2 }),
-  C(120, 'botan', -16, 1400, 2.5, 2.8, ['red', 'champagne']),
-  C(120.5, 'botan', 17, 1400, 2.5, 2.8, ['gold', 'vermilion']),
+  C(120, 'botan', -14, 1400, 1.5, 2.3, ['red', 'champagne']),
+  C(120.5, 'botan', 15, 1400, 1.5, 2.3, ['gold', 'vermilion']),
   // 121: the big chrysanthemums, high on the flanks, changing colour
   C(121, 'kiku', -33, 1800, 15, 7, ['white', 'red']),
-  C(121.5, 'kiku', 32, 1800, 15, 7, ['champagne', 'green']),
-  // 122: lower and quicker; then two gold chrysanthemums far behind the word (its dots over their gold)
-  C(122, 'ring', -19, 1700, 5, 3.5, ['gold', null, 'vermilion']),
-  C(122, 'botan', 19, 1400, 3, 3, ['red', 'champagne']),
-  C(122.5, 'kiku', -10, 2700, 12, 4, ['gold']),
-  C(123, 'kiku', 11, 2700, 13, 4, ['champagne']),
-  C(123, 'senrin', 24, 1700, 6, 4.5, ['gold', 'red', 'green', 'champagne']),
-  C(123, 'shin', -25, 1500, 5, 4, ['vermilion', null, 'champagne'], { cores: 1, petal: 'botan' }),
+  C(121.5, 'kiku', 33, 1800, 15, 7, ['champagne', 'green']),
+  // 122: lower and quicker on the flanks, then two gold chrysanthemums far out at the frame's edges
+  C(122, 'ring', -29, 1700, 5, 3.5, ['gold', null, 'vermilion']),
+  C(122, 'botan', 26, 1400, 4, 3, ['red', 'champagne']),
+  C(122.5, 'kiku', -37, 2600, 8, 4, ['gold']),
+  C(123, 'kiku', 37, 2600, 9, 4, ['champagne']),
+  C(123, 'senrin', 29, 1700, 6, 4.5, ['gold', 'red', 'green', 'champagne']),
+  C(123, 'shin', -25, 1500, 13, 4, ['vermilion', null, 'champagne'], { cores: 1, petal: 'botan' }),
   // 124: the kamuro begin, mid height, then high on the flanks
-  C(124, 'kamuro', -20, 1700, 8, 6, ['gold']),
-  C(124, 'kamuro', 20, 1700, 8, 6, ['gold']),
-  C(124.5, 'kamuro', -33, 2000, 13, 7, ['champagne', 'gold']),
-  C(125, 'kamuro', 33, 2000, 13, 7, ['champagne', 'gold']),
-  C(125, 'botan', -11, 1300, 2, 2.4, ['gold', 'vermilion']),
-  C(125, 'botan', 11, 1300, 2, 2.4, ['gold', 'vermilion']),
-  C(126, 'kamuro', 13, 2600, 14, 5, ['gold']),
-  C(126, 'kamuro', -26, 1900, 10, 6, ['gold']),
-  // 127, the last hit: the biggest gold kamuro behind and above the word, raining down through it as the
-  // picture fades, and two either side
-  C(127, 'kamuro', -3, 2900, 18, 6, ['gold']),
-  C(127, 'kamuro', -24, 2200, 12, 7, ['gold']),
-  C(127, 'kamuro', 24, 2200, 12, 7, ['gold']),
+  C(124, 'kamuro', -27, 1700, 8, 6, ['gold']),
+  C(124, 'kamuro', 27, 1700, 8, 6, ['gold']),
+  C(124.5, 'kamuro', -34, 2000, 13, 7, ['champagne', 'gold']),
+  C(125, 'kamuro', 34, 2000, 13, 7, ['champagne', 'gold']),
+  C(125, 'botan', -11, 1300, 1.5, 2.2, ['gold', 'vermilion']),
+  C(125, 'botan', 11, 1300, 1.5, 2.2, ['gold', 'vermilion']),
+  C(126, 'kamuro', 30, 2600, 16, 5, ['gold']),
+  C(126, 'kamuro', -29, 1900, 10, 6, ['gold']),
+  // 127, the last hit: the biggest gold kamuro high on both flanks, framing the word as the picture fades,
+  // and two small ones low under it, raining into the roofs
+  C(127, 'kamuro', -31, 2400, 13, 8, ['gold']),
+  C(127, 'kamuro', 31, 2400, 13, 8, ['gold']),
+  C(127, 'kamuro', -8, 1500, 1.5, 2.2, ['gold']),
+  C(127, 'kamuro', 8, 1500, 1.5, 2.2, ['gold']),
 ];
 
 const P = new URL('./poses/tower.json', import.meta.url);

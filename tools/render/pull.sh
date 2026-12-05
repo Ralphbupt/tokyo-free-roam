@@ -14,9 +14,9 @@ PORT=$(python3 -c "import json; print(json.load(open('$ST'))['port'])")
 SSH="ssh -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=30 -o ConnectTimeout=20 -o LogLevel=ERROR -p $PORT"
 case "${1:-}" in
   stills) SRC=out/stills; DST=renders/blender/gpu/stills; INC=(--include '*.jpg' --include '*.tsv' --include '*.jsonl' --include '*.log');;
-  film)   SRC=out/film;   DST=renders/blender/gpu/film;   INC=(--include '*.mov' --include '*.log' --include '*.jsonl');;
+  film)   SRC=out/film;   DST=renders/blender/gpu/film;   INC=(--include '*.mov' --include '*.mp4' --include '*.log' --include '*.jsonl' --include 'cut-blender.json');;
   *)      SRC=$1; DST=$2; INC=();;
 esac
 mkdir -p "$DST"
-rsync -az --exclude '*/' "${INC[@]}" ${INC:+--exclude '*'} -e "$SSH" "root@$HOST:/root/work/render/$SRC/" "$DST/"
+rsync -az --exclude '*/' ${INC[@]+"${INC[@]}"} ${INC:+--exclude '*'} -e "$SSH" "root@$HOST:/root/work/render/$SRC/" "$DST/"
 ls -la "$DST" | tail -20

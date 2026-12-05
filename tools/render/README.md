@@ -18,6 +18,12 @@
 
 整片（剪辑表 v4，13 段，加前后各 6 帧余量）的机时和费用用 `python3 tools/render/estimate.py --price <每小时价格>` 按当前剪辑表算（远端 `job/` 里跑，或本机给 `--frames`）。夜景帧比白天慢一半，灯光秀镜头搭场景最慢。
 
+### 第二次租机实测（2026-11-27 晚，RTX 5090，剪辑表 v9，含街道细节、新树、东京站、烟花）
+
+2560×1440、256 采样，每帧秒数：白天 8.7–11.7，黄昏 7.0–9.1，夜景 9.1–14.8（丸之内站夜景、银座、歌舞伎町最慢），终场 8.1–9.1（烟花多时）；搭场景 14–23 秒；显存峰值约 5.6 GB。连续渲比单帧快约 8%（歌舞伎町：单帧 14.3 秒，115 帧连续中位 13.2 秒）。整片 13 段共 2,437 帧（含余量）：单卡纯渲染约 6.6 小时，加 30% 返工和杂项约 9 小时、$5.6（$0.62/h）；两张卡约 4.8 小时、$3.0（两卡机器单价更高，按实际报价算）。
+
+**烟花要用加大上限的烘焙**：`FIREWORK_CAP=20000 node tools/bake-shots.mjs shots/tokyo/tower.json --fps 30`（默认 6000 点，终场大爆发时火花被抽稀成一圈圈小点）。Blender 端把每颗星画成沿运动方向拉长的发光胶囊（运动由前一帧最近点推出，`--firework-streak` 默认 1/30 秒），亮度上限 `--firework-peak 1.5` 防止爆点糊成白盘盖住无人机的字。
+
 ## 文件
 
 | 文件 | 在哪跑 | 做什么 |
@@ -30,7 +36,8 @@
 | `render-stills.sh` | 远端 | 定稿用：剪辑表每段渲中间一帧，全分辨率、成片采样 |
 | `render-film.sh` | 远端 | 渲整片：可续渲、多卡分工、进度和剩余时间、每段压成 10-bit 中间片 |
 | `variants.sh` | 远端 | 同一机位按几组参数各渲一张小图，比较外观参数 |
-| `estimate.py` | 任意 | 机时和费用 |
+| `estimate.py` | 任意 | 机时和费用（读剪辑表，按 `--timing` 里每个镜头实测的秒数算） |
+| `assemble-film.sh` | 远端 | 各段中间片 + 音乐 → 整片预览 |
 | `pull.sh` | 本机 | 拉回小文件（单帧 JPEG、中间片 `.mov`），不拉逐帧原图 |
 | `film.sh`、`queue_cut.sh`、`blender-watchdog.sh` | — | 原版曼哈顿的脚本，留作参考，不再用 |
 
@@ -91,10 +98,19 @@ tools/render/render-film.sh out/film
 
 断了直接再跑同一条命令，已渲的帧会跳过。两张卡时自动把每段一分为二，各渲一半。渲完每段压成 `out/film/<段>.mov`（10-bit HEVC，CRF 12，夜空不出色带），逐帧 PNG 留在机器上。
 
-**5. 拉回、合成、销毁**
+**5. 合成带音乐的整片（在机器上）**
 
 ```bash
-tools/render/pull.sh film     # 本机：只拉 .mov，约 1–2 GB
+rsync <本机>/music/soundtrack.mp3 → 机器的 /root/work/render/job/soundtrack.mp3   # 音乐不在仓库里，单独传
+tools/render/assemble-film.sh job/soundtrack.mp3 out/film      # → out/film/film.mp4（2560x1440，叠化、片尾字幕、音乐）
+```
+
+它按 `job/film.json` 把每段的起止秒数换算到中间片里（中间片从 `shotlist.py` 给的第一帧开始，带 6 帧余量），其余交给 `tools/assemble.mjs`（node 和中文字体由 `remote-setup.sh` 装）。
+
+**6. 拉回、销毁**
+
+```bash
+tools/render/pull.sh film     # 本机：只拉 .mov、film.mp4 和日志，约 1–3 GB
 ```
 
 确认每段都能播放、没有黑帧以后，**把已花费用（`gpu status`）报给用户，确认后**再 `gpu down`。注意 `gpu down` 只拉 train 档的 `logs/`，不会拉渲染结果，所以第 5 步的 `pull.sh` 一定先做。
@@ -118,6 +134,9 @@ tools/render/pull.sh film     # 本机：只拉 .mov，约 1–2 GB
 | `--sign-glow` / `--screen-glow` / `--screen-day` | 2.0 / 2.2 / 0.75 | 招牌夜里亮度、大屏夜里亮度、大屏白天亮度 |
 | `--format` | png16 | png16 / png8（Blender 自带抖动）/ exr |
 | `--dof` / `--focus` | 0 / 自动 | 景深（光圈 f 值），近景用 |
+| `--sun-intensity` | 1.35 | 白天：物理天空里太阳 × 这个（天光不变），阳光和阴影分得更开；1 = 11-27 成片 |
+| `--wall-tint` / `--wall-tint-jitter` | 0.65 / 0.16 | 多少比例的楼把墙色拉向东京常见的墙色（米色瓷砖、灰混凝土、深灰板、褐色砖等，按楼的种子选），每栋楼亮度再 ± 一点；屋顶跟楼一起变。0 = 11-27 成片 |
+| `--show-join` / `--show-join-boost` | 0.45 / 1.6 | 灯光秀：只有这个比例的楼参加，参加的楼也只亮一部分窗户、各自亮度不同；1 = 11-27 成片（整面墙一起发光） |
 | `--denoiser` | auto | auto / optix / oidn / off |
 
 ## 街道细节（2026-11-27 下午写的，还没在显卡上跑过）
@@ -140,6 +159,10 @@ tools/render/pull.sh film     # 本机：只拉 .mov，约 1–2 GB
 | 东京塔灯光秀脉冲 | 灯光秀时塔身灯光按高度一波波地闪 | — |
 
 **没做的**：红绿灯是静止的（用导出时 t=0 的状态，没按每帧的 `signals` 变）；大屏只有黑场一种转场，没有 LED 颗粒，宽屏不混入 signs-h 的海报；电车不停站。`--street 0` 可以整个去掉街道细节（比对或省时间）。
+
+**车流密度**：剪辑表 clip 可以写 `"traffic": 3`，`bake-shots.mjs --film` 烘焙这个镜头时车是游戏默认密度的 3 倍（最多 420 辆），只改车，不改机位。夜景街道几个镜头（08–12）用了 3。
+
+**片头加速、音乐起点、片尾**：`tools/assemble.mjs` 的 clip 可以写 `"speed": 2`（两倍速，隔帧取），`audio.from` 是音乐从第几秒开始，`title.lead` 让片尾字在画面黑之前就开始浮出。叠化的起点现在对齐到帧（以前四位小数会让叠化晚一帧，夜景环绕那段为此少了一帧，已改回）。
 
 **每个镜头的太阳**：`tools/render/sun.json` 按 "区/镜头" 写方位和高度（白天四个用的是已经认可的定稿值，两个黄昏统一用 11 月底的日落方位 242°）。优先级：命令行 `--sun-bearing/--sun-elevation` > 烘焙文件里的 `sun` > 剪辑表 clip 的 `sun` > `sun.json` > `--sun-relative`。
 

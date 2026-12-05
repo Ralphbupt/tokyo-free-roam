@@ -1,9 +1,36 @@
 {
-  "about": "Per-shot sun for blender_scene.py (\"<area>/<shot>\": {bearing: degrees clockwise from north, elevation: degrees}); a missing elevation keeps the preset (dusk: from the shot's night value). Day values are the ones the approved 2026-11-27 stills were rendered with (camera heading + 140); the two dusk shots share the real late-November sunset bearing so the tower district's dusk and the Sumida dusk agree. Shots not listed fall back to --sun-relative.",
-  "tower/opening": { "bearing": 185, "elevation": 28 },
-  "shibuya/omotesando-meiji": { "bearing": 80, "elevation": 28 },
-  "shinjuku/skyline-day": { "bearing": 67, "elevation": 28 },
-  "marunouchi/station-day": { "bearing": 218, "elevation": 28 },
-  "asakusa/sumida-skytree": { "bearing": 242 },
-  "tower/tower-orbit-dusk": { "bearing": 242 }
+ "about": "Per-shot sun for blender_scene.py (\"<area>/<shot>\": {bearing: degrees clockwise from north, elevation: degrees}); a missing elevation keeps the preset (dusk: from the shot's night value). Day values are the ones the approved 2026-11-27 stills were rendered with (camera heading + 140); the two dusk shots share the real late-November sunset bearing so the tower district's dusk and the Sumida dusk agree. Shots not listed fall back to --sun-relative. The tower orbit at dusk: film v9 (2026-11-27) had the sun 3 degrees up right behind the lattice, and its glare washed the tower out; 2026-11-28 polish (option B, chosen from preview stills): the sun 2 degrees up at bearing 175, off to the side of the lattice instead of behind it, so the tower is lit warm from the side and the sky behind it glows orange, glare cut to 0.15, the default dusk exposure (-1.3). \"args\": per-shot values for arguments left at their defaults (Kabukicho rise: brighter, to match the Kabukicho high shot).",
+ "tower/opening": {
+  "bearing": 185,
+  "elevation": 28
+ },
+ "shibuya/omotesando-meiji": {
+  "bearing": 80,
+  "elevation": 28
+ },
+ "shinjuku/skyline-day": {
+  "bearing": 67,
+  "elevation": 28
+ },
+ "marunouchi/station-day": {
+  "bearing": 218,
+  "elevation": 28
+ },
+ "asakusa/sumida-skytree": {
+  "bearing": 242
+ },
+ "tower/tower-orbit-dusk": {
+  "bearing": 175,
+  "elevation": 2,
+  "args": {
+   "sun_glare": 0.15
+  }
+ },
+ "shinjuku/kabukicho-rise": {
+  "args": {
+   "exposure": 0.9,
+   "sign_glow": 2.6,
+   "lamp_glow": 650
+  }
+ }
 }

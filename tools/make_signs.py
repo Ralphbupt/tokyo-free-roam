@@ -402,10 +402,10 @@ BRAND = [
     ("銀杏堂", "ICHODO", (244, 240, 230), (120, 96, 50)),
     ("瑠璃", "RURI", (16, 26, 56), (220, 226, 240)),
     # (these four have only the horizontal plate, see brand_plate)
-    ("白磁", "HAKUJI", (246, 246, 244), (40, 44, 52)),
+    ("白漣", "HAKUREN", (246, 246, 244), (40, 44, 52)),
     ("金糸", "KINSHI", (28, 22, 14), (214, 178, 104)),
-    ("霞", "KASUMI", (226, 232, 236), (70, 86, 104)),
-    ("琥珀堂", "KOHAKUDO", (52, 30, 14), (236, 196, 128)),
+    ("汐", "USHIO", (226, 232, 236), (70, 86, 104)),
+    ("黄昏舎", "TASOGARE", (52, 30, 14), (236, 196, 128)),
 ]
 # a horizontal name plate for each brand (the top of its facade, and over its door), 384 x 76, in two rows of
 # four under the portrait screens: x = (j % 4) * 384, y = 5 * SH + PH + (j // 4) * 76

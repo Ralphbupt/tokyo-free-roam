@@ -91,9 +91,15 @@ lk.add_argument("--leaf-floor", type=float, default=0.06, help="leaves: darkest 
 lk.add_argument("--leaf-translucency", type=float, default=0.2, help="leaves: share of light passed through the leaf (backlit crowns glow); 0 = off")
 lk.add_argument("--leaf-saturation", type=float, default=1.15, help="leaves: saturation of the leaf colour")
 lk.add_argument("--haze-blue", type=float, default=0.6, help="day: how much thin (mid-distance) haze leans to blue rather than the white of the horizon")
+lk.add_argument("--sun-glare", type=float, default=None, help="the sun's glare around its disc, for the camera: x this (default 1 by day, 0.3 at dusk, where the sun can stand in the frame)")
+lk.add_argument("--sun-intensity", type=float, default=1.35, help="day: the physical sky's sun x this (its sky light stays): harder sunlight against the shade, so walls in sun and in shadow part more (1 = the 2026-11-27 film)")
+lk.add_argument("--wall-tint", type=float, default=0.65, help="share of buildings whose wall colour is pulled towards one of Tokyo's wall colours (tile, concrete, render); 0 = the game's colours only (the 2026-11-27 film)")
+lk.add_argument("--wall-tint-jitter", type=float, default=0.16, help="every building's wall brightness x 1 +- this")
+lk.add_argument("--show-join", type=float, default=0.45, help="light show: share of towers that join it (and of their windows only some); 1 = every wall glows (the 2026-11-27 film)")
+lk.add_argument("--show-join-boost", type=float, default=1.6, help="light show: how much brighter the towers that join shine (with --show-join < 1)")
 lk.add_argument("--dusk-ev", type=float, default=-1.3, help="dusk shots (0 < night < 1): stops below what the incident meter says")
 lk.add_argument("--grass-tone", type=float, default=0.85, help="lawns: brightness multiplier (saturation is taken down a fifth as well)")
-lk.add_argument("--smooth-trees", type=int, default=1, help="1: smooth-shade the (low-poly) tree models; 0: as imported")
+lk.add_argument("--smooth-trees", type=int, default=0, help="1: smooth-shade the (low-poly) tree models; 0: as imported")
 lk.add_argument("--clouds", default="dome", choices=("off", "dome", "slices"), help="day clouds: dome (default) = a soft procedural layer of fair-weather cumulus in the sky itself (no shadows, no steps); off; slices = the old 24-slice layer with shadows (posterises)")
 lk.add_argument("--cloud-cover", type=float, default=0.3, help="dome clouds: share of the sky covered")
 lk.add_argument("--sky", default="night", choices=("night", "dusk"), help="night sky: night = near-black blue with stars and the city's glow at the horizon; dusk = the old blue-hour gradient")
@@ -110,6 +116,12 @@ st = ap.add_argument_group("street level (src/street-*.js, src/trains.js)")
 st.add_argument("--street", type=int, default=1, help="0: leave out the street_* meshes (furniture, pavements, lots, paint)")
 st.add_argument("--street-glow", type=float, default=1.5, help="night: street furniture's own light (lamp heads, signal lenses, vending machines) x this")
 st.add_argument("--street-light-glow", type=float, default=150.0, help="night: the small extra lights of scene.json street.lights (vending machines, bus shelters, pole lamps); 0 = none")
+st.add_argument("--station-glow", type=float, default=3.0, help="night: Tokyo Station's floodlights and lit windows (its per-vertex glow) x this")
+st.add_argument("--firework-streak", type=float, default=1.0 / 30.0, help="fireworks: seconds of motion each star is drawn along (a shutter); 0 = round dots")
+st.add_argument("--firework-peak", type=float, default=1.5, help="fireworks: a star's colour x brightness is rolled off towards this (the bake goes to 8)")
+st.add_argument("--firework-glow", type=float, default=5.0, help="fireworks: brightness of a star for the camera (x its baked colour x brightness)")
+st.add_argument("--firework-size", type=float, default=1.0, help="fireworks: x the baked radius of each star")
+st.add_argument("--firework-light", type=float, default=1.0, help="fireworks: strength of the up-to-8 real lights the bursts throw on the city; 0 = none")
 st.add_argument("--trains", type=int, default=1, help="0: no trains even if the shot has them")
 st.add_argument("--train-window-glow", type=float, default=1.8, help="night: brightness of the trains' lit windows")
 st.add_argument("--sun-file", default=None, help="per-shot sun: a JSON {\"<area>/<shot>\": {\"bearing\": deg, \"elevation\": deg}} (default: tools/render/sun.json beside this script)")
@@ -118,6 +130,8 @@ lk.add_argument("--timing", default=None, help="append one JSON line per rendere
 args = ap.parse_args(argv)
 blender_facade.WALL_MAX, blender_facade.WALL_KNEE = args.wall_albedo_max, args.wall_albedo_knee
 blender_facade.GLASS_TILT, blender_facade.GLASS_VARIATION = args.glass_tilt, args.glass_variation
+blender_facade.WALL_TINT_SHARE, blender_facade.WALL_TINT_JITTER = args.wall_tint, args.wall_tint_jitter
+blender_facade.SHOW_JOIN, blender_facade.SHOW_JOIN_BOOST = args.show_join, args.show_join_boost
 if args.no_extras:
     args.clouds = "off"
 EXT = {"png16": ".png", "png8": ".png", "exr": ".exr"}[args.format]
@@ -241,6 +255,13 @@ if _chosen:
         args.sun_bearing = float(_chosen["bearing"]) % 360.0
     if args.sun_elevation is None and _chosen.get("elevation") is not None:
         args.sun_elevation = float(_chosen["elevation"])
+    # "args": per-shot values for any argument still at its default (e.g. a darker night shot's exposure)
+    for key, value in (_chosen.get("args") or {}).items():
+        key = key.replace("-", "_")
+        if hasattr(args, key) and getattr(args, key) == ap.get_default(key):
+            setattr(args, key, type(getattr(args, key))(value) if getattr(args, key) is not None else value)
+    if _chosen.get("dusk_ev") is not None and args.dusk_ev == -1.3:  # (only if not given on the command line)
+        args.dusk_ev = float(_chosen["dusk_ev"])
     log("sun for this shot from %s: %s" % (_where, json.dumps(_chosen)))
 if args.sun in SUN_PRESETS:
     looking = camera_bearing() if abs(args.sun_relative) < 360 else None
@@ -762,6 +783,49 @@ def tower_material(obj, glow):
     obj.data.materials.append(mat)
 
 
+# Tokyo Station (src/station.js): material code in TEXCOORD_1.y -> (roughness, metallic, specular)
+STATION_FINISH = {0: (0.85, 0.0, 0.4), 1: (0.6, 0.0, 0.5), 2: (0.38, 0.0, 0.6), 3: (0.04, 0.0, 0.5), 4: (0.35, 0.8, 0.5), 5: (0.08, 0.0, 0.5), 6: (0.55, 0.0, 0.5)}
+
+
+def station_material(obj):
+    """Tokyo Station's Marunouchi building, built in code: COLOR_0 paint; TEXCOORD_0 (glow r, g), TEXCOORD_1
+    (glow b, material: 0 brick, 1 white stone and sashes, 2 slate, 3 window glass, 4 metal, 5 canopy glass,
+    6 granite plinth). At night the floodlit walls and lit windows give off their glow (x --station-glow)."""
+    mat, nt, bsdf = new_material(obj.name)
+    M = lambda op, a, b=None, c=None: math_node(nt, op, a, b, c)
+    base = vertex_colour(nt, obj)
+    r, g = uv_pair(nt, "UVMap")
+    b, code = uv_pair(nt, "UVMap.001")
+    code = M("ROUND", code)
+    is_ = lambda k: M("LESS_THAN", M("ABSOLUTE", M("SUBTRACT", code, float(k))), 0.5)
+    rough, metal, spec = 0.85, 0.0, 0.4
+    rough_s, metal_s, spec_s = 0.85, 0.0, 0.4
+    for k, (ro, me, sp_) in STATION_FINISH.items():
+        rough_s = mix_float(nt, is_(k), rough_s, ro)
+        metal_s = mix_float(nt, is_(k), metal_s, me)
+        spec_s = mix_float(nt, is_(k), spec_s, sp_)
+    # brick: each course a little different, the mortar showing close up (a noise stands in for the bond)
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    n = nt.nodes.new("ShaderNodeTexNoise")
+    n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = 3.0, 3.0
+    nt.links.new(geo.outputs["Position"], n.inputs["Vector"])
+    base = mix_colour(nt, M("MULTIPLY", is_(0), 1.0), base, mix_colour(nt, 1.0, base, M("MULTIPLY_ADD", n.outputs["Fac"], 0.35, 0.82), "MULTIPLY"))
+    base = mix_colour(nt, is_(3), base, (0.015, 0.018, 0.022))  # window glass: dark, glossy
+    nt.links.new(base, bsdf.inputs["Base Color"])
+    nt.links.new(rough_s, bsdf.inputs["Roughness"])
+    nt.links.new(metal_s, bsdf.inputs["Metallic"])
+    nt.links.new(spec_s, bsdf.inputs["Specular IOR Level"])
+    if args.night > 0:
+        comb = nt.nodes.new("ShaderNodeCombineColor")
+        nt.links.new(r, comb.inputs[0])
+        nt.links.new(g, comb.inputs[1])
+        nt.links.new(b, comb.inputs[2])
+        nt.links.new(comb.outputs[0], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = args.station_glow * args.night
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+
+
 def far_tower_material(obj):
     """The far silhouettes of Tokyo Tower / Skytree (src/far-city.js): paint by day; at night the game turns
     them to their light colour: Tokyo Tower's lattice sodium orange (white bands pale gold), Skytree pale
@@ -801,6 +865,8 @@ def sign_material(obj, part):
     picture is the light, coloured panels a little stronger than white ones (as the game: x (1.25 - 0.5
     lum)), times the sign's glow and --sign-glow. Screens glow day and night (dimmer by day, set after
     the exposure). Frames: dark painted metal."""
+    if part == "facades":  # Ginza's lit flagship facades
+        return blender_street.facades_material(obj)
     if part == "screens" and "UVMap.003" in obj.data.uv_layers and (data.get("signs") or {}).get("screenProgramme"):
         # (a newer export: the screens play their adverts, blender_street.screen_material)
         return blender_street.screen_material(obj, clock_of, args.screen_glow, args.screen_day)
@@ -949,6 +1015,8 @@ for name, obj in city.items():
         tower_material(obj, TOWER_GLOWS.get(name))
     elif name == "far_towers":
         far_tower_material(obj)
+    elif name == "tokyostation":
+        station_material(obj)
     elif name.startswith("signs_"):
         sign_material(obj, name[len("signs_"):])
     elif name == "street_pavement":
@@ -1094,8 +1162,15 @@ def scatter_trees():
         sources.objects.link(tree)
         for mat in tree.data.materials:
             bsdf = mat.node_tree.nodes.get("Principled BSDF") if mat and mat.node_tree else None
+            # the 2026-11-27 tree models (public/models/trees/<species>_<n>.glb) have two materials, "bark" and
+            # "leaves" (alpha-masked cards): known by name; the older ones share one texture for both
+            named = (mat.name.split(".")[0] if mat else "")
+            if bsdf and named == "bark":
+                bsdf.inputs["Roughness"].default_value = 0.9
+                bsdf.inputs["Metallic"].default_value = 0.0
+                continue
             if bsdf:
-                bsdf.inputs["Roughness"].default_value = 0.75
+                bsdf.inputs["Roughness"].default_value = 0.75 if named != "leaves" else 0.55
                 bsdf.inputs["Metallic"].default_value = 0.0
                 tex = next((n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE"), None)
                 if tex:  # the tint of each tree (point attribute "tree_tint", passed on to the instance)
@@ -1113,6 +1188,8 @@ def scatter_trees():
                     greenness.interpolation_type = "SMOOTHSTEP"
                     greenness.inputs["From Min"].default_value, greenness.inputs["From Max"].default_value = 0.02, 0.15
                     tnt.links.new(math_node(tnt, "DIVIDE", math_node(tnt, "SUBTRACT", rgb.outputs[1], rgb.outputs[0]), math_node(tnt, "MAXIMUM", rgb.outputs[1], 1e-4)), greenness.inputs["Value"])
+                    if named == "leaves":  # all leaf: no guessing by colour (autumn ginkgo is yellow)
+                        greenness.inputs["To Min"].default_value = greenness.inputs["To Max"].default_value = 1.0
                     # The leaf textures are very dark (median luminance 0.03-0.05 linear, measured) and the game's
                     # shrine-forest tint takes another third off: Meiji Jingu came out black. So: the darkest
                     # texels lifted towards --leaf-floor (at most x3), a gain, the tint applied as tint^gamma
@@ -1147,7 +1224,11 @@ def scatter_trees():
                         through = tnt.nodes.new("ShaderNodeBsdfTranslucent")
                         tnt.links.new(mix_colour(tnt, 1.0, leaf_col, (1.1, 1.25, 0.6), "MULTIPLY"), through.inputs["Color"])
                         both = tnt.nodes.new("ShaderNodeMixShader")
-                        tnt.links.new(TM("MULTIPLY", greenness.outputs["Result"], args.leaf_translucency), both.inputs[0])
+                        share = TM("MULTIPLY", greenness.outputs["Result"], args.leaf_translucency)
+                        alpha = bsdf.inputs["Alpha"].links[0].from_socket if bsdf.inputs["Alpha"].is_linked else None
+                        if alpha is not None:  # (a cut-out leaf card: the light comes through the leaf, not the hole)
+                            share = TM("MULTIPLY", share, alpha)
+                        tnt.links.new(share, both.inputs[0])
                         tnt.links.new(bsdf.outputs[0], both.inputs[1])
                         tnt.links.new(through.outputs[0], both.inputs[2])
                         tnt.links.new(both.outputs[0], out.inputs["Surface"])
@@ -1621,6 +1702,155 @@ if SHOT and any(f.get("drones") for f in SHOT["frame"]):
     log("drones: up to %d in a frame" % max(len(f.get("drones") or []) // 3 for f in SHOT["frame"]))
 
 
+# ------------------------------------------------------------------ fireworks (src/fireworks.js, baked per frame)
+# frame["fireworks"] = {n, p, c, s} base64 (tools/bake-shots.mjs packFireworks): p Int16 x, y, z x 0.2 m; c Uint8
+# r, g, b with colour x brightness = (b / 255)^2 x 8 (display-referred, 1 = white); s Uint8 radius = (b / 255)^2 x 200 m.
+# frame["fwLights"] = [[x, y, z, reach, r, g, b], ...] (at most 8): the bursts lighting the city.
+# Each point is a soft glowing ball for the camera only (additive like the game's sprites: it lights nothing,
+# no noise); up to 8 real point lights carry the bursts' light onto the buildings.
+FIREWORKS, FW_LIGHTS = None, []
+FW_PIXEL = math.radians((SHOT or {}).get("frame", [{}])[0].get("cam", {}).get("fov", 50) if SHOT else 50) / max(args.height, 1)
+if SHOT and any(f.get("fireworks") for f in SHOT["frame"]):
+    import base64
+    import bmesh
+    fw_mesh = bpy.data.meshes.new("firework star")
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=2, radius=1.0)
+    bm.to_mesh(fw_mesh)
+    bm.free()
+    fw_mesh.polygons.foreach_set("use_smooth", np.ones(len(fw_mesh.polygons), dtype=bool))
+    fmat = bpy.data.materials.new("lamp glow firework")  # ("lamp glow": the air leaves it alone)
+    fnt = use_nodes(fmat)
+    fnt.nodes.clear()
+    fout, fem, fclear, fadd = (fnt.nodes.new(k) for k in ("ShaderNodeOutputMaterial", "ShaderNodeEmission", "ShaderNodeBsdfTransparent", "ShaderNodeAddShader"))
+    ftint = fnt.nodes.new("ShaderNodeAttribute")
+    ftint.attribute_type, ftint.attribute_name = "INSTANCER", "tint"
+    fnt.links.new(ftint.outputs["Color"], fem.inputs["Color"])
+    # a soft ball: brightest where it faces the lens, nothing at its rim
+    facing = fnt.nodes.new("ShaderNodeLayerWeight")
+    facing.inputs["Blend"].default_value = 0.5
+    soft = math_node(fnt, "POWER", math_node(fnt, "SUBTRACT", 1.0, facing.outputs["Facing"]), 1.6)
+    fnt.links.new(seen_only(fnt, math_node(fnt, "MULTIPLY", soft, args.firework_glow)), fem.inputs["Strength"])
+    fnt.links.new(fem.outputs[0], fadd.inputs[0])
+    fnt.links.new(fclear.outputs[0], fadd.inputs[1])
+    fnt.links.new(fadd.outputs[0], fout.inputs["Surface"])
+    fmat.cycles.emission_sampling = "NONE"
+    fw_mesh.materials.append(fmat)
+    fw_lib = bpy.data.collections.new("firework star")
+    fw_lib.objects.link(bpy.data.objects.new("firework star", fw_mesh))
+    FIREWORKS = bpy.data.objects.new("fireworks", points_mesh("fireworks", np.zeros((0, 3))))
+    scene.collection.objects.link(FIREWORKS)
+    # each star a capsule along its motion: on each point the ball, turned so its z runs along "dir" and
+    # scaled (size, size, size x stretch)
+    fgroup = bpy.data.node_groups.new("firework streaks", "GeometryNodeTree")
+    fgroup.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    fgroup.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    fgroup.interface.new_socket(name="Star", in_out="INPUT", socket_type="NodeSocketObject")
+    fn, FL = fgroup.nodes, fgroup.links.new
+    fgin, fgout, finfo, fplace = (fn.new(k) for k in ("NodeGroupInput", "NodeGroupOutput", "GeometryNodeObjectInfo", "GeometryNodeInstanceOnPoints"))
+    finfo.inputs["As Instance"].default_value = True
+
+    def fattr(key, kind):
+        node = fn.new("GeometryNodeInputNamedAttribute")
+        node.data_type = kind
+        node.inputs["Name"].default_value = key
+        return node.outputs["Attribute"]
+
+    falign = fn.new("FunctionNodeAlignRotationToVector")
+    falign.axis = "Z"
+    fscale = fn.new("ShaderNodeVectorMath")
+    fscale.operation = "MULTIPLY"
+    fxyz = fn.new("ShaderNodeCombineXYZ")
+    fxyz.inputs["X"].default_value = fxyz.inputs["Y"].default_value = 1.0
+    FL(fattr("stretch", "FLOAT"), fxyz.inputs["Z"])
+    fsize = fn.new("ShaderNodeCombineXYZ")
+    for k in ("X", "Y", "Z"):
+        FL(fattr("size", "FLOAT"), fsize.inputs[k])
+    FL(fsize.outputs[0], fscale.inputs[0])
+    FL(fxyz.outputs[0], fscale.inputs[1])
+    FL(fgin.outputs["Geometry"], fplace.inputs["Points"])
+    FL(fgin.outputs["Star"], finfo.inputs["Object"])
+    FL(finfo.outputs["Geometry"], fplace.inputs["Instance"])
+    FL(fattr("dir", "FLOAT_VECTOR"), falign.inputs["Vector"])
+    FL(falign.outputs["Rotation"], fplace.inputs["Rotation"])
+    FL(fscale.outputs["Vector"], fplace.inputs["Scale"])
+    FL(fplace.outputs["Instances"], fgout.inputs["Geometry"])
+    fstar = bpy.data.objects.new("firework star", fw_mesh)  # (not linked to the scene: only instanced)
+    fmod = FIREWORKS.modifiers.new("scatter", "NODES")
+    fmod.node_group = fgroup
+    set_modifier_input(fmod, fgroup, "Star", fstar)
+    if args.firework_light > 0:
+        for k in range(8):
+            ld = bpy.data.lights.new("firework light %d" % k, "POINT")
+            ld.energy, ld.shadow_soft_size = 0.0, 4.0
+            lo = bpy.data.objects.new("firework light %d" % k, ld)
+            scene.collection.objects.link(lo)
+            FW_LIGHTS.append(lo)
+    log("fireworks: up to %d points in a frame" % max((f.get("fireworks") or {}).get("n", 0) for f in SHOT["frame"]))
+
+
+def decode_fireworks(fw):
+    """(positions in Blender axes, colour x brightness, radius m) of a baked frame's firework points."""
+    n = int((fw or {}).get("n", 0))
+    if not n:
+        return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0)
+    p = np.frombuffer(base64.b64decode(fw["p"]), dtype="<i2").astype(np.float64).reshape(-1, 3)[:n] * 0.2
+    c = np.frombuffer(base64.b64decode(fw["c"]), dtype=np.uint8).astype(np.float64).reshape(-1, 3)[:n]
+    s = np.frombuffer(base64.b64decode(fw["s"]), dtype=np.uint8).astype(np.float64)[:n]
+    return np.stack([p[:, 0], -p[:, 2], p[:, 1]], axis=1), (c / 255.0) ** 2 * 8.0, (s / 255.0) ** 2 * 200.0
+
+
+def place_fireworks(fw, lights, before=None, eye=None):
+    """This frame's stars as streaks: each point's motion is guessed from the nearest point of the frame
+    before (the bake has no velocities, and the points are not in a fixed order); a star moves at most
+    about 150 m/s. Streak length = speed x --firework-streak seconds. Distant stars are kept at least
+    about a pixel and a half wide, or they fall between pixels and read as a dot pattern."""
+    p, colour, radius = decode_fireworks(fw)
+    n = len(p)
+    if n:
+        radius = radius * args.firework_size
+        if eye is not None:
+            dist = np.linalg.norm(p - np.array((eye[0], -eye[2], eye[1]), dtype=np.float64), axis=1)  # (eye: game axes)
+            radius = np.maximum(radius, dist * FW_PIXEL * 1.5)
+        radius = np.maximum(radius, 0.15)
+        vel = np.zeros((n, 3))
+        q, _, _ = decode_fireworks(before)
+        if len(q) and args.firework_streak > 0:
+            from mathutils.kdtree import KDTree
+            tree = KDTree(len(q))
+            for k, v in enumerate(q):
+                tree.insert(v, k)
+            tree.balance()
+            reach = 150.0 / SHOT["fps"]
+            for k in range(n):
+                co, j, d = tree.find(p[k])
+                if j is not None and d < reach:
+                    vel[k] = (p[k] - q[j]) * SHOT["fps"]
+        length = np.linalg.norm(vel, axis=1) * args.firework_streak
+        stretch = 1.0 + length / (2.0 * radius)
+        direction = np.where(length[:, None] > 1e-6, vel, np.array([0.0, 0.0, 1.0]))
+        # the bake's brightness runs to 8 (white-hot flashes): above --firework-peak it is rolled off, so a burst
+        # keeps its streaks instead of merging into one white disc that floods the drones' letters with glare
+        peak = np.maximum(colour.max(axis=1, keepdims=True), 1e-6)
+        rolled = args.firework_peak * (1.0 - np.exp(-peak / args.firework_peak))
+        colour = colour * (rolled / peak)
+        mesh = points_mesh("fireworks", p, floats={"size": radius, "stretch": stretch}, vectors={"dir": direction}, colours={"tint": colour})
+    else:
+        mesh = points_mesh("fireworks", np.zeros((0, 3)))
+    refill([FIREWORKS], mesh)
+    for k, lo in enumerate(FW_LIGHTS):
+        if k < len(lights or []):
+            x, y, z, reach, r, g, b = lights[k][:7]
+            lo.location = (x, -z, y)
+            peak = max(r, g, b, 1e-3)
+            lo.data.color = (r / peak, g / peak, b / peak)
+            # about a lamp's pool of light at half the reach (see --firework-light)
+            lo.data.energy = 10.0 * reach * reach * peak * args.firework_light * args.night
+            lo.data.use_custom_distance, lo.data.cutoff_distance = True, reach * 1.5
+        else:
+            lo.data.energy = 0.0
+
+
 def place_beams(values):
     b = np.array(values, dtype=np.float64).reshape(-1, 11)
     # game (x, y, z) -> Blender (x, -z, y), for places and directions alike
@@ -1718,6 +1948,9 @@ if args.night > 0.3 and args.street and args.street_light_glow > 0 and (data.get
 # under the horizon, with the night's lights coming on in proportion; only night = 1 uses the night sky
 day = 1.0 if args.night < 1.0 else 0.0
 SUN_CORE, SUN_VEIL = (60.0, 0.014), (2.5, 0.11)  # the sun's glare: (brightness at the sun, angle in radians it falls to a third over)
+# a low sun in the frame (the tower orbit at dusk has it right behind the lattice): the glare's strength
+_glare = args.sun_glare if args.sun_glare is not None else (0.3 if 0.0 < args.night < 1.0 else 1.0)
+SUN_CORE, SUN_VEIL = (SUN_CORE[0] * _glare, SUN_CORE[1]), (SUN_VEIL[0] * _glare, SUN_VEIL[1])
 world = bpy.data.worlds.new("sky")
 wn = use_nodes(world)
 wn.nodes.clear()
@@ -1730,6 +1963,9 @@ if day > 0.5:
     sky.sun_size = math.radians(0.9)  # a little larger than life: softer shadow edges
     sky.sun_elevation = math.radians(args.sun_elevation)
     sky.sun_rotation = math.radians(args.sun_bearing)
+    if hasattr(sky, "sun_intensity") and args.night <= 0:  # (day only: dusk keeps its approved balance)
+        sky.sun_intensity = args.sun_intensity
+        log("sun intensity x%.2f" % args.sun_intensity)
     # The glare of the sun: the sky's own disc is a clean white circle, which no lens or eye ever sees.
     # A bright core that swallows the disc's edge and a wide faint veil; for the camera only, so the
     # light on the city stays exactly what it was.
@@ -2091,6 +2327,9 @@ def pose_frame(i):
         place_beams(SHOT["frame"][i].get("beams") or [])
     if DRONES:
         place_drones(SHOT["frame"][i].get("drones") or [], SHOT["frame"][i]["cam"]["pos"], SHOT["frame"][i].get("droneLight"))
+    if FIREWORKS:
+        place_fireworks(SHOT["frame"][i].get("fireworks"), SHOT["frame"][i].get("fwLights"),
+                        SHOT["frame"][i - 1].get("fireworks") if i > 0 else None, SHOT["frame"][i]["cam"]["pos"])
 
 # ------------------------------------------------------------------ render settings
 scene.render.engine = "CYCLES"

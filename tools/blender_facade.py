@@ -124,6 +124,9 @@ def show_field(waves, clock_of):
 SHOW_STYLE = "looks"
 SHOW_LOOKS = [((1.0, 0.78, 0.3), (1.0, 0.92, 0.7)), ((1.0, 0.42, 0.24), (1.0, 0.86, 0.68)),
               ((1.0, 0.62, 0.22), (1.0, 0.88, 0.7)), ((1.0, 0.9, 0.72), (1.0, 0.97, 0.9))]
+# share of towers that join the show, and how much brighter those that do shine (see looks_show);
+# blender_scene.py sets them from --show-join / --show-join-boost
+SHOW_JOIN, SHOW_JOIN_BOOST = 0.45, 1.6
 
 
 def look_colour(k, which):
@@ -158,6 +161,15 @@ def looks_show(waves, clock_of):
         bright = 0.12 + 0.88 * smooth(0.5, 0.95, wave)
         runs = fract(seed * 3.7) < 0.25
         bright = bright * mix(1.0, 0.35 + 0.65 * smooth(0.2, 0.8, fract(fl / 12.0 - t * 0.5 + seed)), runs)
+        # (2026-11-28 polish) the film's finale read as a city of evenly glowing orange blocks. Only some
+        # towers join (SHOW_JOIN), each at its own level, and in those only some windows (a share per
+        # tower), so a wall reads as lit windows and the skyline as many dark towers among bright ones.
+        # SHOW_JOIN 1 = the old show.
+        if SHOW_JOIN < 1.0:
+            joins = fract(seed * 11.3) < SHOW_JOIN
+            level = 0.35 + 0.65 * fract(seed * 19.1)
+            pane = hash2(idx * 1.37 + seed * 17.0, floor(fl) * 1.91 + seed * 5.0) < 0.4 + 0.45 * fract(seed * 7.7)
+            bright = bright * joins * level * pane * SHOW_JOIN_BOOST
         glow = cadd(cscale(cadd(cscale(rgb, bright * on * 0.95), cscale((0.8, 0.95, 1.0), front * 1.3)), screen), cscale(rgb, front * 0.12))
         return cscale(glow, SHOW_GLOW)
     return show
@@ -295,7 +307,7 @@ def soft_albedo(col):
 
 # Landmarks dressed by where they stand (scene.json landmarkBoxes, set by blender_scene.py):
 # id -> (wall colour, roof colour), display values. Tokyo Station: red brick with dark slate roofs and domes.
-DRESS = {"tokyostation": ((0.5, 0.25, 0.2), (0.2, 0.21, 0.23))}
+DRESS = {}  # (Tokyo Station is its own mesh now, src/station.js: blender_scene.station_material)
 BOXES = []  # [{id, x, z, L, W, a, h}] in game axes
 
 
@@ -315,7 +327,41 @@ def start(name, colour_layer, wall=None):
         return mat, bsdf, rgb.outputs[0]
     vc = nt.nodes.new("ShaderNodeVertexColor")
     vc.layer_name = colour_layer
-    return mat, bsdf, soft_albedo(vc.outputs["Color"])
+    return mat, bsdf, soft_albedo(wall_tint(vc.outputs["Color"]))
+
+
+# The game's wall colours are mostly pale render, which under a physical sun reads as one field of grey-white
+# boxes. Most buildings (WALL_TINT_SHARE) are pulled towards one of the colours Tokyo's walls actually come in
+# (tile, concrete, painted render; display values), chosen per building by its seed, and every building gets
+# its own brightness (+-WALL_TINT_JITTER). Roofs share their building's choice. WALL_TINT_SHARE 0 = the old look.
+WALL_TINT_SHARE, WALL_TINT_AMOUNT, WALL_TINT_JITTER = 0.65, 0.7, 0.16
+WALL_PALETTE = [
+    (0.80, 0.77, 0.70),  # off-white render
+    (0.76, 0.68, 0.56),  # beige tile
+    (0.62, 0.58, 0.52),  # warm grey tile
+    (0.57, 0.57, 0.56),  # grey concrete
+    (0.40, 0.40, 0.41),  # dark grey panel
+    (0.56, 0.42, 0.32),  # brown tile
+    (0.66, 0.68, 0.70),  # pale blue-grey panel
+    (0.70, 0.64, 0.60),  # pinkish beige render
+]
+
+
+def wall_tint(col):
+    if WALL_TINT_SHARE <= 0:
+        return col
+    seed, _ = uv(2)
+    ramp = E.nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.interpolation = "CONSTANT"
+    els = ramp.color_ramp.elements
+    n = len(WALL_PALETTE)
+    for i, c in enumerate(WALL_PALETTE):
+        el = els[i] if i < 2 else els.new(i / n)
+        el.position, el.color = i / n, (*lin(c), 1.0)
+    put(ramp.inputs["Fac"], hash2(seed * 53.1, 2.7))
+    pulled = (hash2(seed * 29.3, 8.1) < WALL_TINT_SHARE) * WALL_TINT_AMOUNT
+    out = cmix(pulled, col, ramp.outputs["Color"])
+    return cscale(out, 1.0 + WALL_TINT_JITTER * 2.0 * (hash2(seed * 71.7, 5.3) - 0.5))
 
 
 WINDOW_GLOW = 1.7  # (belongs with NIGHT_EXPOSURE in blender_scene.py)
@@ -350,8 +396,17 @@ def roof_material(colour_layer, colour=None):
     rx, ry = E(sep.outputs["X"]), E(sep.outputs["Y"])
     stain = noise2(rx * 0.11 + seed * 20.0, ry * 0.11)
     patch = noise2(rx * 0.035 + seed * 7.0, ry * 0.035, 1.0) > 0.56
-    tone = 0.72 + 0.3 * hash2(seed * 61.0, 4.0)
-    col = cscale(wall, tone * (0.8 + 0.3 * stain) * (1.0 - 0.22 * patch))
+    tone = 0.62 + 0.45 * hash2(seed * 61.0, 4.0)
+    # (2026-11-28) the stain spread over its full range (noise sits in about 0.3-0.7): close roofs read as
+    # weathered, not as one flat colour
+    col = cscale(wall, tone * (0.74 + 0.4 * smooth(0.3, 0.7, stain)) * (1.0 - 0.22 * patch))
+    # close up only: the joints of the concrete slabs or sheet (3 m), a little darker, and the odd dark
+    # streak of a drain run; faded out by 90 m, where they would only shimmer
+    near_k = mn(mx(1.0 - E(E.nt.nodes.new("ShaderNodeCameraData").outputs["View Distance"]) / 90.0, 0.0), 1.0)
+    jx, jy = fract(rx / 3.0 + seed * 3.0), fract(ry / 3.0 + seed * 7.0)
+    joint = mx(mn(jx, 1.0 - jx) < 0.012, mn(jy, 1.0 - jy) < 0.012)
+    drain = smooth(0.62, 0.7, noise2(rx * 0.06 + seed * 41.0, ry * 0.6, 1.0))
+    col = cscale(col, 1.0 - near_k * (0.22 * joint + 0.18 * drain))
     # Tokyo roofs are not all the wall's colour: some are dark asphalt sheet, some the grey-green of
     # waterproofing paint (chosen per building), so an aerial view is not a field of pale clay
     kind = hash2(seed * 37.0, 9.0)

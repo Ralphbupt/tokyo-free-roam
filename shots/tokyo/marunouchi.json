@@ -38,37 +38,37 @@
    "keys": [
     {
      "pos": [
-      296,
-      60,
-      689
+      453.1,
+      135,
+      500.2
      ],
      "yaw": -2.426007660272118,
-     "pitch": -0.29670597283903605,
-     "fov": 60
+     "pitch": -0.13962634015954634,
+     "fov": 30
     },
     {
      "pos": [
-      287,
-      44,
-      699
-     ],
-     "yaw": -2.426007660272118,
-     "pitch": -0.226892802759263,
-     "fov": 60
-    },
-    {
-     "pos": [
-      279,
-      31,
-      707
+      413.8,
+      122.5,
+      545.5
      ],
      "yaw": -2.4260076602721186,
      "pitch": -0.15707963267948952,
-     "fov": 60
+     "fov": 30
+    },
+    {
+     "pos": [
+      374.4,
+      110,
+      590.8
+     ],
+     "yaw": -2.4260076602721186,
+     "pitch": -0.17453292519943286,
+     "fov": 30
     }
    ],
    "night": true,
-   "intent": "Ginza at night: from 58 m, Tokyo Tower at the end of Chuo-dori, the camera drops forward into the ribbon of bronze lamps and glowing flagship facades."
+   "intent": "Ginza at night from a drone 135 m up, long lens straight down Chuo-dori: the ribbon of bronze lamps and traffic between the lit blocks, Tokyo Tower at the end; the camera glides forward and down to 110 m."
   },
   {
    "name": "station-day",

@@ -7,12 +7,17 @@
 //     "fadeIn": seconds from black at the start, "fadeOut": seconds to black at the end,
 //     "clips": [ { "file": "renders/capture/x.mp4",
 //                  "start": seconds into the file (default 0), "end": seconds (default: its end),
-//                  "dissolve": seconds of cross-dissolve from the clip before (default 0: a plain cut) }, ... ],
+//                  "dissolve": seconds of cross-dissolve from the clip before (default 0: a plain cut),
+//                  "speed": plays the clip this many times faster (default 1; 2 = every other frame), so it
+//                           lasts (end - start) / speed seconds in the film }, ... ],
 //     "title": { "text": "...", "sub": "...", "last": seconds before the end at which it appears,
 //                "tail": seconds of black added after the last clip for the title to stand on (the picture
 //                        fades out first; "last" is then not used),
+//                "lead": with "tail": the words start coming up this many seconds before the picture is
+//                        black (default: 0.2 s after it), so the end card has no empty black before them,
 //                "font": path to a font file (optional) },
 //     "audio": { "file": the soundtrack (laid from the film's first frame), "gain": dB (default 0),
+//                "from": seconds into the soundtrack that the film's first frame gets (default 0),
 //                "fadeIn", "fadeOut": seconds (default 0.05 and 2), "bitrate": AAC rate (default "256k") } }
 //                (cut to it: the picture's length is the soundtrack's; without "audio" the film is silent)
 import { execFile, spawn } from 'node:child_process';
@@ -41,7 +46,8 @@ for (const clip of cut.clips) {
   const { stdout } = await run('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', clip.file]);
   const start = clip.start || 0, end = Math.min(clip.end ?? Infinity, Number(stdout));
   if (!(end > start)) throw new Error(`${clip.file}: nothing between ${start} s and ${end} s`);
-  clips.push({ ...clip, start, length: end - start, dissolve: clips.length ? clip.dissolve || 0 : 0 });
+  const speed = clip.speed > 0 ? clip.speed : 1;
+  clips.push({ ...clip, start, source: end - start, speed, length: (end - start) / speed, dissolve: clips.length ? clip.dissolve || 0 : 0 });
 }
 
 // Every clip is brought to the same size and rate; plain cuts are joined into runs, and runs are
@@ -50,7 +56,7 @@ const graph = [], inputs = [];
 clips.forEach((clip, i) => {
   inputs.push('-i', clip.file);
   graph.push(
-    `[${i}:v]trim=start=${clip.start}:duration=${clip.length},setpts=PTS-STARTPTS,fps=${fps},` +
+    `[${i}:v]trim=start=${clip.start}:duration=${clip.source},setpts=(PTS-STARTPTS)/${clip.speed},fps=${fps},` +
       `scale=${width}:${height}:flags=lanczos,setsar=1,format=yuv420p,settb=AVTB[c${i}]`,
   );
 });
@@ -71,7 +77,10 @@ runs.forEach((r, i) => {
 let film = runs[0].label, total = runs[0].length;
 runs.slice(1).forEach((r, i) => {
   const d = Math.min(r.dissolve, r.length, total);
-  graph.push(`${film}${r.label}xfade=transition=fade:duration=${d}:offset=${(total - d).toFixed(4)}[x${i}]`);
+  // (the offset snapped to the frame grid, a quarter frame early: written to 4 places, 16.36667 s came out as
+  // 16.3667, after frame 491, and the dissolve began a frame late)
+  const offset = (Math.round((total - d) * fps) - 0.25) / fps;
+  graph.push(`${film}${r.label}xfade=transition=fade:duration=${d}:offset=${offset.toFixed(6)}[x${i}]`);
   film = `[x${i}]`;
   total += r.length - d;
 });
@@ -87,7 +96,7 @@ try {
     let from = Math.max(0, total - (cut.title.last || 4));
     if (cut.title.tail > 0) {
       finish.push(`fade=t=out:st=${(total - 1).toFixed(4)}:d=1`, `tpad=stop_mode=add:stop_duration=${cut.title.tail}:color=black`);
-      from = total + 0.2;
+      from = cut.title.lead > 0 ? total - cut.title.lead : total + 0.2;
       total += cut.title.tail;
     }
     // the words come up over 0.8 s (and leave with the picture, in the fade to black)
@@ -132,7 +141,8 @@ try {
     const index = inputs.filter((a) => a === '-i').length;
     inputs.push('-i', cut.audio.file);
     const fi = cut.audio.fadeIn ?? 0.05, fo = cut.audio.fadeOut ?? 2;
-    graph.push(`[${index}:a]aresample=48000,volume=${cut.audio.gain || 0}dB,apad,atrim=0:${total.toFixed(4)},` +
+    const skip = cut.audio.from > 0 ? `atrim=start=${cut.audio.from},asetpts=PTS-STARTPTS,` : '';
+    graph.push(`[${index}:a]${skip}aresample=48000,volume=${cut.audio.gain || 0}dB,apad,atrim=0:${total.toFixed(4)},` +
       `afade=t=in:st=0:d=${fi},afade=t=out:st=${Math.max(0, total - fo).toFixed(4)}:d=${fo}[aout]`);
     audio.push('-map', '[aout]', '-c:a', 'aac', '-b:a', cut.audio.bitrate || '256k', '-ar', '48000');
   }

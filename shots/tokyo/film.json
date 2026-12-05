@@ -14,15 +14,16 @@
    "shots": "shots/tokyo/tower.json",
    "shot": "opening",
    "time": "day",
-   "start": 0.48333,
-   "end": 9.98333,
-   "beats": 16,
+   "start": 0.25,
+   "end": 10.11667,
+   "beats": 8,
    "file": "renders/capture/v8-01-tower-opening.mp4",
-   "note": "from the film's start to beat 16: the beat grid starts 0.348 s into the music",
+   "note": "from the film's start to beat 16 of the music, which now starts 8 beats in (audio.from): the opening plays at double speed (296 frames of the shot in 148), so the climb reads as a move and the film reaches its first cut 4.6 s sooner (2026-11-28 polish; was 16 beats at normal speed)",
    "frames": [
     0,
-    285
-   ]
+    148
+   ],
+   "speed": 2
   },
   {
    "area": "shibuya",
@@ -34,8 +35,8 @@
    "beats": 8,
    "file": "renders/capture/v8-02-shibuya-omotesando-meiji.mp4",
    "frames": [
-    285,
-    422
+    148,
+    285
    ]
   },
   {
@@ -48,8 +49,8 @@
    "beats": 8,
    "file": "renders/capture/v8-03-shinjuku-skyline-day.mp4",
    "frames": [
-    422,
-    559
+    285,
+    422
    ]
   },
   {
@@ -62,8 +63,8 @@
    "beats": 6,
    "file": "renders/capture/v8-04-marunouchi-station-dome.mp4",
    "frames": [
-    559,
-    662
+    422,
+    525
    ]
   },
   {
@@ -78,8 +79,8 @@
    "dissolve": 1.13333,
    "dissolveBeats": 2,
    "frames": [
-    628,
-    833
+    491,
+    696
    ]
   },
   {
@@ -92,8 +93,8 @@
    "beats": 12,
    "file": "renders/capture/v8-06-tower-tower-orbit-dusk.mp4",
    "frames": [
-    833,
-    1039
+    696,
+    902
    ]
   },
   {
@@ -102,14 +103,14 @@
    "shot": "tower-orbit-night",
    "time": "night",
    "start": 4.55,
-   "end": 10.21667,
+   "end": 10.25,
    "beats": 10,
    "file": "renders/capture/v8-07-tower-tower-orbit-night.mp4",
    "dissolve": 2.26667,
    "dissolveBeats": 4,
    "frames": [
-    971,
-    1142
+    834,
+    1005
    ]
   },
   {
@@ -122,9 +123,10 @@
    "beats": 6,
    "file": "renders/capture/v8-08-shinjuku-kabukicho-high.mp4",
    "frames": [
-    1142,
-    1245
-   ]
+    1005,
+    1108
+   ],
+   "traffic": 3
   },
   {
    "area": "shinjuku",
@@ -136,9 +138,10 @@
    "beats": 8,
    "file": "renders/capture/v8-09-shinjuku-kabukicho-rise.mp4",
    "frames": [
-    1245,
-    1382
-   ]
+    1108,
+    1245
+   ],
+   "traffic": 3
   },
   {
    "area": "shibuya",
@@ -150,9 +153,10 @@
    "beats": 4,
    "file": "renders/capture/v8-10-shibuya-scramble-high.mp4",
    "frames": [
-    1382,
-    1451
-   ]
+    1245,
+    1314
+   ],
+   "traffic": 3
   },
   {
    "area": "marunouchi",
@@ -164,9 +168,10 @@
    "beats": 4,
    "file": "renders/capture/v8-11-marunouchi-station-night.mp4",
    "frames": [
-    1451,
-    1519
-   ]
+    1314,
+    1382
+   ],
+   "traffic": 3
   },
   {
    "area": "marunouchi",
@@ -178,9 +183,10 @@
    "beats": 8,
    "file": "renders/capture/v8-12-marunouchi-ginza-night.mp4",
    "frames": [
-    1519,
-    1656
-   ]
+    1382,
+    1519
+   ],
+   "traffic": 3
   },
   {
    "area": "tower",
@@ -192,15 +198,16 @@
    "beats": 32,
    "file": "renders/capture/v9-13-tower-finale.mp4",
    "frames": [
-    1656,
-    2205
+    1519,
+    2068
    ]
   }
  ],
  "title": {
   "text": "东京漫游",
   "sub": "出典：国土交通省 Project PLATEAU · © OpenStreetMap contributors · based on manhattan-free-roam (MIT)",
-  "tail": 4.242
+  "tail": 3.0,
+  "lead": 0.5
  },
  "trainOffsets": {
   "marunouchi": 28,
@@ -210,9 +217,11 @@
  "audio": {
   "file": "music/soundtrack.mp3",
   "gain": -3,
-  "fadeIn": 0.05,
+  "fadeIn": 0.6,
   "fadeOut": 2.0,
-  "bitrate": "256k"
+  "bitrate": "256k",
+  "from": 4.56667
  },
- "note_frames": "Clip start/end are snapped to whole frames (start half a frame before the first frame used) so that each cut falls on the frame nearest its beat; 'frames' gives the film frames each clip spans. A dissolve is its overlap in frames; the night orbit is one frame shorter than its span: measured, without it every later cut came one frame late (ffmpeg's xfade rounding; re-check the cut table after changing a dissolve)."
+ "note_frames": "Clip start/end are snapped to whole frames (start half a frame before the first frame used) so that each cut falls on the frame nearest its beat; 'frames' gives the film frames each clip spans. A dissolve is its overlap in frames; the night orbit is one frame shorter than its span: measured, without it every later cut came one frame late (ffmpeg's xfade rounding; re-check the cut table after changing a dissolve). 2026-11-28: tools/assemble.mjs now snaps each dissolve's offset to the frame grid (a quarter frame early), so the night orbit has its full span again (end 10.21667 -> 10.25); checked by comparing the new edit frame by frame with the v9c film shifted by 137 frames: identical from the first cut to the end card.",
+ "note_polish": "2026-11-28 polish: clip 1 at double speed and the music started 137 frames (4.567 s, 8 beats less 5 ms) in, so every later cut keeps its beat; the end card: 3 s of black after the last picture (was 4.24), the words coming up 0.5 s before the picture is black; \"traffic\": 3 on the night street clips (bake-shots.mjs --film: three times the game's car density)."
 }
