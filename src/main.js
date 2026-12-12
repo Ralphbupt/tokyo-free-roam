@@ -27,7 +27,7 @@ import { Transit, loadTransit } from './transit.js';
 import { placeDrones, useCityLasers, LASER_TOWERS } from './showfx.js';
 import { planFromEvent } from './fireworks.js';
 import { Fireworks } from './fireworks-view.js';
-import { FestivalRunner, duskAfterSunset, festivalLine, festivalNow, festivalPlaces, nearestFestival, setDusk, setFestivalClock, watchPose } from './festival.js';
+import { FestivalRunner, duskAfterSunset, festivalStatus, festivalNow, festivalByKey, festivalPlaces, nearestFestival, say, setDusk, setFestivalClock, watchPose } from './festival.js';
 import { sunTimes } from './astro.js';
 // the city as datasets streamed in and out while flying (src/datasets.js, src/district.js)
 import { DATASETS, datasetOf, frameOf, offsetIn, boxIn, inBox, boxDistance, latLonOf } from './datasets.js';
@@ -49,7 +49,7 @@ import './auth.js';
 import { createMultiplayer } from './multiplayer.js';
 import { createLook } from './look.js';
 import { t, tx, onLang, progress, placeName } from './i18n.js'; // every visible string: src/i18n.js
-import { langSwitch } from './start-screen.js';
+import { createCompass } from './compass.js';
 import { gpuTimer, autoTune } from './perf.js';
 
 const $ = (id) => document.getElementById(id);
@@ -199,18 +199,86 @@ function festOpts() {
   const st = skyCtl?.state(), k = (st?.override || st?.feed)?.kind;
   return { demo: st?.mode === 'night', rain: k === 'rain' || k === 'thunder', speed: st?.speed ?? 1, lang: settings().lang };
 }
-// Go and watch the nearest festival (on now, or next): fly to its viewing spot, or the edge of the district
-// facing it. For the start screen / pause menu ("去看花火"); returns what nearestFestival() says, or null.
-function goWatchFireworks() {
+// Go and watch the nearest festival (on now, or next), or the one named (key, ?watch=): fly to where its
+// bursts are framed (festival.js watchPose). Streaming (desktops), anywhere over Tokyo: the districts and tiles
+// there come as the player arrives. In one district (phones and tablets), the view from the district nearest
+// that spot: another district is the page again there (?area=, ?watch=, as the map's switchTo), this one its
+// edge facing the show. For the HUD's 去看 button and the pause menu; returns the festival, or null.
+// quiet: put the player there without the notice (it waits for the game to start: see start()).
+function goWatchFireworks(key, { quiet = false } = {}) {
   if (!city || !player) return null;
-  const n = nearestFestival(city.meta.key, festivalNow(), festOpts());
-  if (!n || player.mode === 'drive') return n;
-  const pose = watchPose(city.meta, n); // (in the current district's metres)
+  const st = key ? null : festState();
+  const n = key ? festivalByKey(key) : st.n;
+  if (!n) return null;
+  if (touch?.touring) touch.endTour(); // (Auto tour drives: out of the car first)
+  if (player.mode === 'drive') return n;
+  let pose;
+  if (STREAMING) {
+    const b = worldBounds(), m = 1500; // (player.js lets it fly 1.8 km beyond them)
+    pose = watchPose({ ...wframe, bounds: { x0: b.x0 - m, x1: b.x1 + m, z0: b.z0 - m, z1: b.z1 + m } }, n);
+  } else {
+    if (st?.away) {
+      const u = new URL(location.href);
+      u.searchParams.set('area', st.away);
+      u.searchParams.set('watch', n.festival.key);
+      location.href = u;
+      return n;
+    }
+    pose = watchPose(city.meta, n); // (in the district's metres: the world's, in one district)
+    pose.x += current.offset.x;
+    pose.z += current.offset.z;
+  }
   player.mode = 'fly';
-  player.pos.set(pose.x + current.offset.x, pose.y, pose.z + current.offset.z);
+  player.vel.set(0, 0, 0);
+  player.pos.set(pose.x, pose.y, pose.z);
   player.yaw = pose.yaw;
   player.pitch = pose.pitch;
+  const arrive = () => notice(t('fest.arrive', { name: festName(n) }));
+  if (quiet) arriveLater = arrive;
+  else arrive();
   return n;
+}
+let arriveLater = null; // (?watch=: the arrival notice, said once the start card is gone)
+const festName = (n) => say(settings().lang, n.festival.key);
+// The festival for the HUD's row and the pause menu (festival.js festivalStatus): { n, line, go, away }, worked
+// out at most once a second (at once when the language or the district changes). away: in one district, the
+// district to watch it from when that is another page (goWatchFireworks goes there), else null.
+let festCache = null;
+function festState() {
+  if (!city) return { n: null, line: '', go: false, away: null };
+  const o = festOpts(), area = city.meta.key, now = performance.now();
+  if (festCache && now - festCache.at < 1000 && festCache.lang === o.lang && festCache.area === area) return festCache.st;
+  const st = festivalStatus(area, festivalNow(), o);
+  let away = null;
+  if (st.n && !STREAMING) {
+    // (the district nearest the spot it is watched from)
+    const spot = watchPose({ ...wframe, bounds: { x0: -1e7, x1: 1e7, z0: -1e7, z1: 1e7 } }, st.n);
+    const ds = DATASETS.map((q) => [q, boxDistance(boxIn(wframe, q), spot.x, spot.z)]).sort((a, b) => a[1] - b[1])[0][0];
+    if (ds.key !== current.key) away = ds.key;
+  }
+  festCache = { at: now, lang: o.lang, area, st: { ...st, away } };
+  return festCache.st;
+}
+// the HUD's festival line: what comes after its last 「·」 (「正在进行」, 「还有 12 分钟」) is never broken (style.css
+// #row-fest b span), so a long line breaks before it or at a space before the 「·」, never leaving one word alone
+function festLine(el, line) {
+  if (el.dataset.line === line) return;
+  el.dataset.line = line;
+  line = line.replace(/-/g, '‑'); // (nor at a hyphen: 「(pop-up)」)
+  const cut = line.lastIndexOf(' · ');
+  if (cut < 0) return (el.textContent = line);
+  const tail = document.createElement('span');
+  tail.textContent = line.slice(cut + 3);
+  el.replaceChildren(`${line.slice(0, cut)} · `, tail);
+}
+// the 去看 buttons' words: 「去浅草看」 when it means going to another district (the district's short name)
+const festGoWord = (st, word) => (st.away ? t('fest.goTo', { area: t(`d.${st.away}`).split(' · ')[0] }) : t(word));
+// what the 去看 button and the menu offer: the festival on now or starting within half an hour (not called off
+// by rain, not while driving); otherwise they only say when the next one is (no flight to an empty sky)
+function festGoable() {
+  if (!city || !player || settings().game.festival === false || player.mode === 'drive') return null;
+  const st = festState();
+  return st.go ? st.n : null;
 }
 let cars = null; // car meshes
 let traffic = null; // self-driving cars
@@ -411,6 +479,10 @@ function start() {
   audio.unlock();
   pauseMenu?.hide();
   overlay.classList.add('hidden');
+  if (arriveLater) {
+    arriveLater();
+    arriveLater = null;
+  }
   if (touch) return touch.begin(); // (no mouse capture: fingers fly and look)
   if (tour) return tour.begin(); // (no mouse capture: a finger drags the view)
   looker?.lock(); // raw mouse where the browser offers it; if refused, dragging with a button held looks
@@ -499,7 +571,7 @@ window.addEventListener('blur', () => player?.keys.clear());
 // ---------------------------------------------------------------- HUD
 const prompt = $('prompt');
 const hudDest = { row: $('row-dest'), text: $('s-dest') };
-const dash = { box: $('drive'), speed: $('d-speed'), gear: $('d-gear'), rev: $('d-rev'), car: $('d-car'), view: $('d-view'), hint: $('d-hint') };
+const dash = { box: $('drive'), speedo: $('speedo'), gear: $('d-gear'), rev: $('d-rev'), car: $('d-car'), view: $('d-view'), hint: $('d-hint') };
 let stuck = 0, padWas = [];
 // a gamepad's buttons that act once per press: Y next view, X back on the road, A (on foot or flying) a car
 function pollPad() {
@@ -512,12 +584,13 @@ function pollPad() {
   } else if (now[0] && !padWas[0] && DRIVING) driveNow();
   padWas = now;
 }
-// the driving panel: speed, gear, revs, which car and which view (refreshed every frame while driving)
+// driving, in the HUD's bottom left: speed, gear, revs, which car and which view (refreshed every frame)
 function updateDash(dt) {
   const v = player.mode === 'drive' ? player.vehicle : null;
   dash.box.hidden = !v;
+  dash.speedo.classList.toggle('driving', !!v);
   if (!v) return;
-  dash.speed.textContent = Math.round(Math.abs(v.speed) * 3.6);
+  showSpeed(Math.abs(v.speed));
   dash.gear.textContent = v.gear < 0 ? 'R' : Math.abs(v.speed) < 0.3 && v.throttle <= 0 ? 'N' : v.gear;
   const r = Math.max(0, Math.min(1, (v.rpm - 850) / 5750));
   dash.rev.style.transform = `scaleX(${r.toFixed(3)})`;
@@ -530,7 +603,20 @@ function updateDash(dt) {
   dash.hint.classList.toggle('warn', stuck > 2.5);
 }
 const hudSky = $('sky-line');
-const hud = { mode: $('s-mode'), pos: $('s-pos'), alt: $('s-alt'), speed: $('s-speed'), place: $('s-place'), fps: $('s-fps') };
+const hud = { mode: $('s-mode'), pos: $('s-pos'), alt: $('s-alt'), speed: $('s-speed'), unit: $('s-unit'), place: $('s-place'), fps: $('s-fps') };
+// the big number and its unit (settings.js speedText: km/h or mph)
+function showSpeed(mps) {
+  const [n, unit] = speedText(mps).split(' ');
+  if (hud.speed.textContent !== n) hud.speed.textContent = n;
+  if (hud.unit.textContent !== unit) hud.unit.textContent = unit;
+}
+// the compass at the top: the way the camera looks (degrees, 0 north, clockwise), every frame
+const compass = createCompass($('compass'));
+const facing = new THREE.Vector3();
+function updateCompass() {
+  camera.getWorldDirection(facing);
+  if (Math.abs(facing.x) + Math.abs(facing.z) > 1e-4) compass.update((Math.atan2(facing.x, -facing.z) * 180) / Math.PI);
+}
 // (x, z: world metres; the places of every district drawn now)
 function nearestPlace(x, z) {
   let best = null, bd = 150 * 150;
@@ -549,17 +635,22 @@ function updateHud(fps) {
   const tip = DRIVING && player.mode === 'walk' && player.active && carInReach() ? t('tip.enter') : player.mode === 'drive' && player.speed < 3 ? t('tip.exit') : '';
   prompt.textContent = tip;
   prompt.classList.toggle('show', !!tip);
-  hud.pos.textContent = `${lat.toFixed(5)}°N  ${lon.toFixed(5)}°E`;
-  hud.alt.textContent = `${player.mode === 'drive' ? 0 : Math.max(0, player.pos.y - (player.mode === 'walk' ? 1.7 : 0)).toFixed(0)} m`;
-  hud.speed.textContent = speedText(player.speed);
+  hud.pos.textContent = `${lat.toFixed(4)}°N ${lon.toFixed(4)}°E`;
+  hud.alt.replaceChildren(`${player.mode === 'drive' ? 0 : Math.max(0, player.pos.y - (player.mode === 'walk' ? 1.7 : 0)).toFixed(0)}`, Object.assign(document.createElement('small'), { textContent: 'm' }));
+  if (player.mode !== 'drive') showSpeed(player.speed);
   const place = nearestPlace(player.pos.x, player.pos.z);
   hud.place.textContent = place ? placeName(place) : '—';
   if (skyCtl) hudSky.textContent = skyCtl.hud();
   hud.fps.textContent = `${fps.toFixed(0)} fps` + (post.scale < 0.995 ? ` · ${t('hud.scale')} ${(post.scale * 100).toFixed(0)}%` : '');
   if (festRow) {
-    const line = settings().game.festival === false ? '' : festivalLine(city.meta.key, festivalNow(), festOpts());
+    const st = settings().game.festival === false ? null : festState(), line = st?.line || '';
     festRow.hidden = !line;
-    festRow.lastChild.textContent = line;
+    festLine(festRow.children[1], line);
+    const go = !!line && !!festGoable(); // (the 去看 button: see festGoable)
+    const btn = festRow.lastChild, word = go ? festGoWord(st, 'fest.go') : '';
+    btn.hidden = !go;
+    if (go && btn.textContent !== word) btn.textContent = word;
+    festRow.classList.toggle('can', go);
   }
 }
 
@@ -842,6 +933,7 @@ function tick(dt, pose, fine = false) {
     if (!fine && !drive) {
       updateDash(dt);
       pollPad();
+      updateCompass();
     }
     if (hudTimer >= 0.2) {
       hudTimer = 0;
@@ -1300,9 +1392,15 @@ async function boot() {
   // (the festivals' sites in world metres: the runner's frame is the world's; its area follows the player)
   festival = new FestivalRunner({ area: city.meta.key, meta: city.meta, view: new Fireworks(scene), audio });
   festRow = document.createElement('div');
+  festRow.id = 'row-fest';
   festRow.hidden = true;
-  festRow.innerHTML = '<i></i><b style="white-space:normal;overflow:visible;text-overflow:clip"></b>';
+  festRow.innerHTML = '<i class="hud-label"></i><b></b><button type="button" class="fest-go" hidden></button>';
   tx(festRow.firstChild, () => t('fest.label')); // (i18n.js)
+  festRow.lastChild.addEventListener('click', (e) => {
+    e.stopPropagation();
+    goWatchFireworks();
+    e.currentTarget.blur();
+  });
   $('status').append(festRow);
   nav = new Nav(city, graph, first.group, mapWorld());
   nav.destFromUrl(); // (a destination chosen on another district's map: Nav.choose, mapWorld switchTo)
@@ -1408,6 +1506,7 @@ async function boot() {
   onSettings((st) => {
     const g = st.graphics;
     shadow.enabled = g.shadows !== false;
+    env.uShopDetail.value = g.samples > 0 ? 1 : 0; // (the two lowest presets: shop fronts without their rooms and reflections, shaders.js)
     if (street.wires) street.wires.visible = g.wires !== false;
     showFar(g);
     for (const d of districts) if (d.traffic) d.traffic.density = g.traffic;
@@ -1417,7 +1516,16 @@ async function boot() {
     }
   });
   autoTune({ quality, settings, setPreset, onSettings, busy: () => recorder.busy });
-  pauseMenu = createPauseMenu({ resume: start });
+  pauseMenu = createPauseMenu({
+    resume: start,
+    // 去看花火: the festival on or soon, else (greyed) when the next one is
+    fireworks: {
+      line: () => (settings().game.festival === false ? '' : festState().line),
+      can: () => !!festGoable(),
+      label: () => festGoWord(festState(), 'pause.fireworks'),
+      go: () => { if (goWatchFireworks()) start(); },
+    },
+  });
   onSettingsClose(() => {
     if (overlay.classList.contains('hidden') && !tour?.running) start();
     else if (paused()) pauseMenu.focus();
@@ -1451,7 +1559,14 @@ async function boot() {
     transit?.relabel();
     updateHud(fps);
   });
-  $('brand').append(langSwitch('hud-lang')); // the small language switch in the HUD's title panel
+  // ?watch=<festival>: brought here by 去看 in another district (goWatchFireworks), taken out of the address again
+  const watchKey = new URLSearchParams(location.search).get('watch');
+  if (watchKey) {
+    const u = new URL(location.href);
+    u.searchParams.delete('watch');
+    history.replaceState(null, '', u);
+    goWatchFireworks(watchKey, { quiet: true }); // (the notice once the start card is gone: start())
+  }
   showCard(['ready']);
   overlay.classList.add('ready');
   showReady(); // the nickname row on the start card

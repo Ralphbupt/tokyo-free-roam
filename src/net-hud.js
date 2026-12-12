@@ -9,7 +9,7 @@ export class NetHud {
   constructor(hud, remote) {
     this.remote = remote;
     this.el = document.createElement('div');
-    this.el.className = 'mp-hud panel';
+    this.el.className = 'mp-hud';
     this.el.hidden = true;
     this.count = document.createElement('div');
     this.count.className = 'mp-count';
@@ -32,7 +32,8 @@ export class NetHud {
     this.el.append(this.count, this.state, this.signin, this.list);
     this.toasts = document.createElement('div');
     this.toasts.className = 'mp-toasts';
-    hud.append(this.el, this.toasts);
+    (hud.querySelector('#corner') || hud).append(this.el); // (top right, with the fireworks line: style.css #corner)
+    hud.append(this.toasts);
     this.me = null;
     this.total = null; // players online in the whole world room (its online messages); null in a district room
     this.statsT = 0;

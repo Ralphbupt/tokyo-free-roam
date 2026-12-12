@@ -7,16 +7,34 @@ html.touch-device #overlay, html.touch-device #search, html.touch-device #bigmap
 /* the start card and the language switch: clear of the notch */
 html.touch-device .ss-lang { top: calc(10px + env(safe-area-inset-top)); }
 
-/* ---- the HUD on a touch device (flying, the start card, Auto tour): only what helps (title, Tokyo's time, the language, the destination) */
-html.touch-device #help, html.touch-device #prompt, html.touch-device #drive, html.touch-device .look-hint, html.touch-device #counts, html.touch-device #minimap { display: none !important; }
-html.touch-device #brand { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); max-width: calc(100vw - 96px - env(safe-area-inset-left) - env(safe-area-inset-right)); padding: 8px 12px; }
-html.touch-device #status { top: auto; right: auto; left: 50%; transform: translateX(-50%); bottom: calc(44px + env(safe-area-inset-bottom)); min-width: 0; max-width: min(320px, 40vw); padding: 5px 12px; font-size: 12px; }
-html.touch-device #status > div:not(#row-dest) { display: none; }
-html.touch-device #status:not(:has(#row-dest:not([hidden]))) { display: none; }
-html.touch-device #status b { max-width: none; white-space: normal; text-align: center; }
-html.touch-device #status i { display: none; }
-html.touch-device #attribution { left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); bottom: calc(2px + env(safe-area-inset-bottom)); text-align: center; font-size: 9px; line-height: 1.35; }
-html.touch-device .mp-hud { top: auto; left: calc(10px + env(safe-area-inset-left)); bottom: calc(220px + env(safe-area-inset-bottom)); }
+/* ---- the HUD on a touch device (flying, the start card, Auto tour): only what helps (the title, the district,
+   Tokyo's time, the destination, the fireworks' 去看), with the desktop's look: no panels, type on the picture */
+html.touch-device #help, html.touch-device #keys, html.touch-device #prompt, html.touch-device #drive, html.touch-device .look-hint, html.touch-device #counts, html.touch-device #minimap,
+html.touch-device #speedo, html.touch-device #alt, html.touch-device #compass .cp-band, html.touch-device #compass .cp-read, html.touch-device #row-near { display: none !important; }
+html.touch-device #brand { top: calc(12px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); max-width: calc(100vw - 96px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+/* the corner's pieces go back to their own places on a phone (the top right holds the buttons) */
+html.touch-device #corner { display: contents; }
+html.touch-device #corner > .mp-hud { position: absolute; }
+/* the destination: one line at the bottom centre, under the joystick and the up / down buttons (they start
+   at 58 px up; the line is 18 px tall from 44 px), above the credits; a long name is cut short, never wrapped */
+html.touch-device #compass { top: auto; bottom: calc(44px + env(safe-area-inset-bottom)); width: max-content; max-width: calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+html.touch-device #compass .cp-sub { margin: 0; font-size: 12.5px; line-height: 18px; }
+html.touch-device #compass:not(:has(#row-dest:not([hidden]))) { display: none; }
+/* the fireworks' line and 去看 (main.js festRow): above the joystick, the up / down buttons and their first-time hints;
+   in a short landscape window there is room between them at the bottom (and for the line and 「去浅草看」 side by side) */
+html.touch-device #status { position: absolute; top: auto; right: auto; left: 50%; transform: translateX(-50%); bottom: calc(264px + env(safe-area-inset-bottom)); width: max-content; max-width: min(340px, calc(100vw - 40px)); font-size: 12.5px; text-align: left; }
+html.touch-device #row-fest:not(.can) { display: none; }
+html.touch-device #status:not(:has(#row-fest.can:not([hidden]))) { display: none; }
+html.touch-device #row-fest { flex-direction: row; align-items: center; gap: 10px; }
+html.touch-device #row-fest i { display: none; }
+html.touch-device #row-fest .fest-go { padding: 7px 12px; font-size: 13px; touch-action: manipulation; }
+@media (orientation: landscape) and (max-height: 560px) {
+  html.touch-device #status { bottom: calc(44px + env(safe-area-inset-bottom)); max-width: min(460px, calc(100vw - 360px)); }
+  /* (both at once: the destination steps up over the fireworks' line) */
+  html.touch-device:has(#row-fest.can:not([hidden])) #compass { bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
+html.touch-device #attribution { left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); bottom: calc(2px + env(safe-area-inset-bottom)); transform: none; width: auto; max-width: none; text-align: center; font-size: 9px; line-height: 1.35; }
+html.touch-device .mp-hud { top: auto; left: calc(14px + env(safe-area-inset-left)); bottom: calc(220px + env(safe-area-inset-bottom)); text-align: left; }
 html.touch-device .look-toast { bottom: calc(190px + env(safe-area-inset-bottom)); }
 @media (max-width: 600px) {
   html.touch-device #brand-sub { display: none !important; }

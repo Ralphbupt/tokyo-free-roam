@@ -687,7 +687,7 @@ function drawGraphics(body) {
   row(body, L('车流密度', '交通量', 'Traffic density'), L('周围自动驾驶车辆的数量（只在你这边，别人看到的车流不同）。', '周囲の自動運転車の数。', 'How many self-driving cars are around you (local: others see their own traffic).'), slider('graphics.traffic', 0, 1.5, 0.05, (v) => `${Math.round(v * 100)}%`));
   row(body, L('视野', '視野角', 'Field of view'), L('垂直视野角度。', '垂直視野角。', 'Vertical field of view.'), slider('graphics.fov', 50, 100, 1, (v) => `${v}°`));
   row(body, L('帧率上限', 'フレームレート上限', 'Frame-rate cap'), L('限制每秒画多少帧，省电、降温。', '省電力のための上限。', 'Limit frames per second to save power and heat.'), choice('graphics.fpsCap', [[0, L('不限', '無制限', 'Unlimited')], [30, '30'], [60, '60'], [120, '120']]));
-  row(body, L('显示帧率', 'FPS 表示', 'Show FPS'), L('在右上角状态栏显示帧率。', '右上に FPS を表示。', 'Show the frame rate in the status panel.'), toggle('graphics.showFps'));
+  row(body, L('显示帧率', 'FPS 表示', 'Show FPS'), L('在「/ 全部按键」展开的面板底部显示帧率。', '「/ すべてのキー」を開いたパネルの下に FPS を表示。', 'Show the frame rate at the foot of the key list (/ All keys).'), toggle('graphics.showFps'));
 }
 function drawAudio(body) {
   row(body, L('总音量', 'マスター音量', 'Master volume'), L('所有声音的总音量（引擎、街道、风、花火大会、喇叭）。', 'すべての音量。', 'Everything: engine, street, wind, festivals, horns.'), slider('audio.master', 0, 1, 0.05, (v) => `${Math.round(v * 100)}%`));

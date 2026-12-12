@@ -4,6 +4,7 @@
 //
 //   festivalAt(ms, area, { demo })         what is on at that instant (Unix ms) as seen from a district
 //   nearestFestival(area, ms)              the festival to go and watch from a district: where, and when
+//   festivalStatus(area, ms, opts)         that festival's HUD line, and whether it is worth going to now
 //   new FestivalRunner({...})              draws them in the game (a window of shells around now), with sound
 //
 // The evening (JST): a main festival at 20:00 for 20 minutes at every site, each with its own programme, and
@@ -197,21 +198,28 @@ export const STRINGS = {
 };
 export const say = (lang, key, ...a) => (STRINGS[lang]?.[key] ?? STRINGS.zh[key] ?? key).replace(/\{(\d)\}/g, (_, i) => a[i]);
 
-// One line for the HUD: 「隅田川花火大会 · 正在进行」 / 「隅田川花火大会 20:00 开始 · 还有 12 分钟」 /
-// 「隅田川花火大会 · 因雨中止」. opts: { demo, rain, lang }
-export function festivalLine(area, ms = clock(), { demo = false, rain = false, lang = 'zh' } = {}) {
+// The festival as seen from `area` at ms, from one nearestFestival(): { n (nearestFestival()'s, or null),
+// line: the HUD's line 「隅田川花火大会 · 正在进行」 / 「隅田川花火大会 20:00 开始 · 还有 12 分钟」 /
+// 「隅田川花火大会 · 因雨中止」 ('' for none), go: worth going to now (on, or starting within half an hour, and
+// not called off by rain; the demo programme never is) }. opts: { demo, rain, lang }
+export function festivalStatus(area, ms = clock(), { demo = false, rain = false, lang = 'zh' } = {}) {
   const n = nearestFestival(area, ms, { demo });
-  if (!n) return '';
+  if (!n) return { n: null, line: '', go: false };
+  const go = (n.live || n.in < 1800) && !(rain && n.show.kind !== 'demo');
   const base = say(lang, n.festival.key);
   const name = n.show.kind === 'guerrilla' ? base + say(lang, 'guerrilla') : n.show.kind === 'demo' ? base + say(lang, 'demo') : base;
   const { sec, day } = jst(n.show.start);
   // (rain calls off what is on and what starts within the hour; tomorrow's is still announced)
-  if (rain && n.show.kind !== 'demo' && (n.live || n.in < 3600)) return `${name} · ${say(lang, 'rain')}`;
-  if (n.live) return `${name} · ${say(lang, 'live')}`;
+  if (rain && n.show.kind !== 'demo' && (n.live || n.in < 3600)) return { n, line: `${name} · ${say(lang, 'rain')}`, go };
+  if (n.live) return { n, line: `${name} · ${say(lang, 'live')}`, go };
   const hh = String(Math.floor(sec / 3600)).padStart(2, '0'), mm = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
   const at = day > jst(ms).day ? say(lang, 'tomorrow', `${hh}:${mm}`) : `${hh}:${mm}`;
   const mins = Math.ceil(n.in / 60);
-  return `${name} ${say(lang, 'starts', at)} · ${mins < 60 ? say(lang, 'mins', mins) : say(lang, 'hours', Math.floor(mins / 60), mins % 60)}`;
+  return { n, line: `${name} ${say(lang, 'starts', at)} · ${mins < 60 ? say(lang, 'mins', mins) : say(lang, 'hours', Math.floor(mins / 60), mins % 60)}`, go };
+}
+// Just the HUD's line (festivalStatus)
+export function festivalLine(area, ms = clock(), opts = {}) {
+  return festivalStatus(area, ms, opts).line;
 }
 
 // ---------------------------------------------------------------- programmes
@@ -488,22 +496,33 @@ export function festivalPlaces(meta) {
   }
   return out;
 }
-// Where to put the camera to see the festival `n` (nearestFestival()) from this district: its viewing spot if
-// that is in the district, else the edge of the district towards it, high up; looking at its bursts.
-// Returns { x, y, z, yaw (radians, 0 north, clockwise), pitch (radians) }.
+// A festival by its key, as nearestFestival() gives one (what watchPose needs): { festival, watch }, or null
+export function festivalByKey(key) {
+  const f = FESTIVALS.find((q) => q.key === key);
+  return f ? { festival: f, watch: f.watch || { name: f.sites[0].name, at: f.sites[0].at } } : null;
+}
+// Where to put the camera to see the festival `n` (nearestFestival(), festivalByKey()) in `meta`'s metres
+// (meta: { lat0, lon0, mx, mz, bounds }): flying, back from its first barge towards its viewing spot (or,
+// with none, towards its audience: f.face) by 550-1000 m, 120 m up, looking a little up at the bursts
+// (about 180 m up): a big shell whole in the picture, the city's lights below. Where that is outside
+// meta.bounds (a district the player cannot leave), the nearest point 250 m inside them, higher, looking level.
+// Returns { x, y, z, yaw (radians, 0 north, clockwise), pitch (radians), inside }.
 export function watchPose(meta, n) {
   const b = meta.bounds, xy = (at) => [(at[1] - meta.lon0) * meta.mx, (meta.lat0 - at[0]) * meta.mz];
-  const [sx, sz] = xy(n.festival.sites[0].at);
-  let [x, z] = xy(n.watch.at), y = 90;
+  const f = n.festival, [sx, sz] = xy(f.sites[0].at);
+  let [ux, uz] = f.face, back = 700;
+  if (f.watch) {
+    const [wx, wz] = xy(f.watch.at), d = Math.hypot(wx - sx, wz - sz);
+    if (d > 50) [ux, uz, back] = [(wx - sx) / d, (wz - sz) / d, Math.min(1000, Math.max(550, d))];
+  }
+  const u = Math.hypot(ux, uz) || 1;
+  let x = sx + (ux / u) * back, z = sz + (uz / u) * back, y = 120;
   const inside = x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1;
   if (!inside) {
-    // from the middle of the district towards the site, as far as 250 m inside its edge
-    const d = Math.hypot(sx, sz) || 1, ux = sx / d, uz = sz / d;
-    const k = Math.min((ux > 0 ? b.x1 - 250 : b.x0 + 250) / (ux || 1e-9), (uz > 0 ? b.z1 - 250 : b.z0 + 250) / (uz || 1e-9));
-    x = ux * k;
-    z = uz * k;
-    y = 260;
+    x = Math.min(b.x1 - 250, Math.max(b.x0 + 250, x));
+    z = Math.min(b.z1 - 250, Math.max(b.z0 + 250, z));
+    y = 180;
   }
   const dx = sx - x, dz = sz - z, d = Math.hypot(dx, dz);
-  return { x, y, z, yaw: Math.atan2(dx, -dz), pitch: Math.atan2(260 - y, Math.max(d, 300)) };
+  return { x, y, z, yaw: Math.atan2(dx, -dz), pitch: Math.atan2(180 - y, Math.max(d, 300)), inside };
 }

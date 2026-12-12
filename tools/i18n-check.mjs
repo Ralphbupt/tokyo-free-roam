@@ -154,11 +154,12 @@ try {
     for (const k of bad.keys()) console.log('   ', k.slice(0, 200));
     if (errors.length) console.log('   errors:', errors.slice(0, 3));
   }
-  // live switch without reloading: en -> ja on the ready game, the HUD switch
-  await run(`(() => { document.querySelector('.hud-lang button[data-lang="ja"]').click(); return 1; })()`);
+  // live switch without reloading: en -> ja on the ready game, the card's switch (the HUD has none: the start
+  // and pause cards and the settings have it)
+  await run(`(() => { document.querySelector('.ss-lang button[data-lang="ja"]').click(); return 1; })()`);
   await sleep(600);
   await shot('switch-live-ja');
-  console.log('\nlive switch from the HUD button -> <html lang>:', await run('document.documentElement.lang'), '· mode label:', await run(`document.getElementById('s-mode').textContent`));
+  console.log('\nlive switch from the card button -> <html lang>:', await run('document.documentElement.lang'), '· mode label:', await run(`document.getElementById('s-mode').textContent`));
 } finally {
   browser.kill();
   await sleep(300);

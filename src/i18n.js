@@ -24,6 +24,7 @@ export const LANG_NAMES = { zh: '中文', ja: '日本語', en: 'English' };
 const S = {
   // ---- the app
   'app.title': ['东京漫游', '東京さんぽ', 'Tokyo Free Roam'],
+  'brand.mark': ['Tokyo Free Roam', 'Tokyo Free Roam', 'Tokyo Free Roam'], // (the HUD's small title: the name, in every language)
   'brand.sub0': ['', '', ''],
   'brand.sub': ['{area}', '{area}', '{area}'],
   counts: ['{b} 栋楼 · {r} 段路 · {t} 棵树 · {c} 辆停着的车', '建物 {b} · 道路 {r} 区間 · 木 {t} 本 · 駐車 {c} 台', '{b} buildings · {r} road segments · {t} trees · {c} parked cars'],
@@ -85,6 +86,7 @@ const S = {
   'pause.settings': ['设置', '設定', 'Settings'],
   'pause.feedback': ['反馈', 'フィードバック', 'Feedback'],
   'pause.district': ['切换区域', 'エリアを変える', 'Change district'],
+  'pause.fireworks': ['去看花火', '花火を見に行く', 'Go watch the fireworks'],
   'pause.account': ['账号', 'アカウント', 'Account'],
   'pause.signin': ['登录 · 联机', 'ログイン · オンライン', 'Sign in · play online'],
   'pause.hint': ['Esc 或点击菜单外继续', 'Esc かメニューの外をクリックで再開', 'Esc or click outside to resume'],
@@ -145,6 +147,7 @@ const S = {
   'hud.near': ['附近', '近く', 'Near'],
   'hud.fps': ['帧率', 'FPS', 'FPS'],
   'hud.dest': ['目的地', '目的地', 'Heading to'],
+  'hud.compass': ['北 东北 东 东南 南 西南 西 西北', '北 北東 東 南東 南 南西 西 北西', 'N NE E SE S SW W NW'], // (the compass's eight points, from north clockwise)
   'hud.scale': ['画面', '解像度', 'render'],
   'mode.drive': ['驾驶', 'ドライブ', 'Driving'],
   'mode.fly': ['飞行', '飛行', 'Flying'],
@@ -236,6 +239,10 @@ const S = {
   'w.雷雨': ['雷雨', '雷雨', 'Thunderstorm'],
   // ---- festivals (for src/festival.js)
   'fest.label': ['花火', '花火', 'Fireworks'],
+  'fest.go': ['去看', '見に行く', 'Go watch'],
+  // (去看 when it means a trip to another district, one district at a time: area: the district's short name)
+  'fest.goTo': ['去{area}看', '{area}へ見に行く', 'Watch from {area}'],
+  'fest.arrive': ['已到 {name} 的观赏点', '{name} の観覧スポットへ', 'At the viewing spot: {name}'],
   'fest.sumida': ['隅田川花火大会', '隅田川花火大会', 'Sumida River Fireworks'],
   'fest.soon': ['{name} {time} 开始 · 还有 {min} 分钟', '{name} {time} 開始 · あと {min} 分', '{name} at {time} · in {min} min'],
   'fest.now': ['{name} 进行中', '{name} 開催中', '{name} · on now'],

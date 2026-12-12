@@ -1,20 +1,22 @@
-// The pause menu, as games have it: a short vertical list over the paused city. 继续 (Resume), 设置, 反馈,
-// 切换区域, and 账号 when sign-in is on; the language switch and the credits small at the bottom. The
+// The pause menu, as games have it: a short vertical list over the paused city. 继续 (Resume), 去看花火 (when a
+// fireworks festival is announced), 设置, 反馈, 切换区域, and 账号 when sign-in is on; the language switch and the credits small at the bottom. The
 // nickname, colour and avatar are not here (the start screen and Settings → 账号 have them).
 //
-//   const pm = createPauseMenu({ resume })   resume(): back into the game (main.js start)
+//   const pm = createPauseMenu({ resume, fireworks })   resume(): back into the game (main.js start)
+//     fireworks: { line() the festival's HUD line ('' for none), can() whether it can be gone to now,
+//                  label() the item's words (when they name another district), go() }
 //   pm.show() / pm.hide() / pm.shown
 //
 // Esc or a click outside the list resumes; a click on an item does only what the item says. Up / Down move
 // between the items, Enter or Space picks one. Keys never reach the game while it is shown.
 import './pause-menu.css';
-import { t, tx } from './i18n.js';
+import { t, tx, onLang } from './i18n.js';
 import { langSwitch, attributionLine } from './start-screen.js';
 import { openSettings, settingsOpen } from './settings.js';
 import { openFeedback, feedbackOpen, feedbackAvailable } from './feedback.js';
 import { online, onOnline } from './online.js';
 
-export function createPauseMenu({ resume }) {
+export function createPauseMenu({ resume, fireworks = null }) {
   const overlay = document.getElementById('overlay');
   const box = document.createElement('div');
   box.className = 'pm';
@@ -35,6 +37,27 @@ export function createPauseMenu({ resume }) {
     return b;
   };
   const resumeBtn = item('pause.resume', () => resume(), 'pm-primary');
+  // 去看花火 and the festival's line under it; greyed (only saying when) until it is on or about to be
+  const fwBtn = document.createElement('button');
+  fwBtn.type = 'button';
+  fwBtn.className = 'pm-fw';
+  fwBtn.addEventListener('click', () => fireworks?.can() && fireworks.go());
+  list.append(fwBtn);
+  const fwLine = document.createElement('small');
+  // (drawn again every second while the menu is up, so it lights up when a show comes within reach; it never
+  // takes the focus, and gives it back to 继续 when the focused item goes grey)
+  const drawFireworks = () => {
+    const line = fireworks ? fireworks.line() : '';
+    const label = fireworks?.label?.() || t('pause.fireworks');
+    const focused = document.activeElement === fwBtn;
+    fwBtn.hidden = !line;
+    fwBtn.disabled = !fireworks?.can();
+    if (fwBtn.firstChild?.nodeValue !== label || fwLine.parentNode !== fwBtn) fwBtn.replaceChildren(label, fwLine);
+    if (fwLine.textContent !== line) fwLine.textContent = line;
+    if (focused && (fwBtn.disabled || fwBtn.hidden)) focusAt(resumeBtn);
+  };
+  let fwTimer = 0;
+  onLang(drawFireworks);
   item('pause.settings', () => openSettings());
   const fbBtn = item('pause.feedback', () => openFeedback({ onClose: () => focusAt(fbBtn) }));
   item('pause.district', () => {
@@ -60,9 +83,10 @@ export function createPauseMenu({ resume }) {
     accountBtn.hidden = !(online.server && (online.signin || online.signedIn));
     accountBtn.textContent = accountLabel();
     fbBtn.hidden = !feedbackAvailable();
+    drawFireworks();
   };
   onOnline(drawEntries);
-  const buttons = () => [...list.children].filter((b) => !b.hidden);
+  const buttons = () => [...list.children].filter((b) => !b.hidden && !b.disabled);
   function focusAt(b) {
     if (!box.hidden) (b && !b.hidden ? b : resumeBtn).focus({ preventScroll: true });
   }
@@ -89,8 +113,11 @@ export function createPauseMenu({ resume }) {
       box.hidden = false;
       overlay.classList.add('paused');
       requestAnimationFrame(() => focusAt(resumeBtn));
+      clearInterval(fwTimer);
+      fwTimer = setInterval(drawFireworks, 1000);
     },
     hide() {
+      clearInterval(fwTimer);
       box.hidden = true;
       overlay.classList.remove('paused');
     },

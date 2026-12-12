@@ -22,30 +22,7 @@ html, body {
   padding: 10px 14px;
 }
 
-#brand { top: 14px; left: 14px; display: flex; flex-direction: column; }
-#brand b { font-size: 17px; letter-spacing: 0.04em; }
-#brand span { opacity: 0.78; font-size: 12px; }
 
-#status { top: 14px; right: 14px; min-width: 220px; font-variant-numeric: tabular-nums; }
-#status div { display: flex; justify-content: space-between; gap: 18px; }
-#status i { font-style: normal; opacity: 0.6; }
-#status b { font-weight: 600; text-align: right; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#s-mode { color: #ffd76a; }
-
-#help {
-  left: 14px;
-  bottom: 14px;
-  max-width: min(760px, calc(100vw - 28px));
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  font-size: 12px;
-}
-#help span { white-space: nowrap; opacity: 0.92; }
-/* the short list by default; / opens the whole one */
-#help .more { display: none; }
-#help.open .more { display: inline; }
-#help .toggle { opacity: 0.7; }
 kbd {
   display: inline-block;
   min-width: 18px;
@@ -59,49 +36,9 @@ kbd {
   color: #ffd76a;
 }
 
-#status div[hidden] { display: none; }
 
-/* driving: speed, gear and revs, beside the minimap */
-#drive {
-  right: 222px;
-  bottom: 34px;
-  width: 172px;
-  padding: 10px 14px 9px;
-  font-variant-numeric: tabular-nums;
-}
-#drive[hidden] { display: none; }
-#drive .dial { display: flex; align-items: baseline; gap: 6px; }
-#drive .dial b { font-size: 38px; line-height: 1; font-weight: 600; letter-spacing: -0.01em; min-width: 2.1ch; text-align: right; }
-#drive .dial span { font-size: 12px; opacity: 0.6; }
-#drive .dial em {
-  margin-left: auto;
-  font: 700 15px/22px ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-style: normal;
-  min-width: 24px;
-  text-align: center;
-  border-radius: 6px;
-  color: #1a1f27;
-  background: #ffd76a;
-}
-#drive .rev { height: 3px; margin: 9px 0 7px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
-#drive .rev i { display: block; height: 100%; background: #ffd76a; transform-origin: left; transform: scaleX(0); transition: background 0.2s; }
-#drive .rev i.red { background: #ff7a6a; }
-#drive .meta { display: flex; justify-content: space-between; font-size: 12px; }
-#drive .meta span:last-child { opacity: 0.6; }
-#drive .hint { margin-top: 3px; font-size: 11px; opacity: 0.55; }
-#drive .hint.warn { opacity: 1; color: #ffd76a; }
 .card p .sub { font-size: 12px; opacity: 0.75; }
-#s-dest { color: #ffd76a; }
 
-#minimap {
-  position: absolute;
-  right: 14px;
-  bottom: 34px;
-  width: 190px;
-  height: 190px;
-  border-radius: 50%;
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
-}
 .no-hud #search { display: none; }
 
 #search {
@@ -209,9 +146,6 @@ kbd {
 }
 #prompt.show { opacity: 1; }
 
-#attribution { position: absolute; right: 12px; bottom: 8px; font-size: 11px; opacity: 0.7; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
-#attribution a { color: inherit; pointer-events: auto; }
-#brand #sky-line { opacity: 0.95; font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 2px; }
 
 #overlay {
   position: fixed;
@@ -229,13 +163,134 @@ kbd {
 .card h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; letter-spacing: 0.04em; }
 .card p { margin: 0; font-size: 14px; opacity: 0.85; font-variant-numeric: tabular-nums; }
 
-#brand { max-width: calc(100vw - 280px); }
-/* on narrow windows the key help spans the full width, so the minimap moves up out of its way */
-@media (max-width: 1040px) {
-  #minimap { bottom: 196px; width: 160px; height: 160px; }
-  #drive { right: 14px; bottom: 366px; }
+/* The in-game HUD: no panels. Thin type straight on the picture, held readable by a soft shadow and a faint
+   darkening along the top and bottom edges. Temporary things (the guide, notices, buttons) keep a light pill.
+   Corners: top left the place and Tokyo's time; top centre the compass and where you are heading; top right
+   the fireworks line and who is online (only when there is something to say); bottom left the mode and speed
+   (and the car's gear and revs); bottom right the minimap and height; bottom centre the keys, and under them,
+   on the very bottom edge, the data credits. */
+#hud {
+  --hud-ink: rgba(255, 255, 255, 0.92);
+  --hud-dim: #c3cad4; /* (opaque: a see-through grey would vanish over a white wall) */
+  --hud-gold: #ffd76a;
+  --hud-shadow: 0 0 1px rgba(0, 0, 0, 0.9), 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 4px rgba(0, 0, 0, 0.5), 0 0 12px rgba(0, 0, 0, 0.4);
+  --hud-x: 22px; /* the corners' inset */
+  --hud-bottom: 34px; /* the corners' lowest line: the credits own the strip below */
 }
-@media (max-width: 720px) {
-  #status { min-width: 0; font-size: 12px; }
-  #help { font-size: 11px; }
+/* (only the HUD's own type: the buttons, notices and labels that also live in #hud keep their own look) */
+#brand, #compass, #corner, #speedo, #alt, #keys, #attribution { color: var(--hud-ink); text-shadow: var(--hud-shadow); font-variant-numeric: tabular-nums; }
+/* the faint darkening at the top and bottom edges (at most 15% black), for white type over a bright sky */
+#hud::before, #hud::after { content: ''; position: absolute; left: 0; right: 0; pointer-events: none; }
+#hud::before { top: 0; height: 130px; background: linear-gradient(rgba(0, 0, 0, 0.15), rgba(0, 0, 0, 0.06) 45%, rgba(0, 0, 0, 0)); }
+#hud::after { bottom: 0; height: 120px; background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.06) 55%, rgba(0, 0, 0, 0.15)); }
+.hud-label { font-size: 11px; font-weight: 600; line-height: 1.3; font-style: normal; }
+html:lang(en) .hud-label { text-transform: uppercase; letter-spacing: 0.12em; }
+
+/* ---- top left: the title, the district, Tokyo's time and weather */
+#brand { position: absolute; top: 18px; left: var(--hud-x); display: flex; flex-direction: column; max-width: calc(50vw - 200px); }
+#brand-mark { font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
+#brand-sub { font-size: 17px; font-weight: 600; line-height: 1.35; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#brand-sub:empty { display: none; }
+#brand #sky-line { font-size: 12.5px; color: var(--hud-ink); opacity: 0.9; margin-top: 1px; white-space: nowrap; }
+#brand #counts { font-size: 11px; color: var(--hud-dim); }
+
+/* ---- top centre: the compass, and under it the destination (or, without one, the nearest place) */
+#compass { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); width: 360px; text-align: center; }
+#compass .cp-band {
+  position: relative; height: 26px; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+}
+#compass .cp-strip { position: absolute; left: 0; top: 0; height: 100%; will-change: transform; }
+#compass .cp-t { position: absolute; bottom: 0; width: 1px; height: 4px; margin-left: -0.5px; background: #b9c0ca; box-shadow: 0 0 1px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.5); }
+#compass .cp-mid { height: 7px; background: #d9dee5; }
+#compass .cp-major { height: 9px; width: 1.5px; background: var(--hud-ink); }
+#compass .cp-n { position: absolute; top: 0; transform: translateX(-50%); font-size: 11px; line-height: 14px; white-space: nowrap; }
+#compass .cp-card { font-size: 13px; font-weight: 700; }
+#compass b.cp-n:not(.cp-card) { font-weight: 600; color: var(--hud-ink); opacity: 0.85; }
+#compass .cp-deg { font-size: 9.5px; color: var(--hud-dim); line-height: 15px; }
+/* the reading: a small notch at the middle of the strip, the bearing under it */
+#compass .cp-read { display: block; position: relative; margin-top: 3px; font-size: 13px; font-weight: 600; line-height: 16px; letter-spacing: 0.04em; }
+#compass .cp-read::before { content: ''; position: absolute; left: 50%; top: -5px; width: 0; height: 0; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom: 4px solid var(--hud-ink); filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)); }
+#compass .cp-sub { margin-top: 2px; font-size: 12.5px; line-height: 18px; white-space: nowrap; }
+#compass .cp-sub > div { overflow: hidden; text-overflow: ellipsis; }
+#row-dest[hidden], #row-dest:not([hidden]) ~ #row-near { display: none; }
+#row-dest::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: var(--hud-gold); vertical-align: 1px; box-shadow: 0 0 3px rgba(0, 0, 0, 0.6); }
+#s-dest { font-weight: 600; }
+#row-near { color: var(--hud-dim); }
+
+/* ---- top right: the fireworks line and its 去看 (main.js festRow), who is online (net-hud.js) */
+#corner { position: absolute; top: 18px; right: var(--hud-x); display: flex; flex-direction: column; align-items: flex-end; gap: 10px; max-width: min(380px, calc(50vw - 200px)); text-align: right; }
+#corner > .mp-hud { position: static; }
+#status { position: static; font-size: 12.5px; line-height: 1.45; }
+#status:not(:has(#row-fest:not([hidden]))) { display: none; }
+#row-fest { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+#row-fest[hidden] { display: none; }
+#row-fest i { color: var(--hud-dim); }
+#row-fest b { font-weight: 500; }
+/* its line wraps, but never inside the part after its last 「·」 (main.js festLine): no word left alone on a line */
+#row-fest b span { white-space: nowrap; }
+#row-fest .fest-go { pointer-events: auto; flex: none; padding: 3px 12px; border-radius: 999px; border: 1px solid rgba(255, 215, 106, 0.8); background: rgba(255, 215, 106, 0.14); color: var(--hud-gold); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; text-shadow: none; }
+#row-fest .fest-go:hover, #row-fest .fest-go:focus-visible { background: var(--hud-gold); color: #1a1f27; outline: none; }
+#row-fest .fest-go[hidden] { display: none; }
+
+/* ---- bottom left: the mode, the speed; driving, the gear and revs, the car and the view */
+#speedo { position: absolute; left: var(--hud-x); bottom: var(--hud-bottom); min-width: 150px; }
+#s-mode { display: block; color: var(--hud-gold); }
+#speedo .sp-speed { display: flex; align-items: baseline; gap: 6px; margin-top: 1px; }
+#s-speed { font-size: 38px; line-height: 1; font-weight: 600; letter-spacing: -0.01em; }
+#s-unit { font-size: 12px; color: var(--hud-dim); }
+#d-gear { display: none; margin-left: 10px; font: 700 15px/1 ui-monospace, SFMono-Regular, Menlo, monospace; font-style: normal; color: var(--hud-gold); }
+#speedo.driving #d-gear { display: inline; }
+#drive[hidden] { display: none; }
+#drive .rev { width: 150px; height: 2px; margin: 8px 0 6px; background: rgba(255, 255, 255, 0.22); box-shadow: 0 0 3px rgba(0, 0, 0, 0.5); }
+#drive .rev i { display: block; height: 100%; background: var(--hud-gold); transform-origin: left; transform: scaleX(0); transition: background 0.2s; }
+#drive .rev i.red { background: #ff7a6a; }
+#drive .meta { font-size: 11.5px; color: var(--hud-dim); }
+#drive .meta span:empty { display: none; }
+#drive .meta span + span::before { content: ' · '; }
+#drive .hint { display: none; margin-top: 2px; font-size: 11.5px; }
+#drive .hint.warn { display: block; color: var(--hud-gold); }
+
+/* ---- bottom right: the minimap, its height beside it */
+#minimap { position: absolute; right: var(--hud-x); bottom: var(--hud-bottom); width: 168px; height: 168px; border-radius: 50%; }
+#alt { position: absolute; right: calc(var(--hud-x) + 168px + 14px); bottom: var(--hud-bottom); text-align: right; }
+#alt i { display: block; color: var(--hud-dim); }
+#s-alt { font-size: 22px; line-height: 1.1; font-weight: 600; }
+#s-alt small { font-size: 11px; font-weight: 400; color: var(--hud-dim); margin-left: 3px; }
+
+/* ---- bottom centre: the keys (one line; / opens them all, with the position and frame rate under them) */
+#keys { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); width: max-content; max-width: min(760px, calc(100vw - 540px)); /* (clear of the speed on the left, the height and minimap on the right) */ display: flex; flex-direction: column; align-items: center; }
+#help { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 16px; font-size: 12px; line-height: 20px; }
+#help span { white-space: nowrap; }
+#help .more { display: none; }
+#help.open .more { display: inline; }
+#help .toggle { color: var(--hud-dim); }
+#help kbd {
+  min-width: 17px; padding: 0 4px; margin: 0 1px; border-radius: 3px; background: none; border: 1px solid rgba(255, 255, 255, 0.45);
+  font: 600 10.5px/15px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--hud-ink); box-shadow: 0 0 3px rgba(0, 0, 0, 0.35);
+}
+#hud-debug { display: none; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, 0.18); font-size: 11px; color: var(--hud-dim); white-space: nowrap; }
+/* opened: a light pill behind the long list, the debug line at its foot */
+#keys:has(#help.open) { padding: 10px 16px 9px; border-radius: 12px; background: rgba(12, 18, 28, 0.5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+#help.open + #hud-debug { display: block; }
+/* the mouse hint and the zoom notice (look.js) step up over the opened list */
+#hud:has(#help.open) .look-hint { bottom: 230px; }
+#hud:has(#help.open) .look-toast { bottom: 262px; }
+
+/* ---- the very bottom edge: the data credits, always shown (the data licences ask for them) */
+#attribution { position: absolute; left: 50%; bottom: 7px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2 * var(--hud-x)); text-align: center; font-size: 10.5px; line-height: 14px; color: #d3d8df; }
+#attribution a { color: inherit; pointer-events: auto; }
+
+/* ---- narrower windows: the keys wrap upward between the corners; the minimap shrinks */
+@media (max-width: 1040px) {
+  #minimap { width: 140px; height: 140px; }
+  #alt { right: calc(var(--hud-x) + 140px + 12px); }
+  #keys { max-width: calc(100vw - 480px); }
+}
+/* below this the credits take two lines: everything at the bottom steps up over them */
+@media (max-width: 900px) {
+  #hud { --hud-bottom: 46px; --hud-x: 14px; }
+  #keys { bottom: 42px; }
+  #compass { width: 240px; }
 }

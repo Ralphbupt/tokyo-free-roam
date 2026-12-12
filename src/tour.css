@@ -1,5 +1,5 @@
 /* Tour mode (src/tour.js): a row of big buttons at the bottom; the keyboard-only parts of the HUD go */
-body.tour #help, body.tour #prompt, body.tour #drive, body.tour .look-hint, body.tour #counts { display: none !important; }
+body.tour #help, body.tour #keys, body.tour #prompt, body.tour #drive, body.tour .look-hint, body.tour #counts { display: none !important; }
 .tour-bar {
   position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   display: flex; gap: 6px; padding: 6px; border-radius: 14px; pointer-events: auto; max-width: calc(100vw - 20px);
@@ -21,10 +21,11 @@ body:not(.tour) .tour-hint { display: none; }
 }
 /* a phone in Tour mode: only what helps the ride (the title, Tokyo's time, the language, who is online) */
 @media (max-width: 600px) {
-  body.tour #status, body.tour #minimap, body.tour #brand-sub { display: none !important; }
-  body.tour #brand { max-width: calc(100vw - 28px); padding: 8px 12px; }
-  body.tour .mp-hud { top: auto; bottom: calc(132px + env(safe-area-inset-bottom)); left: 10px; }
-  body.tour #attribution { left: 8px; right: 8px; bottom: 4px; text-align: center; font-size: 9px; line-height: 1.35; }
+  body.tour #status, body.tour #minimap, body.tour #brand-sub, body.tour #compass, body.tour #speedo, body.tour #alt { display: none !important; }
+  body.tour #brand { max-width: calc(100vw - 28px); }
+  body.tour #corner { display: contents; }
+  body.tour #corner > .mp-hud { position: absolute; top: auto; bottom: calc(132px + env(safe-area-inset-bottom)); left: 10px; text-align: left; }
+  body.tour #attribution { left: 8px; right: 8px; bottom: 4px; transform: none; width: auto; max-width: none; text-align: center; font-size: 9px; line-height: 1.35; }
   .tour-bar { bottom: calc(52px + env(safe-area-inset-bottom)); }
   .tour-hint { bottom: calc(112px + env(safe-area-inset-bottom)); }
 }

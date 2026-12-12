@@ -1,9 +1,10 @@
-/* The first-visit guide (src/guide.js): a small card at the top centre, between the title and the status
-   panel; the HUD's .panel look. Only its Skip button takes the mouse. */
+/* The first-visit guide (src/guide.js): a small card at the top centre, under the compass (style.css
+   #compass); a light pill, as the HUD's other passing things. Only its Skip button takes the mouse. */
 #guide {
-  top: 14px; left: 50%; transform: translateX(-50%);
+  top: 104px; left: 50%; transform: translateX(-50%);
+  background: rgba(12, 18, 28, 0.45); border-color: rgba(255, 255, 255, 0.1); border-radius: 999px; text-shadow: none;
   display: flex; align-items: center; gap: 12px;
-  max-width: min(640px, calc(100vw - 560px)); padding: 8px 8px 8px 14px;
+  max-width: min(640px, calc(100vw - 80px)); padding: 6px 6px 6px 16px;
   font-size: 13px; line-height: 1.5;
   transition: opacity 0.3s, border-color 0.3s;
 }
@@ -16,14 +17,14 @@
 #guide .g-text.in { animation: guide-in 0.35s ease both; }
 #guide.ok .g-text::after { content: ' ✓'; color: #ffd76a; font-weight: 600; }
 #guide .g-skip {
-  flex: none; pointer-events: auto; cursor: pointer; padding: 3px 6px 3px 10px; border-radius: 7px;
+  flex: none; pointer-events: auto; cursor: pointer; padding: 3px 8px 3px 11px; border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06); color: inherit;
   font: inherit; font-size: 12px; opacity: 0.8; white-space: nowrap;
 }
 #guide .g-skip:hover { opacity: 1; background: rgba(255, 255, 255, 0.12); }
 #guide .g-skip kbd { color: inherit; opacity: 0.8; font-size: 10px; }
 @keyframes guide-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
-/* a narrow window: no room between the title and the status panel, so just below them, full width */
+/* a narrow window: below the title and the compass, full width */
 @media (max-width: 860px) {
-  #guide { top: 206px; left: 14px; right: 14px; transform: none; max-width: none; }
+  #guide { top: 112px; left: 14px; right: 14px; transform: none; max-width: none; border-radius: 14px; }
 }
