@@ -73,7 +73,7 @@ const SKIN_HEAD = /* glsl */ `
     vGlow = (aGlow + acc.rgb * aAv.w) * head.z;
   }`;
 
-function cityMaterial(tex) {
+export function cityMaterial(tex) {
   const m = flatMaterial();
   m.uniforms.uAvData = { value: tex };
   m.onBeforeCompile = (shader) => {
@@ -300,7 +300,7 @@ export class AvatarSystem {
 }
 const sph = new THREE.Sphere(new THREE.Vector3(), 3);
 const _grow = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _m3 = new THREE.Matrix4(), _m4 = new THREE.Matrix4();
-function writeRows(D, o, m) {
+export function writeRows(D, o, m) {
   const e = m.elements; // column-major
   D[o] = e[0]; D[o + 1] = e[4]; D[o + 2] = e[8]; D[o + 3] = e[12];
   D[o + 4] = e[1]; D[o + 5] = e[5]; D[o + 6] = e[9]; D[o + 7] = e[13];
@@ -377,7 +377,8 @@ export class AvatarRig {
   }
 
   // in: { x, y (feet), z, vx, vy, vz, look (where the player looks, yaw), ground (on the ground),
-  //       ride: Matrix4 of the sword (null on foot), turn (the sword's roll) }
+  //       ride: Matrix4 of the sword (null on foot), turn (the sword's roll), seat: [x, y, z, scale] in the ride's
+  //       frame instead of the sword's standing place }
   update(dt, s) {
     dt = Math.min(dt, 0.1);
     this.t += dt;
@@ -472,7 +473,7 @@ export class AvatarRig {
     const off = s.remote && this.bumpT < 0.7 ? ease(bumpK) * 0.9 : 0; // others' avatars: the hop is drawn here; ours really moves
     this.scale = 1;
     if (s.ride) {
-      const r = RIDE[this.key] || [0, 0.03, -0.45, 1];
+      const r = s.seat || RIDE[this.key] || [0, 0.03, -0.45, 1]; // (s.seat: where it sits instead, e.g. a mecha's cockpit: src/mecha.js)
       this.scale = r[3];
       G.copy(s.ride).multiply(_n.makeTranslation(r[0], r[1], r[2])).multiply(_n.makeScale(r[3], r[3], r[3]));
     } else {

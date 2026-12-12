@@ -29,6 +29,9 @@ import { NetHud } from './net-hud.js';
 import { settings, onSettings } from './settings.js';
 import { session } from './auth.js';
 import { avatarSystem, avatarKey, avatarIndex, avatarInfo, carBump } from './avatars.js';
+import * as mecha from './mecha.js';
+import { mechaSystem, wireAv } from './mecha.js';
+import * as avatarKit from './avatars.js';
 import { t } from './i18n.js';
 import { worldMap } from './world-frame.js';
 import { datasetOf } from './datasets.js';
@@ -41,8 +44,11 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   const remote = new RemotePlayers(scene, hud);
   const ui = new NetHud(hud, remote);
   const me = profile();
-  const sword = new SelfSword(scene, COLOURS[me.colour], avatarKey(me.avatar));
+  const rideNow = () => (settings().game.ride === 'mecha' ? 'mecha' : 'sword'); // the flying mount (settings.js)
+  let ride = rideNow();
+  const sword = new SelfSword(scene, COLOURS[me.colour], avatarKey(me.avatar), ride);
   const avatars = avatarSystem(scene);
+  const mechas = mechaSystem(scene);
   let net = null, started = false, sendT = 0, still = 0, rested = true, lastMode = '', lastSent = null;
   // The room is the district's (one room per district: docs/PROTOCOL.md); what goes over the wire is in that
   // district's metres. Flying into another district switches rooms (mp.setArea): off is where that
@@ -62,26 +68,33 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     cars: [], // remote cars beyond the rigs: drawn as instances with the traffic
     allCars: remote.cars,
     world: null,
-    chaseView: false,
+    chaseView: ride === 'mecha', // (the mecha is meant to be seen: its flyers start in the chase view; X still switches)
     onWorld: () => {},
     onShow: () => {},
     onFireworks: () => {},
     remote,
+    kit: { mecha, avatars: avatarKit, own: () => sword }, // (for tests and stills: the same modules the game uses, our own mount)
     get net() { return net; },
   };
 
   onSettings((s) => {
     remote.showNames = s.game.names;
     remote.nameReach = s.game.nameReach;
+    // another mount: ours at once, and a fresh hello so the others see it too (the hello is where `av` goes)
+    if (rideNow() !== ride) {
+      ride = rideNow();
+      mp.chaseView = ride === 'mecha';
+      window.dispatchEvent(new Event('tokyo:profile'));
+    }
   });
 
   function start() {
     if (started || !url) return;
     started = true;
     const p = profile();
-    sword.setColour(COLOURS[p.colour] || COLOURS[0], avatarKey(p.avatar));
+    sword.setColour(COLOURS[p.colour] || COLOURS[0], avatarKey(p.avatar), ride);
     const world = !new URLSearchParams(location.search).has('districtroom');
-    net = new Net(url, area, { name: p.name, colour: p.colour, av: avatarIndex(avatarKey(p.avatar)), token: session()?.token }, { world });
+    net = new Net(url, area, { name: p.name, colour: p.colour, av: wireAv(avatarIndex(avatarKey(p.avatar)), ride), token: session()?.token }, { world });
     net.onStatus = (status, text) => {
       mp.online = status === 'online';
       ui.status(status, text);
@@ -195,6 +208,7 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     if (player.active) start();
     const p = readPose();
     avatars.begin(camera, env.uNight.value);
+    mechas.begin(camera, env.uNight.value);
     // ourselves as the others see us: riding the sword in the fly chase view, our avatar when walking in
     // third person (main.js draws no human figure for the player); the camera frames the avatar we chose
     const info = avatarInfo(sword.rig.key);
@@ -238,6 +252,7 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       ui.tick(dt, net);
     }
     avatars.end();
+    mechas.end();
   };
 
   // the nearest few remote cars get a full CarRig each; the rest go to the traffic's instanced drawing
@@ -299,7 +314,7 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     }
     if (code === 'KeyX') {
       mp.chaseView = !mp.chaseView;
-      ui.toast(t(mp.chaseView ? 'sword.on' : 'sword.off'));
+      ui.toast(t(ride === 'mecha' ? (mp.chaseView ? 'mecha.on' : 'mecha.off') : mp.chaseView ? 'sword.on' : 'sword.off'));
       return true;
     }
     if (code === 'Tab') {
@@ -313,15 +328,36 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   const back = new THREE.Vector3(), up = new THREE.Vector3();
   // It trails a little (a spring, so speed shows) and banks gently into turns; first person stays level.
   const chasePos = new THREE.Vector3(), want = new THREE.Vector3();
-  let chaseFresh = true, lastYaw = 0, bank = 0;
+  let chaseFresh = true, lastYaw = 0, bank = 0, lensAdded = 0, arm = 0;
+  // the mecha's lens widens a little at speed (a few degrees, eased: a strong widening makes people queasy)
+  const lens = (extra) => {
+    if (!extra && !lensAdded) return; // (never touched: the lens is the settings' or a driving camera's)
+    const fov = settings().graphics.fov + extra;
+    lensAdded = extra;
+    if (Math.abs(camera.fov - fov) < 0.01) return;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  };
   mp.chase = (dt = 1 / 60) => {
     if (!mp.chaseView || player.mode !== 'fly') {
       chaseFresh = true;
+      lens(0);
       return;
     }
     back.set(0, 0, 1).applyQuaternion(camera.quaternion);
     up.set(0, 1, 0).applyQuaternion(camera.quaternion);
-    want.copy(camera.position).addScaledVector(back, 5).addScaledVector(up, 1.1);
+    if (ride === 'mecha') {
+      // a 4.5 m machine: the camera stands further back and higher, so it never fills the picture; it trails
+      // less at speed (the spring stiffens), so the mecha stays readable; the lens a few degrees wider
+      const fast = Math.min(1, Math.max(0, (player.speed - 20) / 120));
+      arm += (fast - arm) * (1 - Math.exp(-dt * 2));
+      const narrow = Math.min(2, Math.max(1, 1 / camera.aspect)) ** 0.7; // (a phone held upright: the picture is narrow, stand back more)
+      want.copy(camera.position).addScaledVector(back, (12.5 - 1.5 * arm) * narrow).addScaledVector(up, (2.6 + 1.3 * arm) * narrow);
+      lens(chaseFresh ? 0 : 7 * arm * arm * (3 - 2 * arm));
+    } else {
+      lens(0);
+      want.copy(camera.position).addScaledVector(back, 5).addScaledVector(up, 1.1);
+    }
     const turn = chaseFresh ? 0 : Math.atan2(Math.sin(player.yaw - lastYaw), Math.cos(player.yaw - lastYaw)) / Math.max(dt, 1e-3);
     lastYaw = player.yaw;
     if (chaseFresh) {
@@ -329,17 +365,18 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       bank = 0;
       chaseFresh = false;
     } else {
-      chasePos.lerp(want, 1 - Math.exp(-dt * 9));
+      chasePos.lerp(want, 1 - Math.exp(-dt * (ride === 'mecha' ? Math.min(40, 9 + 0.15 * player.speed) : 9)));
       bank += (Math.max(-0.2, Math.min(0.2, -turn * 0.06)) - bank) * (1 - Math.exp(-dt * 4));
     }
     camera.position.copy(chasePos);
     camera.rotation.z = bank;
+    if (ride === 'mecha' && arm > 0.01) camera.rotateX(-0.1 * arm); // (and looks down on its back a little at speed)
     camera.updateMatrixWorld();
   };
 
   // a new nickname, colour, avatar or sign-in: our own sword and avatar, and a fresh hello to the room
   window.addEventListener('tokyo:profile', () => {
-    sword.setColour(COLOURS[profile().colour] || COLOURS[0], avatarKey(profile().avatar));
+    sword.setColour(COLOURS[profile().colour] || COLOURS[0], avatarKey(profile().avatar), ride);
     if (net) {
       net.stop();
       net = null;

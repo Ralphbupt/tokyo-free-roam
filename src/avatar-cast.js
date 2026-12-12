@@ -422,3 +422,6 @@ export function buildCast() {
   g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
   return { geometry: g, models };
 }
+
+// (the builder and its pieces, for other code-built models: src/mecha.js)
+export { Builder, M, hex, mix, sstep, sphere, capsule, cone, torus, lathe, cyl, patch, onEllipsoid };

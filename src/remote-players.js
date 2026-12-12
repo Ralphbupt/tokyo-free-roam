@@ -2,7 +2,8 @@
 //  - on foot: the avatar each chose (avatars.js: a shiba, a lucky cat, a daruma, a fox-mask mascot, or the
 //    old paper lantern), with the player's colour as its accent, walking, running and emoting
 //  - flying: a slender glowing sword flying point first (御剑), banking into turns, trailing a ribbon of
-//    light in the player's colour, the avatar riding on it
+//    light in the player's colour, the avatar riding on it; or, for those who picked it, a small mecha
+//    (mecha.js) with the avatar in its open chest
 //  - driving: one of the city's own cars, painted in the player's colour, lights on at night (main.js
 //    draws these with the traffic: see `cars`)
 // Over each one floats the player's nickname (plain text), fading with distance.
@@ -14,6 +15,7 @@
 import * as THREE from 'three';
 import { COLOURS, EMOTES, FLAG_TELEPORT, FLAG_REST, FLAG_BRAKE, FLAG_LIGHTS } from './net-protocol.js';
 import { AvatarRig, avatarSystem, avatarKey, carBump } from './avatars.js';
+import { MechaRig, mechaSystem, rideOf, avatarOf, SEATS } from './mecha.js';
 
 const DELAY = 130;
 const EXTRAPOLATE = 300;
@@ -60,9 +62,12 @@ function makeShared() {
 
 // ---------------------------------------------------------------- one player's avatar
 class Avatar {
-  constructor(root, colour, key) {
+  constructor(root, colour, key, ride = 'sword') {
     const S = shared, c = new THREE.Color(colour);
     this.colour = c;
+    this.root = root;
+    this.ride = ride; // 'sword' | 'mecha' (made when first needed)
+    this.mecha = null;
     this.group = new THREE.Group();
     root.add(this.group);
     // the character (avatars.js draws every one of them in one call)
@@ -97,6 +102,7 @@ class Avatar {
   // p: { mode, x, y, z, yaw, pitch, vx, vy, vz }; y is the eye (fly) or the feet (walk)
   // more: { ground (on the ground, if known), remote (others' avatars: a car's bump is drawn as a hop) }
   draw(p, dt, time, night, more = null) {
+    if (this.ride === 'mecha' || this.mecha?.visible) return this.drawMecha(p, dt, night, more);
     const flying = p.mode === 'fly', walking = p.mode === 'walk';
     this.group.visible = flying;
     this.sword.visible = flying;
@@ -136,6 +142,46 @@ class Avatar {
     this.sys.draw(this.rig);
   }
 
+  // the mecha instead of the sword: it carries the avatar in its chest while flying, and folds away round it
+  // after landing (on foot the avatar walks as usual meanwhile)
+  drawMecha(p, dt, night, more) {
+    const flying = p.mode === 'fly' && this.ride === 'mecha', walking = p.mode === 'walk';
+    this.group.visible = this.sword.visible = this.trail.visible = false;
+    this.trailPts.length = 0;
+    if (!this.mecha) {
+      this.mecha = new MechaRig(this.colour);
+      this.mechaSys = mechaSystem(this.root.parent || this.root);
+      this.root.add(this.mecha.trail);
+    }
+    const m = this.mecha, s = this.input || (this.input = {});
+    s.x = p.x; s.y = p.y; s.z = p.z; s.vx = p.vx; s.vy = p.vy; s.vz = p.vz; s.look = p.yaw;
+    s.ground = more?.ground ?? Math.abs(p.vy) < 0.6;
+    s.remote = more?.remote ?? true;
+    s.ride = null;
+    s.seat = null;
+    s.turn = 0;
+    const mi = this.mechaIn || (this.mechaIn = {});
+    mi.flying = flying; mi.x = p.x; mi.y = p.y; mi.z = p.z; mi.vx = p.vx; mi.vy = p.vy; mi.vz = p.vz; mi.yaw = p.yaw;
+    if (flying) {
+      m.update(dt, mi);
+      s.ride = m.seatMatrix;
+      s.seat = SEATS[this.rig.key] || SEATS.shiba;
+      this.rig.update(dt, s);
+      this.sys.draw(this.rig);
+      this.mechaSys.draw(m);
+      return;
+    }
+    if (walking) {
+      this.rig.update(dt, s);
+      this.sys.draw(this.rig);
+    } else this.rig.visible = false;
+    // folding away round where the avatar stands
+    mi.heading = this.rig.h ?? p.yaw;
+    mi.vx = mi.vy = mi.vz = 0;
+    m.update(dt, mi);
+    if (m.visible) this.mechaSys.draw(m);
+  }
+
   updateTrail(speed, glow) {
     // the trail starts at the pommel and is laid down as the sword moves
     const g = this.group;
@@ -169,6 +215,7 @@ class Avatar {
   dispose(root) {
     root.remove(this.group, this.trail);
     this.trail.geometry.dispose();
+    this.mecha?.dispose();
   }
 }
 
@@ -203,13 +250,14 @@ export class RemotePlayers {
       label.append(emote, dot, text);
       this.labels.append(label);
       const c = new THREE.Color(hex);
-      p = { id, samples: [], view: null, avatar: new Avatar(this.root, hex, avatarKey(av)), label, text, emote, emoteUntil: 0, hex,
+      p = { id, samples: [], view: null, avatar: new Avatar(this.root, hex, avatarKey(avatarOf(av)), rideOf(av)), label, text, emote, emoteUntil: 0, hex,
         car: { x: 0, y: 0, z: 0, h: 0, pitch: 0, type: 'sedan', tint: [c.r, c.g, c.b], dark: false, len: 4.6, half: 2.3, speed: 0, remote: true } };
       this.players.set(id, p);
     }
     p.name = name;
     p.vf = !!vf;
-    if (p.avatar.rig.key !== avatarKey(av)) p.avatar.rig.setLook(avatarKey(av), p.hex);
+    if (p.avatar.rig.key !== avatarKey(avatarOf(av))) p.avatar.rig.setLook(avatarKey(avatarOf(av)), p.hex);
+    p.avatar.ride = rideOf(av); // (av = the avatar + 8 for the mecha: docs/PROTOCOL.md)
     p.text.textContent = name; // plain text only: names are never parsed as HTML
     return p;
   }
@@ -259,6 +307,7 @@ export class RemotePlayers {
       p.view = view;
       if (!view) {
         p.avatar.group.visible = p.avatar.trail.visible = false;
+        if (p.avatar.mecha) p.avatar.mecha.trail.visible = false;
         p.label.style.opacity = 0;
         continue;
       }
@@ -288,7 +337,7 @@ export class RemotePlayers {
       p.avatar.draw(view, dt, this.time + p.id, night);
       // the name, over the head / the car / the sword
       const tall = p.avatar.rig.model.height * (p.avatar.rig.drawScale || 1);
-      const lift = view.mode === 'drive' ? 2.1 : view.mode === 'walk' ? tall + 0.45 : Math.max(0.4, tall - 0.6);
+      const lift = view.mode === 'drive' ? 2.1 : view.mode === 'walk' ? tall + 0.45 : p.avatar.ride === 'mecha' ? 2.4 : Math.max(0.4, tall - 0.6);
       this.v.set(view.x, view.y + lift, view.z);
       const d = camera.position.distanceTo(this.v);
       const reach = view.mode === 'fly' ? this.nameReach * 2 : this.nameReach;
@@ -337,20 +386,26 @@ export class RemotePlayers {
 
 // The local player's own sword (for the chase view while flying): the same avatar, drawn from our pose.
 export class SelfSword {
-  constructor(scene, colour, key) {
+  constructor(scene, colour, key, ride = 'sword') {
     shared ||= makeShared();
     this.root = new THREE.Group();
     scene.add(this.root);
-    this.avatar = new Avatar(this.root, colour, key);
+    this.avatar = new Avatar(this.root, colour, key, ride);
     this.time = 0;
     this.hide();
   }
-  setColour(colour, key = this.avatar.rig.key) {
+  setColour(colour, key = this.avatar.rig.key, ride = this.avatar.ride) {
     const parent = this.root, rig = this.avatar.rig;
     this.avatar.dispose(parent);
-    this.avatar = new Avatar(parent, colour, key);
+    this.avatar = new Avatar(parent, colour, key, ride);
     if (rig.key === this.avatar.rig.key) this.avatar.rig = rig; // keep its pose
     this.avatar.rig.setLook(key, colour);
+  }
+  get ride() {
+    return this.avatar.ride;
+  }
+  get mecha() {
+    return this.avatar.mecha;
   }
   get rig() {
     return this.avatar.rig;
@@ -359,6 +414,13 @@ export class SelfSword {
     this.avatar.group.visible = this.avatar.trail.visible = false;
     this.avatar.rig.visible = false;
     this.avatar.trailPts.length = 0;
+    const m = this.avatar.mecha;
+    if (m) {
+      // (the first-person view: nothing of ours is drawn, and the mecha starts folded next time)
+      m.deploy = 0;
+      m.visible = m.trail.visible = false;
+      m.flying = false;
+    }
   }
   // more: { ground } (ours: the player's own physics knows)
   draw(pose, dt, night, more) {

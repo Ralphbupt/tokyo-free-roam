@@ -8,6 +8,7 @@
 import './start-screen.css';
 import { COLOURS, NAME_MAX } from './net-protocol.js';
 import { avatarPicker } from './avatars.js';
+import { ridePicker } from './mecha.js';
 import { t, tx, lang, LANGS, LANG_NAMES, onLang, requestLang, retext } from './i18n.js';
 import { online, onOnline, onlineMode } from './online.js';
 import { openFeedback, feedbackAvailable } from './feedback.js';
@@ -87,6 +88,10 @@ function linkButton(cls, key, fn) {
   b.addEventListener('click', fn);
   return b;
 }
+// the mount chosen in the settings (read straight from storage: settings.js imports this module)
+function savedRide() {
+  try { return JSON.parse(localStorage.getItem('tokyo-roam.settings') || 'null')?.game?.ride === 'mecha' ? 'mecha' : 'sword'; } catch { return 'sword'; }
+}
 // a change to the nickname, colour or avatar applies at once: multiplayer.js re-introduces us to the room
 const announce = () => window.dispatchEvent(new Event('tokyo:profile'));
 
@@ -140,7 +145,17 @@ function profileRow() {
   );
   linkRows.add(links);
   const avatars = avatarPicker(p.avatar, (avatar) => { saveProfile({ ...profile(), avatar }); announce(); }, lang(), COLOURS[p.colour]);
-  row.append(label, input, dots, avatars, links);
+  // the flying mount (kept in the settings: settings.js listens for tokyo:ride)
+  const rideLabel = document.createElement('span');
+  rideLabel.style.cssText = 'opacity:.75;font-size:12px;margin:0 4px 0 6px;align-self:center';
+  tx(rideLabel, () => t('ride.label'));
+  const rides = ridePicker(savedRide(), (ride) => window.dispatchEvent(new CustomEvent('tokyo:ride', { detail: ride })), (r) => t(`ride.${r}`));
+  onLang(() => rides.relabel());
+  const rideBox = document.createElement('span');
+  rideBox.className = 'ss-ride';
+  rideBox.style.cssText = 'display:inline-flex;align-items:center';
+  rideBox.append(rideLabel, rides);
+  row.append(label, input, dots, avatars, rideBox, links);
   drawLinks();
   // typing a name must not start the game (a click on the overlay does)
   for (const ev of ['click', 'mousedown', 'keydown']) row.addEventListener(ev, (e) => e.stopPropagation());

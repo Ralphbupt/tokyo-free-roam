@@ -184,6 +184,13 @@ const S = {
   'world.edge': ['街道到此为止。按 V 起飞，可以飞到别的街区', '道はここまでです。V で飛び立てば別の街区へ行けます', 'The streets end here. Press V to fly on to another district'],
   'sword.on': ['御剑视角：开（飞行时）', '御剣ビュー：オン（飛行中）', 'Sword view: on (while flying)'],
   'sword.off': ['御剑视角：关', '御剣ビュー：オフ', 'Sword view: off'],
+  'mecha.on': ['机甲视角：开（飞行时）', 'メカビュー：オン（飛行中）', 'Mecha view: on (while flying)'],
+  'mecha.off': ['机甲视角：关', 'メカビュー：オフ', 'Mecha view: off'],
+  // ---- the flying mount (mecha.js): the start card and Settings → 账号
+  'ride.label': ['飞行座驾', '飛行の乗り物', 'Flying mount'],
+  'ride.hint': ['飞行时你站在剑上，还是坐进机甲的胸口。别人也看得到。', '飛ぶときは剣に乗るか、メカの胸に乗り込むか。ほかの人にも見えます。', 'Ride the sword when flying, or sit in the chest of a small mecha. Others see it too.'],
+  'ride.sword': ['剑', '剣', 'Sword'],
+  'ride.mecha': ['机甲', 'メカ', 'Mecha'],
   // ---- search and navigation
   'search.ph': ['搜索地点…', '場所を検索…', 'Search for a place…'],
   'search.ph.ex': ['搜索地点：{ex}…', '場所を検索：{ex}…', 'Search: {ex}…'],

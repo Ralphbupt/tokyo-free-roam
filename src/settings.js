@@ -24,6 +24,7 @@ import { profile, saveProfile, tidyName, device } from './start-screen.js';
 import { openFeedback, feedbackOpen, feedbackAvailable } from './feedback.js';
 import { gpuClass } from './perf.js';
 import { avatarPicker, AVATAR_STRINGS } from './avatars.js';
+import { ridePicker } from './mecha.js';
 import { lang as i18nLang, setLang, setLangHandler, urlLang, onLang, t as T } from './i18n.js';
 
 const VERSION = 7; // 2: separate horizontal / vertical sensitivity, camera options (look.js); 3: the language is chosen from the browser; 4: 60 frames a second unless asked otherwise; 5: building and place names start hidden; 6: flying follows where you look; 7: Apple chips and laptop graphics start at 中
@@ -154,7 +155,7 @@ function defaults() {
     // at most 30 frames a second and the render scale a step lower (apply, skipFrame below)
     graphics: { preset, ...GRAPHICS[preset], fov: 70, fpsCap: 60, showFps: true, presetChosen: false, powerSave: false },
     audio: { master: 1, muteUnfocused: true },
-    game: { units: 'kmh', sharedTime: true, names: true, labels: false, transit: 'map', festival: true, nameReach: 600, hud: true, shake: 1, timeMode: 'real', timeSpeed: 1, weather: 'real', clock: true }, // shake: camera shake on impacts, 0..1; timeMode…clock: the sky (sky.js, via main.js)
+    game: { ride: 'sword', units: 'kmh', sharedTime: true, names: true, labels: false, transit: 'map', festival: true, nameReach: 600, hud: true, shake: 1, timeMode: 'real', timeSpeed: 1, weather: 'real', clock: true }, // ride: the flying mount, 'sword' | 'mecha' (mecha.js); shake: camera shake on impacts, 0..1; timeMode…clock: the sky (sky.js, via main.js)
   };
 }
 // stored settings over the defaults, one level deep, so options added later get their default values
@@ -207,6 +208,8 @@ function changed(fromServer = false) {
 export function setSync(fn) { syncSettings = fn; }
 // change one setting from outside the menu (the big map's checkbox: nav.js), as the menu would
 export function setSetting(path, value) { set(path, value); }
+// the start card's mount buttons (start-screen.js cannot import this module: it is imported by it)
+if (typeof window !== 'undefined') window.addEventListener('tokyo:ride', (e) => { if (e.detail === 'sword' || e.detail === 'mecha') set('game.ride', e.detail); });
 export function replaceSettings(saved) {
   current = merge(defaults(), saved);
   changed(true);
@@ -744,6 +747,7 @@ function drawAccount(body) {
   row(body, L('颜色', 'カラー', 'Colour'), L('你的提灯、剑光和车漆的颜色。', '提灯・剣の光・車の色。', 'Your lantern, sword trail and car paint.'), dots);
   const av = AVATAR_STRINGS[current.lang] || AVATAR_STRINGS.zh;
   row(body, av.avatar, av.avatarHint, avatarPicker(p.avatar, (key) => { saveProfile({ ...profile(), avatar: key }); window.dispatchEvent(new CustomEvent('tokyo:avatar', { detail: key })); }, current.lang, COLOURS[p.colour]));
+  row(body, T('ride.label'), T('ride.hint'), ridePicker(current.game.ride, (r) => set('game.ride', r), (r) => T(`ride.${r}`)));
   if (account) account(body, row, L);
 }
 // (the pause menu itself is src/pause-menu.js)
