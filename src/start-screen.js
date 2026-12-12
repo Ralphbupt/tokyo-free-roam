@@ -90,7 +90,8 @@ function linkButton(cls, key, fn) {
 }
 // the mount chosen in the settings (read straight from storage: settings.js imports this module)
 function savedRide() {
-  try { return JSON.parse(localStorage.getItem('tokyo-roam.settings') || 'null')?.game?.ride === 'mecha' ? 'mecha' : 'sword'; } catch { return 'sword'; }
+  // (as settings.js reads it: the mecha unless the player picked the sword themselves)
+  try { const g = JSON.parse(localStorage.getItem('tokyo-roam.settings') || 'null')?.game; return g?.rideChosen && g.ride === 'sword' ? 'sword' : 'mecha'; } catch { return 'mecha'; }
 }
 // a change to the nickname, colour or avatar applies at once: multiplayer.js re-introduces us to the room
 const announce = () => window.dispatchEvent(new Event('tokyo:profile'));

@@ -44,7 +44,7 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   const remote = new RemotePlayers(scene, hud);
   const ui = new NetHud(hud, remote);
   const me = profile();
-  const rideNow = () => (settings().game.ride === 'mecha' ? 'mecha' : 'sword'); // the flying mount (settings.js)
+  const rideNow = () => (settings().game.ride === 'sword' ? 'sword' : 'mecha'); // the flying mount (settings.js; the mecha by default)
   let ride = rideNow();
   const sword = new SelfSword(scene, COLOURS[me.colour], avatarKey(me.avatar), ride);
   const avatars = avatarSystem(scene);
@@ -69,6 +69,7 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     allCars: remote.cars,
     world: null,
     chaseView: ride === 'mecha', // (the mecha is meant to be seen: its flyers start in the chase view; X still switches)
+    selfInShots: false, // (true: a shot's camera shows our flying mount too: stills of the mecha itself)
     onWorld: () => {},
     onShow: () => {},
     onFireworks: () => {},
@@ -204,7 +205,8 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   const moved = (a, b) => !b || a.mode !== b.mode || Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) > 0.03 || Math.abs(a.yaw - b.yaw) > 0.01 || Math.abs(a.pitch - b.pitch) > 0.02;
 
   // cars: the traffic and loose cars near us (main.js), so avatars on foot can hop out of their way
-  mp.update = (dt, cars = null) => {
+  // directed: a shot's camera (stills, recordings, the director): our flying mount is not in the picture
+  mp.update = (dt, cars = null, directed = false) => {
     if (player.active) start();
     const p = readPose();
     avatars.begin(camera, env.uNight.value);
@@ -226,7 +228,7 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       }
     }
     remote.traffic = cars;
-    if ((mp.chaseView && player.mode === 'fly') || (player.mode === 'walk' && player.thirdPerson && (player.arm ?? 1) * player.armLen > 0.9)) sword.draw(p, dt, env.uNight.value, { ground: player.onGround }); // (not when the arm is squeezed to the head)
+    if ((mp.chaseView && player.mode === 'fly' && (!directed || mp.selfInShots)) || (player.mode === 'walk' && player.thirdPerson && (player.arm ?? 1) * player.armLen > 0.9)) sword.draw(p, dt, env.uNight.value, { ground: player.onGround }); // (not when the arm is squeezed to the head)
     else sword.hide();
     if (net) {
       sendT += dt;

@@ -87,6 +87,7 @@ try {
   for (const view of views) {
     await run(`(() => { const g = window.__game, p = g.player; if (g.nav.searching) g.nav.closeSearch(null);
       p.mode = 'fly'; p.pos.set(${view.pos.join(',')}); p.vel?.set?.(0, 0, 0);
+      if (g.mp) g.mp.chaseView = false; // (the view's own camera: not behind a mount of ours, the mecha by default)
       p.yaw = ${((view.yaw || 0) * Math.PI) / 180}; p.pitch = ${((view.pitch || 0) * Math.PI) / 180}; return true; })()`);
     await sleep(2500);
     if (view.search != null) {

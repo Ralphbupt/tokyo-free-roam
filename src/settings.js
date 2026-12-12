@@ -71,7 +71,7 @@ const ACTIONS = [
   { g: 'gMove', code: 'Space', def: ['Space', ''], label: ['上升 · 步行时跳 · 开车时手刹', '上昇・ジャンプ・サイドブレーキ', 'Up · Jump · Handbrake'] },
   { g: 'gFly', code: 'KeyQ', def: ['KeyQ', ''], label: ['下降 · 开车时按住向后看', '下降・後方確認（運転中）', 'Down · Hold to look behind (driving)'] },
   { g: 'gFly', code: 'KeyV', def: ['KeyV', ''], label: ['飞行 / 落地步行', '飛行／徒歩', 'Fly / Walk'] },
-  { g: 'gFly', code: 'KeyX', def: ['KeyX', ''], label: ['御剑视角（飞行时第三人称）', '御剣ビュー（飛行時三人称）', 'Sword chase view (flying)'] },
+  { g: 'gFly', code: 'KeyX', def: ['KeyX', ''], label: ['飞行时第三人称（剑或机甲）', '飛行時の三人称（剣またはメカ）', 'Chase view while flying (sword or mecha)'] },
   { g: 'gWalk', code: 'KeyE', def: ['KeyE', ''], label: ['上车 / 下车 · 飞行时上升', '乗車・降車・上昇', 'Enter / exit car · Up (flying)'], short: 1 },
   { g: 'gWalk', code: 'KeyC', def: ['KeyC', ''], label: ['视角：步行切人称 · 开车切追车/车头/保险杠/环绕 · 飞行时下降', '視点切替・下降（飛行）', 'View: walking 1st/3rd person · driving chase/hood/bumper/orbit · Down (flying)'] },
   { g: 'gWalk', code: 'KeyN', def: ['KeyN', ''], label: ['叫一辆车，直接开', '車を呼ぶ', 'Call a car'], short: 1 },
@@ -155,7 +155,7 @@ function defaults() {
     // at most 30 frames a second and the render scale a step lower (apply, skipFrame below)
     graphics: { preset, ...GRAPHICS[preset], fov: 70, fpsCap: 60, showFps: true, presetChosen: false, powerSave: false },
     audio: { master: 1, muteUnfocused: true },
-    game: { ride: 'sword', units: 'kmh', sharedTime: true, names: true, labels: false, transit: 'map', festival: true, nameReach: 600, hud: true, shake: 1, timeMode: 'real', timeSpeed: 1, weather: 'real', clock: true }, // ride: the flying mount, 'sword' | 'mecha' (mecha.js); shake: camera shake on impacts, 0..1; timeMode…clock: the sky (sky.js, via main.js)
+    game: { ride: 'mecha', rideChosen: false, units: 'kmh', sharedTime: true, names: true, labels: false, transit: 'map', festival: true, nameReach: 600, hud: true, shake: 1, timeMode: 'real', timeSpeed: 1, weather: 'real', clock: true }, // ride: the flying mount, 'sword' | 'mecha' (mecha.js), the mecha unless the player picked one (rideChosen); shake: camera shake on impacts, 0..1; timeMode…clock: the sky (sky.js, via main.js)
   };
 }
 // stored settings over the defaults, one level deep, so options added later get their default values
@@ -181,6 +181,9 @@ function merge(base, saved) {
   // still on that first 高, they move to the device's start now. (Version 6 did not record whether the
   // player had picked 高 themselves; presetChosen does from now on.)
   if ((saved.v || 1) < 7 && out.graphics.preset === 'high' && base.graphics.preset !== 'high' && gpuClass.wasHigh) out.graphics = { ...out.graphics, preset: base.graphics.preset, ...GRAPHICS[base.graphics.preset] };
+  // the mount is the player's own pick or the default: a save from before the mecha became the default (or
+  // from before there was a choice) holds 'sword' without rideChosen, which nobody picked: the default
+  if (!out.game.rideChosen) out.game.ride = base.game.ride;
   out.v = VERSION;
   return out;
 }
@@ -209,7 +212,13 @@ export function setSync(fn) { syncSettings = fn; }
 // change one setting from outside the menu (the big map's checkbox: nav.js), as the menu would
 export function setSetting(path, value) { set(path, value); }
 // the start card's mount buttons (start-screen.js cannot import this module: it is imported by it)
-if (typeof window !== 'undefined') window.addEventListener('tokyo:ride', (e) => { if (e.detail === 'sword' || e.detail === 'mecha') set('game.ride', e.detail); });
+if (typeof window !== 'undefined') window.addEventListener('tokyo:ride', (e) => pickRide(e.detail));
+// the player picks a mount (either picker): from then on it is theirs, whatever the default
+function pickRide(r) {
+  if (r !== 'sword' && r !== 'mecha') return;
+  current.game = { ...current.game, ride: r, rideChosen: true };
+  changed();
+}
 export function replaceSettings(saved) {
   current = merge(defaults(), saved);
   changed(true);
@@ -418,7 +427,7 @@ function build() {
     if (tab === 'controls') current.controls = d.controls;
     else if (tab === 'graphics') current.graphics = d.graphics;
     else if (tab === 'audio') current.audio = d.audio;
-    else if (tab === 'game') current.game = d.game;
+    else if (tab === 'game') current.game = { ...d.game, ride: current.game.ride, rideChosen: current.game.rideChosen }; // (the mount is on the account tab)
     else if (tab === 'language') current.lang = d.lang;
     changed();
     draw();
@@ -747,7 +756,7 @@ function drawAccount(body) {
   row(body, L('颜色', 'カラー', 'Colour'), L('你的提灯、剑光和车漆的颜色。', '提灯・剣の光・車の色。', 'Your lantern, sword trail and car paint.'), dots);
   const av = AVATAR_STRINGS[current.lang] || AVATAR_STRINGS.zh;
   row(body, av.avatar, av.avatarHint, avatarPicker(p.avatar, (key) => { saveProfile({ ...profile(), avatar: key }); window.dispatchEvent(new CustomEvent('tokyo:avatar', { detail: key })); }, current.lang, COLOURS[p.colour]));
-  row(body, T('ride.label'), T('ride.hint'), ridePicker(current.game.ride, (r) => set('game.ride', r), (r) => T(`ride.${r}`)));
+  row(body, T('ride.label'), T('ride.hint'), ridePicker(current.game.ride, pickRide, (r) => T(`ride.${r}`)));
   if (account) account(body, row, L);
 }
 // (the pause menu itself is src/pause-menu.js)

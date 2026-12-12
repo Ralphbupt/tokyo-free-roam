@@ -32,9 +32,9 @@ export const AVATAR_NAMES = {
   lantern: { zh: '提灯', ja: '提灯', en: 'Lantern' },
 };
 export const AVATAR_STRINGS = {
-  zh: { avatar: '形象', avatarHint: '别人看到的你（步行和御剑时）。' },
-  ja: { avatar: 'アバター', avatarHint: 'ほかの人から見えるあなたの姿（歩くとき・剣に乗るとき）。' },
-  en: { avatar: 'Avatar', avatarHint: 'How others see you on foot and riding the sword.' },
+  zh: { avatar: '形象', avatarHint: '别人看到的你（步行和飞行时）。' },
+  ja: { avatar: 'アバター', avatarHint: 'ほかの人から見えるあなたの姿（歩くとき・飛ぶとき）。' },
+  en: { avatar: 'Avatar', avatarHint: 'How others see you on foot and when flying.' },
 };
 // the wire carries the avatar as an index into PICKABLE (docs/PROTOCOL.md `av`); unknown -> the default
 export const avatarIndex = (key) => Math.max(0, PICKABLE.indexOf(key));

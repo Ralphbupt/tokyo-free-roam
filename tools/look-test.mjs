@@ -63,6 +63,9 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false });
   await load('shibuya');
   await P(`document.querySelector('#overlay').classList.add('hidden'); p.active = true; return 1;`);
+  // the fly items below are first person (the lens at the settings' fov): the mecha, the default mount,
+  // starts in the chase view, whose lens widens with speed
+  await P(`if (g.mp) g.mp.chaseView = false; return 1;`);
   await setSettings({ sensX: 1, sensY: 1, invertY: false, smooth: 0, fovScale: true });
 
   // 1. mouse counts -> radians, fly mode (first person, fov 70: lens factor 1)

@@ -888,7 +888,7 @@ function tick(dt, pose, fine = false) {
     if (player.visibleFigure && !mp) crowd.push(player.visibleFigure); // (with multiplayer.js the player walks as their avatar, like everyone: avatars.js)
     for (const p of peds.people) crowd.push(p);
     people.draw(crowd, dt, camera.position);
-    if (mp && !fine) mp.update(dt, loose.length ? allTraffic.concat(loose) : allTraffic); // (cars: avatars on foot hop out of their way)
+    if (mp && !fine) mp.update(dt, loose.length ? allTraffic.concat(loose) : allTraffic, !!pose); // (cars: avatars on foot hop out of their way; pose: a shot's camera, which shows no mount of ours)
     if (!fine && !pose) streamWorld(dt); // districts in and out as the player flies (below)
     if (!fine) {
       fader?.update(dt); // what streams in dissolves in (fade.js)
