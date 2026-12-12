@@ -24,6 +24,7 @@
 //   kamuro  冠菊 / 柳 (willow: true): few, heavy gold stars with very long glittering tails that hang and droop
 //   ring    型物: a ring of stars facing the audience (with a small centre)
 //   senrin  千輪: a shell of many small bursts that crackle open a moment after the main burst
+//   doodle  a player's own drawing (doodle.js): its points on a disc facing the audience, no centre
 // Every shell has its rising trail, a white-gold flash at the burst, a few puffs of smoke (lit by later
 // bursts in the game) and a light that briefly lights the city, the smoke and the water (fireworkLights()).
 
@@ -308,6 +309,42 @@ function addShell(b, sh, rnd, eye) {
     }
     addSphere(b, 'botan', { B, t0: tb, R: R * 0.22, n: 30, col0: pick(2, 'champagne'), rnd });
     light(pick(0, 'gold'), 1);
+  } else if (type === 'doodle') {
+    // a player's drawing (doodle.js designStars: points on a unit disc, each with a colour and a kind of star)
+    // on an upright disc facing `eye` (or south), leaned back a little like the ring. The shape keeps its
+    // proportions all through the burst: every star has the same c·v0 (its drag inversely proportional to its
+    // distance out, its speed proportional), so each is at (its point) × (one function of time); all are lit
+    // together and fall at one speed, so the drawing sinks as a whole.
+    const face = sh.face || (eye ? [eye[0] - B[0], eye[2] - B[2]] : [0, 1]);
+    const fl = Math.hypot(face[0], face[1]) || 1;
+    const nx = face[0] / fl, nz = face[1] / fl; // the disc's axis, horizontal, towards the audience
+    const tilt = ((sh.tilt ?? 15) * Math.PI) / 180;
+    const rx = nz, rz = -nx; // the audience's right
+    const wy = Math.cos(tilt), wx = -nx * Math.sin(tilt), wz = -nz * Math.sin(tilt); // up, leaned back
+    const ref = SHELL.botan, v0 = speedFor(R, ref.c, ref.reach); // one star at the disc's rim: v0, drag ref.c
+    const list = (Array.isArray(sh.stars) ? sh.stars : []).filter((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y));
+    const kindOf = (p) => (p.kind === 'kiku' || p.kind === 'kamuro' ? p.kind : 'botan');
+    let vt = 0;
+    for (const p of list) vt += SHELL[kindOf(p)].vt;
+    vt = list.length ? vt / list.length : ref.vt; // one fall speed for all (the stars' average)
+    const norm = Math.min(1.3, Math.sqrt(300 / Math.max(1, list.length))), lod = b.lod;
+    life = 0;
+    for (const p of list) {
+      const kind = kindOf(p), k = SHELL[kind], r = Math.hypot(p.x, p.y);
+      const segments = lod < 1 ? Math.max(Math.min(2, k.segments), Math.round(k.segments * Math.sqrt(lod))) : k.segments;
+      const cName = typeof p.colour === 'string' || Array.isArray(p.colour) ? p.colour : 'gold';
+      const v = [(rx * p.x + wx * p.y) * v0, wy * p.y * v0, (rz * p.x + wz * p.y) * v0];
+      b.star({
+        o: B, t0: tb, v, c: r > 1e-6 ? ref.c / r : ref.c, vt, life: k.life[0] + (k.life[1] - k.life[0]) * rnd(), size: k.size,
+        col0: colour(cName), i0: k.i0 * norm * strength(cName) * b.bright,
+        col1: kind === 'kamuro' ? COLOURS.ember : null, change: kind === 'kamuro' ? -1 : 2,
+        tail: k.tailI < 0 ? [0, 0, 0] : COLOURS.gold, tailI: k.tailI * b.bright, streak: k.streak, spark: k.spark,
+        flicker: k.flicker * rnd(), fall: k.fall, kick: k.kick, segments, sparks: Math.round(k.sparks * lod),
+      });
+      light(cName, 1);
+      life = Math.max(life, kind === 'kamuro' ? 4.8 : kind === 'kiku' ? 2.6 : 2.2);
+    }
+    if (!list.length) life = 2.2;
   } else if (type === 'senrin') {
     // carriers fly out, then each bursts into a small crackling peony, all within half a second or so
     const m = sh.carriers ?? 16, c = 0.02, reach = 0.9, out = [0, 0, 0];
@@ -360,7 +397,8 @@ function addShell(b, sh, rnd, eye) {
 //   shells: [{ type, at: [x, z] or [x, y, z] (the mortar), h (burst height above it, m), size (radius, m),
 //              colours: [...] (names in COLOURS or [r, g, b]; meaning depends on the type, see addShell),
 //              burst: seconds (when it bursts, from the show's start) or t: seconds (when it is launched),
-//              and per type: cores (shin), petal (shin), carriers/subSize (senrin), face/tilt (ring) }, ...]
+//              and per type: cores (shin), petal (shin), carriers/subSize (senrin), face/tilt (ring, doodle),
+//              stars (doodle: [{ x, y, colour, kind }] from doodle.js designStars) }, ...]
 //   seed: any integer; wind: [x, z] m/s; eye: [x, y, z] the audience (rings face it)
 // Returns { data: Float32Array (STAR_STRIDE a star), parts: Uint16Array (segments, sparks a star), count,
 // lights: Float32Array (9 a burst), shells, end: when the last light is out (show seconds) }.

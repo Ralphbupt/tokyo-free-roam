@@ -1,3 +1,5 @@
+import { fireworkBank, playFirework } from './firework-sound.js';
+
 const MASTER_LEVEL = 0.5;
 const GEAR_SPEEDS = [0, 8, 16, 25, 35, 47, 64]; // m/s
 const BURST_NOTES = [293.66, 440, 659.25, 739.99]; // D, A, E, F#
@@ -48,7 +50,8 @@ function makeNoise(context) {
   return buffer;
 }
 
-function makeGraph(context) {
+// master gain -> compressor -> soft limiter -> output; the festival measurement (tools/audio-measure.mjs) builds the same
+export function makeOutputBus(context, output = context.destination) {
   const limiter = context.createWaveShaper();
   const curve = new Float32Array(2049);
   for (let i = 0; i < curve.length; i++) {
@@ -60,7 +63,7 @@ function makeGraph(context) {
       : Math.sign(sample) * (0.7 + 0.26 * Math.tanh((magnitude - 0.7) / 0.26));
   }
   limiter.curve = curve;
-  limiter.connect(context.destination);
+  limiter.connect(output);
 
   const compressor = context.createDynamicsCompressor();
   compressor.threshold.value = -17;
@@ -70,6 +73,11 @@ function makeGraph(context) {
   compressor.release.value = 0.2;
   compressor.connect(limiter);
   const master = gainTo(context, compressor);
+  return { master, compressor, limiter };
+}
+
+function makeGraph(context) {
+  const { master } = makeOutputBus(context);
 
   const noiseBuffer = makeNoise(context);
   const noise = context.createBufferSource();
@@ -468,8 +476,9 @@ export class GameAudio {
     }
   }
 
-  // A festival firework (festival.js) heard from `distance` m: a soft, deep boom that arrives distance / 340 s
-  // after the flash, duller the further it travelled, and for a near one the crackle of its stars after it.
+  // A festival firework (festival.js) heard from `distance` m: the bang of the burst, which arrives distance / 340 s
+  // after the flash, its echoes rolling back off the city, and for a near one the crackle of its stars after it
+  // (firework-sound.js; played from a bank rendered the first time one is heard, a few nodes a shot).
   // radius: the shell's size (m), louder for a big one. At most a few at once (a starmine would pile up).
   firework(distance, radius = 100) {
     if (!this.#canPlay()) return;
@@ -481,17 +490,27 @@ export class GameAudio {
     this.#fwSlots = (this.#fwSlots || []).filter((t) => t > start - 0.1);
     if (this.#fwSlots.length >= 5) return;
     this.#fwSlots.push(start);
-    const clarity = 1 / (1 + distance / 900);
-    this.#tone(start, 'sine', 58 + 20 * clarity, 27, 0.5, level * 0.8, 0.02 + 0.04 * (1 - clarity), 1.4 + 1.2 * (1 - clarity));
-    this.#noiseHit(start, 'lowpass', 160 + 900 * clarity, 70, level * 0.9, 0.012 + 0.05 * (1 - clarity), 1.2 + 1.5 * (1 - clarity));
-    if (distance < 2500) {
-      // the crackle: short dry ticks scattered over the second or two after
-      const ticks = Math.round(10 * clarity) + 3;
-      for (let i = 0; i < ticks; i++) {
-        const at = start + 0.5 + Math.random() * 1.6;
-        this.#noiseHit(at, 'highpass', 2600 + 2000 * Math.random(), 1800, level * 0.16 * clarity, 0.002, 0.05);
-      }
+    if (this.#fwBank) {
+      playFirework(this.#context, this.#graph.master, this.#fwBank, distance, level, start);
+      return;
     }
+    // until the bank is ready: shots wait, and play if their moment has not passed yet
+    const first = !this.#fwWaiting;
+    this.#fwWaiting ??= [];
+    this.#fwWaiting.push({ distance, level, start });
+    if (!first) return;
+    fireworkBank().then((ready) => {
+      const waiting = this.#fwWaiting;
+      this.#fwBank = ready;
+      this.#fwWaiting = null;
+      if (!this.#graph || this.#context.state === 'closed') return;
+      const now = this.#context.currentTime;
+      for (const shot of waiting) {
+        if (shot.start > now) playFirework(this.#context, this.#graph.master, ready, shot.distance, shot.level, shot.start);
+      }
+    }, () => { this.#fwWaiting = null; });
   }
+  #fwBank = null;
+  #fwWaiting = null;
   #fwSlots = null;
 }
