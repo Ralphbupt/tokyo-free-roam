@@ -37,7 +37,7 @@ The land between the districts (Kanda, Akihabara, Ueno; Aoyama, Gaien) comes as 
 | `node tools/look-test.mjs out --url http://localhost:5183` | Camera and controls, 20 checks (needs the dev server and Chrome) |
 | `node tools/i18n-check.mjs --url http://localhost:5183` | No untranslated text in zh / ja / en |
 | `node tools/audit-street.mjs` | Nothing standing in a road, no car parked in a junction |
-| `node tools/still.mjs shots/check-views.json out --url "http://localhost:5183/?area=shibuya"` | Five fixed views for before/after comparison |
+| `node tools/still.mjs shots/check-views.json out --url "http://localhost:5183/?area=shibuya"` | Eight fixed views for before/after comparison |
 
 Useful URL parameters: `?area=shinjuku`, `?lang=en`, `?time=13:00` (for screenshots; the game itself always shows real time), `?solo` (never connect), `?room=ws://localhost:8787/ws` (use your own room server).
 

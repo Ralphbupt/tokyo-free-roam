@@ -29,7 +29,7 @@ The browser-driven checks (camera test, screenshots) need a GPU and are not run 
 
 ## Rules of the project
 
-- **No pedestrians or generated people.** The player's avatars are mascots, not humans.
+- **No pedestrians or generated people.** The player's avatars are mascots, not humans. Yokai and mascot creatures as NPCs are welcome (original designs from folklore, built in code like the avatars, out only after dusk).
 - **Japan drives on the left.** Traffic, parking and road markings follow it.
 - **No real brands** on signs, adverts or vehicles. Invent names.
 - **Always real time.** There is no day/night switch and no weather switch; `?time=` exists for tools and screenshots only.
@@ -72,7 +72,7 @@ Use the in-game feedback form (pause menu → Feedback) or open an issue with th
 
 ## 项目规矩
 
-- **不要行人，不要程序生成的人。** 玩家形象是吉祥物，不是人。
+- **不要行人，不要程序生成的人。** 玩家形象是吉祥物，不是人。妖怪和吉祥物 NPC 可以加（取材民间传说的原创造型，和玩家角色一样用代码建模，黄昏以后才出现）。
 - **日本靠左行驶。** 车流、停车、路面标线都按靠左。
 - **招牌、广告、车辆上不用真实品牌。** 用编的名字。
 - **永远实时。** 没有昼夜切换和天气切换；`?time=` 只给工具和截图用。

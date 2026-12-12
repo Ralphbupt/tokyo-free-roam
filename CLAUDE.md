@@ -20,7 +20,7 @@
 ```bash
 AREA=shinjuku npm run data   # 下载 OSM → PLATEAU 楼体 → public/cities/<区>.json；不写 AREA 就是涩谷
 npm run dev       # http://localhost:5183/?area=shinjuku
-node tools/still.mjs shots/check-views.json renders/check --size 1280x720   # 五个固定检查机位的截图，需要 dev 在跑
+node tools/still.mjs shots/check-views.json renders/check --size 1280x720 --url "http://localhost:5183/?area=shibuya&solo"   # 八个固定检查机位的截图，需要 dev 在跑；不带 ?area= 会停在选区页。要指定时刻，在机位里加 "sky": {"time": "13:00", "weather": "clear"}
 node tools/look-test.mjs renders/look --url http://localhost:5183   # 视角和操作 20 项，要 20/20
 node tools/i18n-check.mjs --url http://localhost:5183               # 中日英没有漏翻，要 0
 node tools/audit-street.mjs                                         # 路面上没有立着东西
@@ -33,7 +33,7 @@ Overpass（OSM 下载服务）经常 504 或超时，`fetch-osm.mjs` 会换节�
 
 绿地和水面一直下不来时，用 `AREA=<区> node tools/nature-from-cache.mjs` 从 `~/tokyo-nights` 的全东京缓存里裁一份。涩谷的 `nature.json` 就是这么来的（2026-11-26），里面没有单棵树和码头。等 Overpass 恢复后可以 `node tools/fetch-osm.mjs --force` 换成完整的。
 
-`shots/check-views.json` 是验收用的固定机位：全景、站前高楼群、代代木公园、十字路口街景、夜景。改前改后都用它截图对照。
+`shots/check-views.json` 是验收用的固定机位，八个：全景、站前高楼群、代代木公园、十字路口街景、夜景，以及三个站在人行道上的（`06-shopfront` 正对店面、`07-lane` 窄巷、`08-sidewalk` 沿街）。改前改后都用它截图对照；街面的改动必须看后三个，白天和夜里各一套。
 
 `look-test` 在开发服务器开久了以后偶尔有一两项失败，是热更新造成的，重启 vite 再跑。`check-views.json` 的机位是涩谷的坐标，别的区会落在墙里。
 
@@ -77,9 +77,11 @@ npx wrangler pages deploy dist --project-name tokyo-free-roam --branch main --co
 
 ## 必须遵守
 
-- **永远实时。** 时间和天气跟随东京此刻的实况，没有手动切换（T 键、时间流速、天气选项、灯光秀和花火按键都已去掉，不要加回来）。`?time=` 只给工具和截图用。
+- **永远实时。** 时间和天气跟随东京此刻的实况，没有手动切换（T 键、时间流速、天气选项、灯光秀按键都已去掉，不要加回来）。日程里的花火大会只跟真实时间走，不能手动开场。`?time=` 只给工具和截图用。
+- **涂鸦花火是例外（2026-12-14 定）。** 玩家可以自己画一发花火随时发射，这和日程里的花火大会是两类东西。第一版只有自己看得到，分享靠网址里的设计码；联机可见要等有了举报和屏蔽再开。白天不把天调黑。名字、界面、形象都用我们自己的，不照搬参考的那个网站。
 - **界面文字都走 `src/i18n.js`**，每条要有中、日、英。
-- **不要行人。** 用户明确说过程序生成的人"太诡异"。行人数量在 `src/main.js` 里设成了 0，不要改回去，也不要主动提议加人。
+- **不要人形的行人。** 用户明确说过程序生成的人"太诡异"。行人数量在 `src/main.js` 里设成了 0，不要改回去，也不要主动提议加人。
+- **妖怪 NPC 可以加（2026-12-14 定，"妖怪东京"）。** 不是人：取材民间传说的妖怪和吉祥物，造型原创，不用任何动画或游戏里的现成形象，和玩家角色（`src/avatar-cast.js`）同一套代码建模的做法。黄昏以后才出现，白天没有，跟真实时间走。慢慢加：先少量、定点，再分区，再互动，成群走动的放最后。座驾（机甲）也走这个世界观。
 - **日本靠左行驶。** 车流、停车、路面标线都要按靠左来。原版是靠右。
 - **广告牌和招牌不用真实品牌。** 用虚构的名字。
 - **看图验收。** 每次改完都要截图，整张图看一遍，按"这能不能当成片的一帧"来判断，再用指标防止退步。指标和画面不一致时以画面为准。
@@ -88,7 +90,7 @@ npx wrangler pages deploy dist --project-name tokyo-free-roam --branch main --co
 - **租显卡用 Vast.ai**，命令是 `gpu`（在 `~/gpu`，说明见那里的 README）。租机器和销毁机器之前都要先把价格报给用户确认。租之前看下载流量单价，用 `gpu find` 看含流量的总价。
 - 没被要求就不要 git commit、不要 push。部署服务器、改 DNS 或账号设置、发帖，都要用户先确认。
 - **楼是实测数据，不要为了解决重叠去挪楼。** 改旁边摆放的东西（车、设施、路面）。
-- **不要手改生成的文件**（`public/cities/*`、`public/signs/*`、贴图集），改 `tools/` 里的生成器再重新生成。
+- **不要手改生成的文件**（`public/cities/*`、`public/signs/*`、贴图集），改 `tools/` 里的生成器再重新生成。店面门头的店名图集用 `python3 tools/make_signs.py --fascia` 单独生成（只写 `signs-f.png/json`）；不带参数整份重跑会改动仓库里现有的 `signs-h/s` 和 `signs.json`（它们不是由现在这版生成器生成的），先别这么跑。
 - 发布成片时要带出处：`出典：国土交通省 Project PLATEAU`、`© OpenStreetMap contributors`，以及原项目的 MIT 声明（`LICENSE`）。
 
 ## 还是曼哈顿的地方

@@ -37,7 +37,7 @@ npm run dev        # http://localhost:5183/?area=shibuya
 | `node tools/look-test.mjs out --url http://localhost:5183` | 视角和操作的 20 项检查（需要开发服务器和 Chrome） |
 | `node tools/i18n-check.mjs --url http://localhost:5183` | 中、日、英三种语言没有漏翻 |
 | `node tools/audit-street.mjs` | 路面上没有立着东西，路口没有停车 |
-| `node tools/still.mjs shots/check-views.json out --url "http://localhost:5183/?area=shibuya"` | 五个固定机位截图，用来做改前改后对照 |
+| `node tools/still.mjs shots/check-views.json out --url "http://localhost:5183/?area=shibuya"` | 八个固定机位截图，用来做改前改后对照 |
 
 常用网址参数：`?area=shinjuku`、`?lang=en`、`?time=13:00`（截图用；游戏本身永远是实时）、`?solo`（不联机）、`?room=ws://localhost:8787/ws`（连自己的房间服务器）。
 
