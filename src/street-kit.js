@@ -235,7 +235,7 @@ export function streetMaterial({ instanced = true, textured = false, side = THRE
           light += lampColour(vLamp) * on * mix(1.1, 2.6, uNight);
         }
         vec3 col = base * lambert(n, vWorld) + light;
-        gl_FragColor = vec4(applyFog(col, length(cameraPosition - vWorld)), 1.0);
+        gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
       }`,
   });
 }

@@ -301,7 +301,7 @@ export function treeMaterial(tier, map) {
         lit = barkPattern(vUv, int(vKind + 0.5), vSurface.y) * lambert(n, vWorld);
       }
       alpha *= min(1.0, 1.75 * (1.0 - vLod));
-      gl_FragColor = vec4(applyFog(lit, distance(cameraPosition, vWorld)), alpha);
+      gl_FragColor = vec4(applyFog(lit, vWorld), alpha);
     }`;
   return material;
 }

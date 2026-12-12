@@ -227,7 +227,7 @@ export function carBodyMaterial(map) {
       ${SHADER_COMMON}
       ${DITHER}
       uniform sampler2D uMap;
-      uniform vec3 uZenith;
+      // (uZenith: SHADER_COMMON)
       uniform float uOwn;
       varying vec3 vWorld, vNormal, vColor, vPlate, vLocal;
       varying vec2 vUv;
@@ -268,7 +268,7 @@ export function carBodyMaterial(map) {
         // the lamp lenses keep their colour by day, and the red ones glow at night
         float red = smoothstep(0.08, 0.25, tex.r - max(tex.g, tex.b)) * (1.0 - plate);
         col += vec3(1.0, 0.08, 0.04) * red * (0.08 + 0.9 * uNight);
-        gl_FragColor = vec4(applyFog(col, dist), 1.0);
+        gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
       }`,
   });
 }
@@ -313,7 +313,7 @@ export function wheelMaterial() {
         vec3 col = vColor * lambert(n, vWorld);
         float metal = smoothstep(0.3, 0.5, vColor.r);
         col += uSunCol * pow(max(dot(reflect(-uSunDir, n), v), 0.0), 30.0) * metal * 0.6 * (1.0 - uNight);
-        gl_FragColor = vec4(applyFog(col, length(cameraPosition - vWorld)), 1.0);
+        gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
       }`,
   });
 }

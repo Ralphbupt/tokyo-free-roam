@@ -772,6 +772,7 @@ export function buildTower(id, { detail = 'near' } = {}) {
   const mesh = new THREE.Mesh(towerGeometry(id, { detail }), towerMaterial());
   mesh.name = `${id}-${detail}`;
   mesh.layers.enable(1); // casts sun shadows (shadows.js draws layer 1)
+  mesh.layers.enable(2); // a building: the contact map draws it (shadows.js ContactMap)
   group.add(mesh);
   group.name = id;
   group.userData = { id, detail, height: BUILDERS[id].h };

@@ -163,6 +163,7 @@ export function placeLandmarks(scene, city, models, turns = TURNS) {
     geo.applyMatrix4(fit);
     geo.computeBoundingSphere();
     mesh.layers.enable(1); // casts sun shadows
+    mesh.layers.enable(2); // a building: the contact map draws it (shadows.js ContactMap)
     mesh.name = lm.id;
     mesh.userData.lodGeos = farGeo ? [geo, farGeo] : [geo]; // (both, for freeing: district.js)
     scene.add(mesh);

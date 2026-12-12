@@ -2,6 +2,9 @@
   { "name": "01-overview", "pos": [300, 520, 2100], "yaw": 352, "pitch": -17, "fov": 50 },
   { "name": "02-scramble", "pos": [560, 300, 1500], "yaw": 322, "pitch": -24, "fov": 50 },
   { "name": "03-park", "pos": [150, 220, 350], "yaw": 325, "pitch": -18, "fov": 50 },
-  { "name": "04-street", "pos": [-45, 9, 770], "yaw": 0, "pitch": 6, "fov": 60 },
-  { "name": "05-night", "pos": [560, 300, 1500], "yaw": 322, "pitch": -24, "fov": 50, "night": true }
+  { "name": "04-street", "pos": [-50, 9, 770], "yaw": 0, "pitch": 6, "fov": 60 },
+  { "name": "05-night", "pos": [560, 300, 1500], "yaw": 322, "pitch": -24, "fov": 50, "night": true },
+  { "name": "06-shopfront", "pos": [-189.5, 1.6, 635.1], "yaw": 23, "pitch": 4, "fov": 60 },
+  { "name": "07-lane", "pos": [-184.6, 1.6, 632.0], "yaw": 293, "pitch": 2, "fov": 60 },
+  { "name": "08-sidewalk", "pos": [-461.7, 1.6, 994.3], "yaw": 20, "pitch": 2, "fov": 60 }
 ]

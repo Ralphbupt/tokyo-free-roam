@@ -9,7 +9,7 @@
 
 import * as THREE from 'three';
 import { buildingsMesh } from './city.js';
-import { env, buildingMaterial, flatMaterial, waterMaterial, lightsMaterial } from './shaders.js';
+import { env, buildingMaterial, flatMaterial, waterMaterial, lightsMaterial, SHADER_COMMON } from './shaders.js';
 
 const tick = () => new Promise((r) => setTimeout(r));
 const hash = (a, b) => {
@@ -487,8 +487,8 @@ function towerMaterial(kind) {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uSunDir, uSunCol, uSkyCol, uGndCol, uFogCol;
-      uniform float uFogDensity, uNight, uKind;
+      ${SHADER_COMMON}
+      uniform float uKind;
       varying vec3 vWorld, vNormal, vColor;
       varying vec2 vPart;
       void main() {
@@ -526,7 +526,7 @@ function towerMaterial(kind) {
         col = mix(col, glow, uNight * 0.92);
         // thinner haze higher up
         float d = dist * uFogDensity * mix(1.0, 0.55, smoothstep(40.0, 400.0, y));
-        col = mix(col, uFogCol, 1.0 - exp(-d * d));
+        col = mix(col, hazeAt(normalize(vWorld - cameraPosition)), 1.0 - exp(-d * d));
         gl_FragColor = vec4(col, 1.0);
       }`,
   });

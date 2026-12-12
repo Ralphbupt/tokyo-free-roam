@@ -497,7 +497,7 @@ function guardMaterial() {
         float shade = top > mid ? 0.82 + 0.25 * clamp((h - 0.8) / 0.032, -1.0, 1.0) : 0.8 + 0.2 * clamp((h - 0.48) / 0.026, -1.0, 1.0);
         vec3 base = vec3(0.86, 0.87, 0.86) * mix(1.0, shade, step(post, 0.5));
         vec3 col = base * lambert(normalize(mix(n, vec3(0.0, 1.0, 0.0), 0.35)), vWorld);
-        gl_FragColor = vec4(applyFog(col, length(cameraPosition - vWorld)), c);
+        gl_FragColor = vec4(applyFog(col, vWorld), c);
       }`,
   });
   return m;

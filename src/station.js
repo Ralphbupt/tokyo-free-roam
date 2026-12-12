@@ -576,6 +576,7 @@ export function addStation(scene, city) {
   mesh.name = 'tokyostation';
   mesh.userData.triangles = triangles;
   mesh.layers.enable(1); // casts sun shadows
+  mesh.layers.enable(2); // a building: the contact map draws it (shadows.js ContactMap)
   scene.add(mesh);
   return mesh;
 }

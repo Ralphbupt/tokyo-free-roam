@@ -266,7 +266,7 @@ function pavementMaterial() {
         vec3 base = pavement(vWorld, vWalk.x, vWalk.y, vWalk.z, vWalk.w, vWalkF, level);
         vec3 col = base * lambert(vec3(0.0, 1.0, 0.0), vWorld) + vec3(0.012, 0.01, 0.008) * uNight;
         col = wetGround(col, vec3(0.0, 1.0, 0.0), vWorld, 1.0); // (rain, shaders.js; dry: unchanged)
-        gl_FragColor = vec4(applyFog(col, length(cameraPosition - vWorld)), 1.0);
+        gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
       }`,
   });
 }
@@ -315,7 +315,7 @@ function paintMaterial() {
         float wear = mix(0.84, 0.66 + 0.3 * vnoise(vWorld.xz * vec2(1.7, 2.3)), clamp(1.0 - eye / 70.0, 0.0, 1.0));
         vec3 col = paint * lambert(vec3(0.0, 1.0, 0.0), vWorld);
         col = wetGround(col, vec3(0.0, 1.0, 0.0), vWorld, 0.0); // (rain, shaders.js; dry: unchanged)
-        gl_FragColor = vec4(applyFog(col, eye), a * wear);
+        gl_FragColor = vec4(applyFog(col, vWorld), a * wear);
       }`,
   });
 }
@@ -539,7 +539,7 @@ function lotMaterial() {
         vec3 base = lotGround(vWorld, vLot, vLotB);
         vec3 col = base * lambert(vec3(0.0, 1.0, 0.0), vWorld);
         col = wetGround(col, vec3(0.0, 1.0, 0.0), vWorld, 0.5); // (rain, shaders.js; dry: unchanged)
-        gl_FragColor = vec4(applyFog(col, length(cameraPosition - vWorld)), 1.0);
+        gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
       }`,
   });
 }

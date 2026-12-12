@@ -318,7 +318,7 @@ export function signMaterial() {
           // a signboard's edge is lit too at night, faintly
           if (kind < 0.5 && face < 0.5) col += vec3(0.5, 0.48, 0.45) * uNight * 0.15;
         }
-        gl_FragColor = vec4(applyFog(col, dist), 1.0);
+        gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
       }`,
   });
 }

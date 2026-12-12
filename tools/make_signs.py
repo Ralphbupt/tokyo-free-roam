@@ -2,7 +2,8 @@
 # vertical signboards that stick out from the facades (袖看板), flat window and fascia signs, and rooftop
 # billboards. Every shop and brand on them is made up; the type is the system's Hiragino.
 #
-#   python3 tools/make_signs.py            -> public/signs/signs-v.png, signs-h.png, signs.json
+#   python3 tools/make_signs.py            -> public/signs/signs-v.png, signs-h.png, signs-s.png, signs.json, signs-f.png, signs-f.json
+#   python3 tools/make_signs.py --fascia   -> only signs-f.png, signs-f.json
 #   python3 tools/make_signs.py --preview <folder>   also writes reduced previews there (not loaded)
 #
 # Layout (fixed; src/signs.js has the same numbers):
@@ -14,6 +15,11 @@
 #                            6 portrait adverts of 256 x 456 (9:16) along y 1440               -> p0..p5
 #                            4 brand strips of 128 x 608 for Ginza's lit facades, x 1536 on   -> g0..g3
 #                            8 brand plates of 384 x 76 under the portrait screens (y 1896)    -> gp0..gp7
+#   signs-f.png 2048 x 2048: the shop fronts' own name boards (門頭, src/shaders.js buildingMaterial): 32 tiles
+#                            of 1024 x 112, 2 across, 16 down, each in a 128 px row with its edge rows repeated
+#                            above and below (no bleeding between rows). Tile f = row * 2 + column. The name sits
+#                            in the middle 44% and the ends are plain ground, so the shader can run a tile's edge
+#                            out to any width of shop. The order is the shader's: categories in fixed ranges.
 # Tile colours are the printed panel by day; at night the game makes the same colours glow, so a dark
 # ground stays dark and only the lettering lights (neon), while a coloured acrylic panel glows all over.
 import colorsys
@@ -205,6 +211,48 @@ BILL = [
     ("ad", "しらつゆ", "銀座の和菓子", "和菓子 しらつゆ", "ivory"),
 ]
 
+# The shop fronts' name boards (signs-f.png): (category, name, small line or "", look, ground, ink, accent, font)
+# looks: "konbini" a white board with two bands of colour along its foot; "panel" a printed board; "wood" dark
+# timber with the name carved in; "fine" a dark or pale board with a thin line around the name (boutiques).
+# Ranges (the shader picks by them): 0-2 convenience stores, 3-7 izakaya, 8-11 cafes and bakeries, 12-14
+# drugstores, 15-20 eateries, 21-24 boutiques, 25-28 old shops (Asakusa), 29-31 everyday services.
+# Every name is made up, and no convenience store or drugstore uses a real chain's colours.
+FASCIA = [
+    ("konbini", "ひだまりマート", "24h", "konbini", (248, 248, 246), (0, 128, 128), (236, 104, 84), "heavy"),
+    ("konbini", "まいにちストア", "24h", "konbini", (248, 247, 244), (122, 46, 120), (150, 196, 40), "heavy"),
+    ("konbini", "コトリ24", "", "konbini", (246, 246, 246), (26, 40, 84), (244, 140, 40), "black"),
+    ("izakaya", "居酒屋 ほたる", "", "wood", (52, 34, 24), (244, 226, 196), (200, 40, 30), "mincho"),
+    ("izakaya", "やきとり 鶴丸", "", "wood", (40, 26, 20), (250, 240, 220), (220, 60, 40), "mincho"),
+    ("izakaya", "大衆酒場 ことぶき", "", "panel", (176, 30, 34), (255, 250, 236), (255, 214, 0), "heavy"),
+    ("izakaya", "炉端 かもめ亭", "", "wood", (70, 46, 30), (245, 232, 205), (40, 40, 40), "mincho"),
+    ("izakaya", "串焼 とんび", "", "panel", (24, 22, 22), (250, 250, 246), (200, 40, 30), "heavy"),
+    ("cafe", "珈琲 くるみ", "COFFEE", "panel", (236, 226, 204), (84, 52, 32), (84, 52, 32), "mincho"),
+    ("cafe", "ベーカリー こむぎ", "BAKERY", "panel", (246, 238, 222), (150, 84, 36), (150, 84, 36), "maru"),
+    ("cafe", "喫茶 灯台", "", "panel", (96, 22, 40), (255, 236, 200), (240, 200, 90), "mincho"),
+    ("cafe", "CAFE そらいろ", "", "panel", (30, 84, 66), (250, 248, 238), (250, 248, 238), "maru"),
+    ("drug", "ドラッグ あおば", "薬・化粧品", "panel", (18, 70, 170), (255, 255, 255), (255, 255, 255), "black"),
+    ("drug", "くすりの ひなた", "処方せん受付", "panel", (226, 52, 120), (255, 255, 255), (255, 240, 120), "black"),
+    ("drug", "薬 ふくろう", "毎日営業", "panel", (10, 128, 72), (255, 255, 255), (255, 240, 150), "black"),
+    ("food", "麺屋 そら", "", "panel", (22, 22, 24), (255, 255, 255), (255, 200, 40), "mincho"),
+    ("food", "中華そば みなと", "", "panel", (250, 214, 30), (180, 20, 24), (20, 20, 20), "heavy"),
+    ("food", "とんかつ まるやま", "", "panel", (242, 230, 200), (110, 40, 20), (180, 30, 30), "heavy"),
+    ("food", "焼肉 ほむら", "", "panel", (22, 22, 24), (240, 180, 60), (200, 40, 30), "heavy"),
+    ("food", "定食 こめや", "", "panel", (246, 244, 238), (30, 30, 30), (200, 30, 40), "heavy"),
+    ("food", "そば処 ゆきの", "", "panel", (22, 34, 70), (250, 246, 236), (240, 200, 90), "mincho"),
+    ("elegant", "時計・宝飾", "", "fine", (18, 18, 18), (214, 180, 110), (214, 180, 110), "mincho"),
+    ("elegant", "GALERIE 画廊", "", "fine", (236, 232, 222), (40, 36, 30), (150, 120, 70), "mincho"),
+    ("elegant", "BOUTIQUE ルーナ", "", "fine", (26, 26, 28), (236, 232, 222), (170, 170, 170), "light"),
+    ("elegant", "洋食 銀杏亭", "", "fine", (110, 16, 40), (255, 236, 200), (240, 200, 90), "mincho"),
+    ("old", "煎餅 たぬき屋", "", "wood", (60, 38, 24), (246, 230, 200), (40, 40, 40), "mincho"),
+    ("old", "人形焼 こまち", "", "wood", (48, 30, 20), (250, 236, 210), (200, 40, 30), "mincho"),
+    ("old", "甘味処 うさぎ", "", "panel", (238, 226, 196), (120, 30, 30), (120, 30, 30), "mincho"),
+    ("old", "扇子 かざぐるま", "", "panel", (26, 40, 80), (246, 240, 226), (200, 170, 100), "mincho"),
+    ("service", "美容室 リーフ", "", "panel", (246, 244, 238), (40, 110, 70), (40, 110, 70), "maru"),
+    ("service", "いろは不動産", "賃貸・売買", "panel", (10, 120, 70), (255, 255, 255), (255, 240, 150), "heavy"),
+    ("service", "クリーニング", "", "panel", (246, 246, 244), (20, 60, 150), (220, 40, 40), "heavy"),
+]
+FW, FH, FROW = 1024, 112, 128
+
 VW, VH = 128, 512
 HW, HH = 512, 128
 BW, BH = 512, 256
@@ -335,6 +383,67 @@ def horz_tile(entry, r):
             d.text((w * 0.91, h / 2), small, font=fit(d, small, "goth", w * 0.15, h * 0.34), fill=ground if sum(accent) < 400 else (20, 20, 20), anchor="mm")
         frame(d, w, h, (200, 200, 205) if sum(ground) < 300 else (120, 120, 125), 0, h * 0.04)
     return im.resize((HW, HH), Image.LANCZOS)
+
+
+def fascia_tile(entry, r):
+    cat, text, small, look, ground, ink, accent, key = entry
+    w, h = FW * S, FH * S
+    im = Image.new("RGB", (w, h), ground)
+    d = ImageDraw.Draw(im)
+    if look == "wood":
+        # boards laid along, a little uneven, with the grain running their length
+        a = np.asarray(im, np.float32)
+        yy = np.arange(h)[:, None] / h
+        xx = np.arange(w)[None, :] / w
+        grain = np.sin(yy * 90 + np.sin(xx * 7 + yy * 5) * 2.2) * 0.06 + np.sin(yy * 23 + xx * 3) * 0.04
+        boards = (np.floor(yy * 3) % 2) * 0.05 - (np.abs(np.mod(yy * 3, 1) - 0.5) > 0.47) * 0.25
+        a = a * (1 + grain + boards)[..., None]
+        im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB")
+        d = ImageDraw.Draw(im)
+    tw = w * 0.44
+    cx = w / 2
+    if look == "konbini":
+        # the bands of colour run the whole width, along the foot of the board
+        d.rectangle((0, h * 0.72, w, h * 0.86), fill=ink)
+        d.rectangle((0, h * 0.86, w, h * 0.94), fill=accent)
+        f = fit(d, text, key, tw * (0.8 if small else 1.0), h * 0.5)
+        d.text((cx - (tw * 0.1 if small else 0), h * 0.38), text, font=f, fill=ink, anchor="mm")
+        if small:
+            d.text((cx + tw * 0.46, h * 0.38), small, font=fit(d, small, "black", tw * 0.16, h * 0.34), fill=accent, anchor="mm")
+    elif look == "fine":
+        f = fit(d, text, key, tw * 0.9, h * 0.42)
+        d.text((cx, h / 2), text, font=f, fill=ink, anchor="mm")
+        d.rectangle((cx - tw * 0.52, h * 0.16, cx + tw * 0.52, h * 0.84), outline=accent, width=max(2, int(h * 0.025)))
+    else:
+        main = tw * (0.78 if small else 1.0)
+        f = fit(d, text, key, main, h * (0.62 if look == "panel" else 0.58))
+        x = cx - (tw * 0.11 if small else 0)
+        if look == "wood":
+            # carved: a dark line under the light letters
+            d.text((x + h * 0.012, h / 2 + h * 0.016), text, font=f, fill=(20, 12, 8), anchor="mm")
+        d.text((x, h / 2), text, font=f, fill=ink, anchor="mm")
+        if small:
+            d.text((cx + tw * 0.4, h / 2), small, font=fit(d, small, "goth", tw * 0.2, h * 0.3), fill=accent, anchor="mm")
+    # a thin metal edge top and bottom (the ends are left open: the board runs on to the shop's width)
+    edge = (200, 200, 205) if sum(ground) < 300 else (130, 130, 135)
+    d.rectangle((0, 0, w, h * 0.03), fill=edge)
+    d.rectangle((0, h * 0.97, w, h), fill=edge)
+    return im.resize((FW, FH), Image.LANCZOS)
+
+
+def fascia_atlas(r):
+    fa = Image.new("RGB", (2048, 2048), (20, 20, 22))
+    out = []
+    pad = (FROW - FH) // 2
+    for i, e in enumerate(FASCIA):
+        t = fascia_tile(e, r)
+        x, y = (i % 2) * FW, (i // 2) * FROW
+        fa.paste(t, (x, y + pad))
+        # the edge rows repeated into the padding
+        fa.paste(t.crop((0, 0, FW, 1)).resize((FW, pad)), (x, y))
+        fa.paste(t.crop((0, FH - 1, FW, FH)).resize((FW, pad)), (x, y + pad + FH))
+        out.append({"f": i, "rect": [x, y + pad, FW, FH], "cat": e[0], "text": e[1], "mean": mean(t)})
+    return fa, out
 
 
 def bill_tile(entry, r):
@@ -677,6 +786,16 @@ def mean(im):
     return [round(float(v), 3) for v in a.reshape(-1, 3).mean(0)]
 
 
+def write_fascia(out_dir):
+    fa, fascia = fascia_atlas(random.Random(5))
+    assert len(FASCIA) == 32
+    fa.save(os.path.join(out_dir, "signs-f.png"), optimize=True)
+    with open(os.path.join(out_dir, "signs-f.json"), "w") as f:
+        json.dump({"atlas": "signs-f.png", "size": 2048, "row": FROW, "tiles": fascia}, f, ensure_ascii=False, indent=0)
+    print(f"{len(fascia)} shop-front name boards -> {out_dir}/signs-f.png")
+    return fa
+
+
 def main(out_dir, preview):
     os.makedirs(out_dir, exist_ok=True)
     r = random.Random(23)
@@ -700,13 +819,14 @@ def main(out_dir, preview):
         ha.paste(t, (x, y))
         tiles.append({"i": 96 + i, "atlas": 1, "rect": [x, y, BW, BH], "kind": "b", "cat": e[0], "text": e[1] + " / " + e[2] + " / " + e[3], "pal": e[4], "mean": mean(t)})
     sa, screens = screens_atlas(random.Random(7))
+    fa = write_fascia(out_dir)
     sa.save(os.path.join(out_dir, "signs-s.png"), optimize=True)
     va.save(os.path.join(out_dir, "signs-v.png"), optimize=True)
     ha.save(os.path.join(out_dir, "signs-h.png"), optimize=True)
     with open(os.path.join(out_dir, "signs.json"), "w") as f:
         json.dump({"atlases": ["signs-v.png", "signs-h.png"], "size": 2048, "tiles": tiles, "screenAtlas": "signs-s.png", "screens": screens}, f, ensure_ascii=False, indent=0)
     if preview:
-        for name, im in (("signs-v", va), ("signs-h", ha), ("signs-s", sa)):
+        for name, im in (("signs-v", va), ("signs-h", ha), ("signs-s", sa), ("signs-f", fa)):
             im.resize((1024, 1024), Image.LANCZOS).save(preview + "/" + name + "-preview.jpg", quality=88)
     print(f"{len(tiles)} tiles ({len(VERT)} vertical, {len(HORZ)} horizontal, {len(BILL)} billboards), {len(screens)} screen pictures -> {out_dir}")
 
@@ -715,4 +835,10 @@ args = [a for a in sys.argv[1:]]
 prev = None
 if "--preview" in args:
     prev = args[args.index("--preview") + 1]
-main("public/signs", prev)
+if "--fascia" in args:
+    # only the shop fronts' name boards (signs-f.png, signs-f.json); the other atlases are left as they are
+    fa = write_fascia("public/signs")
+    if prev:
+        fa.resize((1024, 1024), Image.LANCZOS).save(prev + "/signs-f-preview.jpg", quality=88)
+else:
+    main("public/signs", prev)

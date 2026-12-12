@@ -102,6 +102,7 @@ export function addLod2(scene, buffer, material, keep = null) {
     const mesh = new THREE.Mesh(geometryOf(d, list, vStart, tStart), material);
     mesh.name = 'LOD2 buildings';
     mesh.layers.enable(1); // casts sun shadows
+    mesh.layers.enable(2); // a building: the contact map draws it (shadows.js ContactMap)
     scene.add(mesh);
     triangles += mesh.geometry.index.count / 3;
   }

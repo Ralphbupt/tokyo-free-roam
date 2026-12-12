@@ -14,7 +14,7 @@
 //   showNight(seconds) (G / K in daylight), applyWorld({ serverTime, timeMode, weather }, now) (multiplayer).
 // URL: ?time=real|HH:MM|day|dusk|night  ?date=YYYY-MM-DD  ?speed=N  ?weather=<kind>  ?weatherSource=<url>|none
 import * as THREE from 'three';
-import { env, setNight } from './shaders.js';
+import { env, setNight, shopsByHour } from './shaders.js';
 import { sunPosition, moonPosition, nightFromAltitude } from './astro.js';
 export { nightFromAltitude };
 import { normalise, weatherOf, labelOf, LOOKS } from './weather.js';
@@ -40,6 +40,16 @@ const jstParts = (ms) => {
   return { y: t.getUTCFullYear(), mo: t.getUTCMonth() + 1, d: t.getUTCDate(), h: t.getUTCHours(), mi: t.getUTCMinutes(), hours: t.getUTCHours() + t.getUTCMinutes() / 60 + t.getUTCSeconds() / 3600 };
 };
 const pad = (n) => String(n).padStart(2, '0');
+// About how much of the shops' light is on at hour h (JST), from the opening hours in the building shader: late
+// at night the convenience stores, some izakaya and the lobbies; everything from late morning to the evening.
+const SHOPS_LIT = [[0, 0.42], [2, 0.36], [5, 0.33], [7, 0.4], [9, 0.62], [11, 0.9], [12, 1], [20, 1], [22, 0.72], [24, 0.42]];
+function shopsLit(h) {
+  for (let i = 1; i < SHOPS_LIT.length; i++) {
+    const [h1, v1] = SHOPS_LIT[i], [h0, v0] = SHOPS_LIT[i - 1];
+    if (h <= h1) return v0 + ((v1 - v0) * (h - h0)) / (h1 - h0);
+  }
+  return SHOPS_LIT[SHOPS_LIT.length - 1][1];
+}
 const dateOf = (ms) => { const p = jstParts(ms); return `${p.y}-${pad(p.mo)}-${pad(p.d)}`; };
 
 const dirOf = (az, alt, out = new THREE.Vector3()) => {
@@ -338,7 +348,8 @@ export function createSky({ city, scene }) {
     env.uCloudShift.value.set(0, 0);
     env.uCloudLayers.value.set(0, 0, 0, 0);
     env.uCityGlow.value.set(0, 0, 0);
-    env.uLights.value.set(0, 1, 1, 1);
+    env.uLights.value.set(0, 1, -1, 1);
+    shopsByHour();
     env.uStarRot.value.identity();
     env.uMoon.value.set(0.009, 0, 1, 0);
     precip.visible = false;
@@ -434,8 +445,11 @@ export function createSky({ city, scene }) {
       // Tokyo Tower and Skytree: lit from sunset to midnight; after that only a dim glow (aviation lights)
       const evening = h >= 12;
       const towers = evening ? smooth(1, -1.5, sun.alt) : 0.12 * smooth(1, -1.5, sun.alt);
-      env.uLights.value.set(late, towers, 1, 1);
-    } else env.uLights.value.set(0, 1, 1, 1);
+      // the shops: the hour in Japan (each shop opens and shuts by it, shaders.js shopState; their pools of light
+      // on the pavement are baked again as they do), and about how many are lit (for the far-off average)
+      env.uLights.value.set(late, towers, h, shopsLit(h));
+    } else env.uLights.value.set(0, 1, -1, 1); // (z -1: every shop open, as always)
+    shopsByHour();
 
     // ---- weather
     const w = s.w;

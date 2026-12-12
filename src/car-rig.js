@@ -34,7 +34,7 @@ function paintMaterial(map) {
     fragmentShader: /* glsl */ `
       ${SHADER_COMMON}
       uniform sampler2D uMap;
-      uniform vec3 uTint, uZenith;
+      uniform vec3 uTint; // (uZenith: SHADER_COMMON)
       uniform float uBack; // where the tail is (model z)
       uniform vec2 uLamps; // x: lamps on, y: braking
       varying vec3 vWorld, vNormal, vLocal, vPlate;
@@ -78,7 +78,7 @@ function paintMaterial(map) {
         // the tail lamps are painted red in the texture: they light up, brighter when braking
         float red = smoothstep(0.08, 0.25, tex.r - max(tex.g, tex.b)) * smoothstep(uBack - 0.7, uBack - 0.25, vLocal.z);
         col += vec3(1.0, 0.07, 0.03) * red * (uLamps.x * uNight * 1.3 + uLamps.y * 2.6);
-        gl_FragColor = vec4(applyFog(col, dist), 1.0);
+        gl_FragColor = vec4(applyFog(col, vWorld), 1.0);
       }`,
   });
 }

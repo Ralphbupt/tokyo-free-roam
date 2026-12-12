@@ -6,7 +6,7 @@
 
 import * as THREE from 'three';
 import { Earcut } from 'three/src/extras/Earcut.js';
-import { buildingMaterial, flatMaterial, waterMaterial, lightsMaterial } from './shaders.js';
+import { buildingMaterial, flatMaterial, waterMaterial, lightsMaterial, wallKey, shopsOnWall, shopTall } from './shaders.js';
 import { roadLayout } from './road-layout.js';
 import { addLod2 } from './lod2.js';
 import { addStation } from './station.js';
@@ -56,6 +56,7 @@ function addBuilding(b, o) {
   const st = b.st || 0;
   const bay = [3.2, 2.7, 3.0, 1.6, 3.0, 1.8][st] * (0.9 + 0.2 * (((b.s / 1000) * 7.3) % 1));
   const code = st + (b.cr ? 8 : 0) + (b.ts ? 16 : 0), crownTop = b.t || b.h;
+  const flavour = (b.sf || 0) * 65536; // what kind of street the shop fronts are on (shopFlavours)
 
   const wall = (ring) => {
     const n = ring.length / 2;
@@ -73,7 +74,8 @@ function addBuilding(b, o) {
         o.nor.push(nx, 0, nz);
         o.col.push(cr, cg, cb);
         o.info.push(seed, 0, glass, code);
-        o.b.push(crownTop, bays ? len / bays : len);
+        // (the wall's length and its own number, for the shop fronts: shaders.js shopsOnWall)
+        o.b.push(crownTop, bays ? len / bays : len, len, wallKey(x0, z0, i) + flavour + 524288 * ((ring === outer && b.ns?.[i]) || 0));
       }
       o.idx.push(v, v + 2, v + 1, v, v + 3, v + 2);
     }
@@ -101,7 +103,7 @@ function addBuilding(b, o) {
       o.col.push(r, g, bl);
       o.info.push(seed, roofFlag, glass, code);
       o.uv.push(0, y, y, y);
-      o.b.push(crownTop, 1);
+      o.b.push(crownTop, 1, 0, 0);
     }
     for (let i = 0; i < tris.length; i += 3) {
       const a = tris[i], b2 = tris[i + 1], c = tris[i + 2];
@@ -133,10 +135,88 @@ function addBuilding(b, o) {
         o.col.push(rr, rg, rb);
         o.info.push(seed, 255, glass, code);
         o.uv.push(0, top, top, top);
-        o.b.push(crownTop, 1);
+        o.b.push(crownTop, 1, 0, 0);
       }
       if (flip) o.idx.push(v, v + 2, v + 1);
       else o.idx.push(v, v + 1, v + 2);
+    }
+  }
+}
+
+// What kind of street each building's shop fronts are on (b.sf, for the building shader and shopSpill), from
+// the signs around it (city.signs, placed by tools/signage.mjs by each zone's style; their categories from
+// public/signs/signs.json): 0 calm (few signs), 1 shopping, 2 nightlife, 3 elegant, 4 old town (Asakusa's).
+const NIGHT_CATS = { bar: 1, karaoke: 1, play: 1, izakaya: 0.5 };
+let sheetReq = null;
+async function shopFlavours(city) {
+  sheetReq ||= fetch('/signs/signs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const sheet = await sheetReq, d = city.signs?.d;
+  if (!sheet || !d || !d.length) return;
+  const cat = sheet.tiles.map((t) => t.cat), C = 40, grid = new Map();
+  for (let i = 0; i < d.length; i += 10) {
+    if (d[i] > 1 || cat[d[i + 1]] == null) continue; // (signboards and window signs: the shops' own)
+    const k = Math.floor(d[i + 2] / C) * 65536 + Math.floor(d[i + 4] / C);
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(d[i + 2], d[i + 4], i);
+  }
+  const old = city.meta?.key === 'asakusa';
+  for (const b of city.buildings) {
+    const x = b.p[0], z = b.p[1];
+    let n = 0, night = 0, fine = 0;
+    for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) {
+      const l = grid.get((Math.floor(x / C) + gx) * 65536 + Math.floor(z / C) + gz);
+      if (l) for (let q = 0; q < l.length; q += 3) {
+        if (Math.abs(l[q] - x) > C || Math.abs(l[q + 1] - z) > C) continue;
+        const c = cat[d[l[q + 2] + 1]];
+        n++;
+        night += NIGHT_CATS[c] || 0;
+        if (c === 'elegant') fine++;
+      }
+    }
+    b.sf = n < 3 ? 0 : fine > n * 0.35 ? 3 : old ? 4 : night > n * 0.42 ? 2 : 1;
+  }
+}
+
+// Two shops side by side in buildings next to each other must not share a name. Where a wall starts at the
+// end of another building's wall along the same street, and its first shop would be the same kind with the same
+// name as that wall's last, the first shop takes another name (b.ns[wall]: how many names on, which addBuilding
+// passes to the shader with the wall's number; shopsOnWall gives the names).
+function shopNames(city) {
+  const walls = [], ends = new Map(), G = 2;
+  for (const b of city.buildings) {
+    if ((b.m || 0) >= 0.5 || (b.l2 && city.lod2Data)) continue;
+    const p = signedArea(b.p) < 0 ? reversed(b.p) : b.p, n = p.length / 2, tall = shopTall(b), flav = Math.min(b.sf || 0, 4);
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, x0 = p[2 * i], z0 = p[2 * i + 1], x1 = p[2 * j], z1 = p[2 * j + 1], len = Math.hypot(x1 - x0, z1 - z0);
+      if (len < 3) continue;
+      const w = { b, i, x0, z0, ux: (x1 - x0) / len, uz: (z1 - z0) / len, shops: shopsOnWall(len, wallKey(x0, z0, i), flav, tall) };
+      walls.push(w);
+      const k = Math.round(x1 / G) * 65536 + Math.round(z1 / G);
+      if (!ends.has(k)) ends.set(k, []);
+      ends.get(k).push(w, x1, z1);
+    }
+  }
+  const same = (a, c) => a.kind === c.kind && a.kind <= 4 && (a.kind !== 4 || a.sub === c.sub);
+  for (const w of walls) {
+    const first = w.shops[0];
+    if (!first) continue;
+    let left = null;
+    for (let gx = -1; gx <= 1 && !left; gx++) for (let gz = -1; gz <= 1 && !left; gz++) {
+      const l = ends.get((Math.round(w.x0 / G) + gx) * 65536 + Math.round(w.z0 / G) + gz);
+      if (l) for (let q = 0; q < l.length; q += 3) {
+        const o = l[q];
+        if (o.b !== w.b && Math.hypot(l[q + 1] - w.x0, l[q + 2] - w.z0) < 1.2 && o.ux * w.ux + o.uz * w.uz > 0.95) {
+          const last = o.shops[o.shops.length - 1]; // (its name, as moved on already if it is that wall's first too)
+          left = { ...last, ti: (last.ti + (last.j === 0 ? o.b.ns?.[o.i] || 0 : 0)) % last.R };
+          break;
+        }
+      }
+    }
+    if (!left || !same(left, first)) continue;
+    const right = w.shops[1] && same(w.shops[1], first) ? w.shops[1].ti : -1;
+    for (let sh = 0; sh < first.R; sh++) {
+      const t = (first.ti + sh) % first.R;
+      if (t !== left.ti && t !== right) { if (sh) (w.b.ns ||= {})[w.i] = sh; break; }
     }
   }
 }
@@ -146,7 +226,9 @@ function addBuilding(b, o) {
 export function buildingsMesh(records, material) {
   const o = { pos: [], nor: [], col: [], uv: [], info: [], b: [], idx: [] };
   for (const b of records) addBuilding(b, o);
-  return new THREE.Mesh(buildingGeometry(o), material);
+  const mesh = new THREE.Mesh(buildingGeometry(o), material);
+  mesh.layers.enable(2); // stands on the ground: the contact map draws it (shadows.js ContactMap)
+  return mesh;
 }
 
 function buildingGeometry(o) {
@@ -156,7 +238,7 @@ function buildingGeometry(o) {
   geo.setAttribute('aColor', new THREE.BufferAttribute(new Uint8Array(o.col), 3, true));
   geo.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(o.uv), 4));
   geo.setAttribute('aInfo', new THREE.BufferAttribute(new Uint8Array(o.info), 4, true));
-  geo.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(o.b), 2));
+  geo.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(o.b), 4));
   const count = o.pos.length / 3;
   geo.setIndex(new THREE.BufferAttribute(count > 65535 ? new Uint32Array(o.idx) : new Uint16Array(o.idx), 1));
   geo.computeBoundingSphere();
@@ -437,6 +519,8 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   await breathe();
 
   // buildings, grouped into square chunks so the renderer can cull what is off screen
+  await shopFlavours(city);
+  shopNames(city);
   const chunks = new Map();
   for (const b of city.buildings) {
     if (b.lm != null && skip.has(b.lm)) continue;
@@ -453,6 +537,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
     for (const b of list) addBuilding(b, o);
     const mesh = new THREE.Mesh(buildingGeometry(o), material);
     mesh.layers.enable(1); // layer 1 = things that cast sun shadows
+    mesh.layers.enable(2); // layer 2 = buildings, for the contact map (shadows.js ContactMap)
     scene.add(mesh);
     stats.triangles += o.idx.length / 3;
     done += list.length;
