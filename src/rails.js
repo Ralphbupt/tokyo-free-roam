@@ -10,6 +10,7 @@
 
 import * as THREE from 'three';
 import { flatMaterial } from './shaders.js';
+import { pauses, whole } from './steps.js';
 
 const BED_CORE = 1.35, BED_EDGE = 2.45, BED_TOP = 0.36, BED_FOOT = 0.06; // m: half-widths and heights over the deck or ground
 const DECK_HALF = 2.55, SLAB = 1.15, PARAPET = 1.05, PARAPET_T = 0.25;
@@ -155,6 +156,10 @@ function groundRoads(roads) {
 
 // ---------------------------------------------------------------- everything
 export function addRails(scene, city) {
+  return whole(addRailsSteps(scene, city));
+}
+// The same in steps (a generator: a pause every few ms), for a district built between frames (district.js).
+export function* addRailsSteps(scene, city, due = pauses()) {
   const data = city.rails;
   const stats = { tracks: 0, km: 0, piers: 0, portals: 0, platforms: 0, triangles: 0, drawCalls: 0 };
   if (!data || !data.t || !data.t.length) return { stats, meshes: [] };
@@ -183,6 +188,7 @@ export function addRails(scene, city) {
   const portalsAt = new Grid(30), portalList = [];
   const pierSpots = []; // [x, z, deck height, heading in degrees] of every pier bent, for finding them
   for (const t of tracks) {
+    if (due()) yield 'rails';
     const P = t.pts, n = P.length;
     if (n < 2) continue;
     stats.tracks++;
@@ -320,6 +326,7 @@ export function addRails(scene, city) {
 
   // ---- platforms: a slab up to the top, and a canopy on columns along most of the length
   for (const pf of data.pf || []) {
+    if (due()) yield 'rails';
     const ring = [];
     for (let i = 0; i < pf.p.length; i += 2) ring.push(new THREE.Vector2(pf.p[i], pf.p[i + 1]));
     if (THREE.ShapeUtils.isClockWise(ring)) ring.reverse();
@@ -351,8 +358,11 @@ export function addRails(scene, city) {
     stats.triangles += o.idx.length / 3;
     stats.drawCalls++;
   };
+  if (due()) yield 'rails';
   add(bed, bedMaterial(), 'Rail trackbeds', true);
+  if (due()) yield 'rails';
   add(st, flatMaterial({ doubleSide: true }), 'Rail structures', false);
+  if (due()) yield 'rails';
   add(lit, flatMaterial({ doubleSide: true, emissive: [0.42, 0.42, 0.38] }), 'Rail platforms', false);
   stats.km = Math.round(stats.km * 10) / 10;
   return { stats, meshes, piers: pierSpots };

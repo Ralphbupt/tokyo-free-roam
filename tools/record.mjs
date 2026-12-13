@@ -7,21 +7,25 @@
 //   node tools/record.mjs --film shots/tokyo/film.json [clip numbers] [--assemble renders/preview/film.mp4]
 //        every clip of the film's order, each from its own district, to the file the order names for it
 //        (defaults for a preview: 1280x720, 30 fps, 12 samples, drawn at twice the size); --assemble then joins
-//        them (tools/assemble.mjs, at --crf, default 14)
+//        them (tools/assemble.mjs, at --crf, default 14, and at the recording's --width, --height and --fps).
+//        Each take goes to its clip's "file" (the dev server writes it under a temporary name in
+//        renders/capture, then it is moved there); an existing file is never replaced unless --overwrite.
 // samples: renders averaged into each frame (motion blur and smooth edges; 1 = none); shutter: the part of
 // each frame's time they are spread over. supersample: draw this many times larger than the video and let
 // ffmpeg shrink it (lanczos). At 1 the samples' sub-pixel jitter acts as a one-pixel box filter and the
 // picture is soft; at 2 signs, window grids and edges come out crisp, and the glow is tighter.
 //        [--url http://localhost:5183]
+//        [--inject tools/mecha-driver.js]: a script evaluated in the page once it has loaded, before recording
+//        (a film can name one as "inject"; shots/mecha/film.json does)
 //
 // A shots file belongs to one district ("area" in the file, as tools/make-shots.mjs writes it; else the AREA
 // environment variable): the game is opened at <url>/?area=<district>.
 // The dev server must be running (npm run dev -- --port 5183).
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 
 const { values, positionals } = parseArgs({
@@ -39,6 +43,8 @@ const { values, positionals } = parseArgs({
     film: { type: 'string' },
     assemble: { type: 'string' },
     crf: { type: 'string', default: '14' },
+    inject: { type: 'string' },
+    overwrite: { type: 'boolean', default: false },
   },
 });
 const slug = (text) => String(text || 'shot').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'shot';
@@ -62,16 +68,20 @@ if (values.film) {
     if (clip.area && clip.area !== source.area) throw new Error(`${clip.shots} is ${source.area}, but the film says ${clip.area}`);
     const index = source.shots.findIndex((s) => s.name === clip.shot);
     if (index < 0) throw new Error(`${clip.shots} has no shot named "${clip.shot}"`);
-    const name = basename(clip.file, '.mp4');
+    // the take is drawn under a name of its own (renders/capture/take-<pid>-<shot>.mp4) and then moved to
+    // clip.file, so a take can only ever land where the film says, and never on another file in renders/capture
+    if (existsSync(clip.file) && !values.overwrite) throw new Error(`${clip.file} exists (an earlier take): point the film at a new file, or pass --overwrite`);
+    const name = `take-${process.pid}-${slug(clip.shot)}`, dest = clip.file;
     const last = jobs.at(-1);
-    if (last?.file === clip.shots) last.recordings.push({ index, name });
-    else jobs.push({ file: clip.shots, source, recordings: [{ index, name }] });
+    if (last?.file === clip.shots) last.recordings.push({ index, name, dest });
+    else jobs.push({ file: clip.shots, source, recordings: [{ index, name, dest }] });
   }
   values.width ??= String(film.size?.[0] || 1280);
   values.height ??= String(film.size?.[1] || 720);
   values.fps ??= String(film.fps || 30);
   values.samples ??= '12';
   values.supersample ??= '2';
+  values.inject ??= film.inject;
 } else {
   if (!positionals.length) {
     console.error('Usage: node tools/record.mjs <shots.json> [shot numbers] [--width 2560 --height 1440 --supersample 1.5 --fps 60] | --film shots/tokyo/film.json');
@@ -97,7 +107,7 @@ if (!(await fetch(base).then((r) => r.ok, () => false))) throw new Error(`The de
 
 for (const job of jobs) await recordJob(job);
 if (film && values.assemble) {
-  const code = await new Promise((done) => spawn(process.execPath, [new URL('./assemble.mjs', import.meta.url).pathname, values.film, '--out', values.assemble, '--crf', values.crf], { stdio: 'inherit' }).on('close', done));
+  const code = await new Promise((done) => spawn(process.execPath, [new URL('./assemble.mjs', import.meta.url).pathname, values.film, '--out', values.assemble, '--crf', values.crf, '--width', values.width, '--height', values.height, '--fps', values.fps], { stdio: 'inherit' }).on('close', done));
   if (code !== 0) throw new Error('assembling the film failed');
 }
 
@@ -189,8 +199,9 @@ async function recordJob({ file, source, recordings }) {
     const card = await run(`(() => { const gl = window.__game.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'); return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER); })()`);
     console.log(`graphics: ${card}`);
     if (/swiftshader|llvmpipe|software/i.test(card)) console.log('  (this is software drawing: it works, slowly)');
+    if (values.inject) console.log(`${values.inject}: ${await run(await readFile(values.inject, 'utf8'))}`);
 
-    for (const { index, name } of recordings) {
+    for (const { index, name, dest } of recordings) {
       const shot = source.shots[index];
       process.stdout.write(`${name}: ${shot.duration} s `);
       const job = run(`window.__game.record(${JSON.stringify(source)}, ${index}, ${JSON.stringify({ ...options, name })}).then(JSON.stringify)`).then(JSON.parse);
@@ -200,6 +211,11 @@ async function recordJob({ file, source, recordings }) {
       const result = await job.finally(() => clearInterval(dots));
       if (result.error) throw new Error(`${name}: ${result.error}`);
       // a scripted drive (src/autodrive.js) comes with its car and camera, frame by frame, next to the video
+      if (dest && result.file) {
+        await mkdir(dirname(resolve(dest)), { recursive: true });
+        await rename(resolve(result.file), resolve(dest));
+        result.file = dest;
+      }
       if (result.track && result.file) await writeFile(result.file.replace(/\.mp4$/, '.track.json'), JSON.stringify(result.track));
       console.log(` ${result.sent} frames in ${result.seconds.toFixed(0)} s, drawn at ${result.drawn.join('x')} -> ${result.file} (${(result.bytes / 1e6).toFixed(1)} MB)`);
     }

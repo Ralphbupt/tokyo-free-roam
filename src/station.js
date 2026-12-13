@@ -19,6 +19,7 @@
 import * as THREE from 'three';
 import { Earcut } from 'three/src/extras/Earcut.js';
 import { towerMaterial } from './towers.js';
+import { pauses, whole } from './steps.js';
 
 const BRICK = [0.6, 0.255, 0.17], STONE = [0.88, 0.86, 0.8], GRANITE = [0.6, 0.59, 0.56], SLATE = [0.19, 0.2, 0.22];
 const GLASS = [0.11, 0.13, 0.15], METAL = [0.42, 0.44, 0.42], CANOPY = [0.5, 0.58, 0.62], STEEL = [0.26, 0.28, 0.3];
@@ -460,6 +461,11 @@ function inPoly(u, v, ft) {
 }
 
 export function stationGeometry(st) {
+  return whole(stationGeometrySteps(st));
+}
+// The same in steps (a generator: a pause every few ms between walls and pieces), for a district built
+// between frames (city.js).
+function* stationGeometrySteps(st, due = pauses()) {
   const b = new Builder(st);
   const ft = st.ft, n = ft.length / 2, D = st.domes;
   // pavilions along the front: [u0, u1, v0, v1, wall top, roof top, kind]
@@ -470,6 +476,7 @@ export function stationGeometry(st) {
   ];
   // ---- walls, dressed, all round the LOD2 footprint
   for (let i = 0; i < n; i++) {
+    if (due()) yield 'station';
     const p = [ft[2 * i], ft[2 * i + 1]], q = [ft[2 * ((i + 1) % n)], ft[2 * ((i + 1) % n) + 1]];
     const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
     if (L < 0.05) continue;
@@ -498,6 +505,7 @@ export function stationGeometry(st) {
   barRoof(b, [-34, -1.5], [-70, -31], 10.2, CORNICE, RIDGE);
   // ---- pavilions: upper walls above the cornice, then their roofs
   for (const [u0, u1, v0, v1, top, roofTop, kind] of PAV) {
+    if (due()) yield 'station';
     if (top > CORNICE + 0.3) {
       for (const [p, q] of [[[u0, v1], [u1, v1]], [[u1, v1], [u1, v0]], [[u0, v0], [u0, v1]], [[u1, v0], [u0, v0]]]) {
         const L = Math.hypot(q[0] - p[0], q[1] - p[1]), out = [(q[1] - p[1]) / L, -(q[0] - p[0]) / L];
@@ -517,6 +525,7 @@ export function stationGeometry(st) {
   }
   // ---- the domed pavilions
   for (const cu of [0, D]) {
+    if (due()) yield 'station';
     dome(b, cu, 2.5);
     for (const [du, dv] of [[-12.6, 19.5], [12.6, 19.5], [-12.6, -15.5], [12.6, -15.5]]) turret(b, cu + du, dv);
     // entrance canopy of glass and steel on the square
@@ -529,7 +538,11 @@ export function stationGeometry(st) {
   // ---- the platform roofs behind (city.lod2.station.sheds: PLATEAU's blocks over the tracks), open
   // underneath so that the trains show: metal roofing with a skylight down the middle and ribs across,
   // a fascia round the edge, lit from below at night, on two rows of columns
-  for (const sh of st.sheds || []) shed(b, sh);
+  for (const sh of st.sheds || []) {
+    if (due()) yield 'station';
+    shed(b, sh);
+  }
+  if (due()) yield 'station';
   return { geometry: b.geometry(), triangles: b.idx.length / 3 };
 }
 
@@ -569,9 +582,13 @@ function shed(b, { h, p, front }) {
 
 // Adds the station (city.lod2.station) to the scene as one mesh named 'tokyostation'. Returns it, or null.
 export function addStation(scene, city) {
+  return whole(addStationSteps(scene, city));
+}
+// The same in steps (a generator), for a district built between frames (city.js).
+export function* addStationSteps(scene, city, due = pauses()) {
   const st = city.lod2?.station;
   if (!st) return null;
-  const { geometry, triangles } = stationGeometry(st);
+  const { geometry, triangles } = yield* stationGeometrySteps(st, due);
   const mesh = new THREE.Mesh(geometry, towerMaterial());
   mesh.name = 'tokyostation';
   mesh.userData.triangles = triangles;

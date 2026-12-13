@@ -75,6 +75,7 @@ ap.add_argument("--game-models", action="store_true", help="use the game's light
 ap.add_argument("--landmark-maps", type=int, default=1, help="a landmark drawn from its original: 1 keeps its own roughness, metal and relief maps, 0 uses its colour only")
 ap.add_argument("--night-sky", type=float, default=2.6, help="night: strength of the glow the sky gives back, which fills every unlit road and wall (0.6: the dark streets of the first probes)")
 ap.add_argument("--lamp-glow", type=float, default=520.0, help="night: brightness of a street lamp, and with it of its pool on the pavement and its halo (300: the first probes)")
+ap.add_argument("--transform", default="AgX", help="the view transform: AgX (soft, desaturates bright colour), or 'Khronos PBR Neutral' (keeps the fireworks' and the tower's hue)")
 ap.add_argument("--look", default="AgX - High Contrast", help="the view transform's look, e.g. 'AgX - Base Contrast' for softer shadows")
 # ---- the day look (round 2, 2026-11-27): every number here has its reasoning where it is used
 lk = ap.add_argument_group("day look")
@@ -103,6 +104,7 @@ lk.add_argument("--smooth-trees", type=int, default=0, help="1: smooth-shade the
 lk.add_argument("--clouds", default="dome", choices=("off", "dome", "slices"), help="day clouds: dome (default) = a soft procedural layer of fair-weather cumulus in the sky itself (no shadows, no steps); off; slices = the old 24-slice layer with shadows (posterises)")
 lk.add_argument("--cloud-cover", type=float, default=0.3, help="dome clouds: share of the sky covered")
 lk.add_argument("--sky", default="night", choices=("night", "dusk"), help="night sky: night = near-black blue with stars and the city's glow at the horizon; dusk = the old blue-hour gradient")
+lk.add_argument("--night-zenith", type=float, default=1.0, help="night sky: brightness of the near-black blue overhead (x; the game's is about 5)")
 lk.add_argument("--stars", type=float, default=0.6, help="night sky: brightness of the stars (0 = none)")
 lk.add_argument("--format", default="png16", choices=("png16", "png8", "exr"), help="frames: png16 (default), png8 (Blender dithers it: no banding in 8 bits), exr (half float)")
 lk.add_argument("--sign-glow", type=float, default=2.0, help="night: a sign's light = its picture x its glow x this")
@@ -118,6 +120,8 @@ st.add_argument("--street-glow", type=float, default=1.5, help="night: street fu
 st.add_argument("--street-light-glow", type=float, default=150.0, help="night: the small extra lights of scene.json street.lights (vending machines, bus shelters, pole lamps); 0 = none")
 st.add_argument("--station-glow", type=float, default=3.0, help="night: Tokyo Station's floodlights and lit windows (its per-vertex glow) x this")
 st.add_argument("--firework-streak", type=float, default=1.0 / 30.0, help="fireworks: seconds of motion each star is drawn along (a shutter); 0 = round dots")
+st.add_argument("--tower-glow", type=float, default=4.0, help="night: Tokyo Tower / Skytree floodlight, times the per-vertex glow (towers.js values are ~0.3-1)")
+st.add_argument("--tower-peak", type=float, default=0.0, help="night: roll the towers' light off towards this (per channel, after --tower-glow), so the deck glass and the white bands keep their shape instead of burning to flat white; 0 = no roll-off")
 st.add_argument("--firework-peak", type=float, default=1.5, help="fireworks: a star's colour x brightness is rolled off towards this (the bake goes to 8)")
 st.add_argument("--firework-glow", type=float, default=5.0, help="fireworks: brightness of a star for the camera (x its baked colour x brightness)")
 st.add_argument("--firework-size", type=float, default=1.0, help="fireworks: x the baked radius of each star")
@@ -126,6 +130,19 @@ st.add_argument("--trains", type=int, default=1, help="0: no trains even if the 
 st.add_argument("--train-window-glow", type=float, default=1.8, help="night: brightness of the trains' lit windows")
 st.add_argument("--sun-file", default=None, help="per-shot sun: a JSON {\"<area>/<shot>\": {\"bearing\": deg, \"elevation\": deg}} (default: tools/render/sun.json beside this script)")
 st.add_argument("--film", default=None, help="the cut (film.json): a clip's \"sun\": {bearing, elevation} sets this shot's sun (default: <root>/../film.json if there)")
+mc = ap.add_argument_group("the mecha film (tools/blender_mecha.py; nothing changes without --mecha)")
+mc.add_argument("--mecha", default=None, help="a mecha bake (export/<area>/mecha/NN-<shot>.json, from node tools/mecha-film.mjs bake): put the player's mecha in, frame by frame with --shot (the same shot, baked at the same fps)")
+mc.add_argument("--mecha-frame", type=int, default=0, help="for a still (no --shot): which of the bake's frames the mecha is posed at")
+mc.add_argument("--mecha-glow", type=float, default=6.0, help="the visor's, core's and accents' light (x the mesh's glow)")
+mc.add_argument("--mecha-flame", type=float, default=12.0, help="brightness of the thrusters' fire for the camera")
+mc.add_argument("--mecha-light", type=float, default=250.0, help="watts of the fire's real light on the mecha and round it (the core and eyes get a little of it)")
+mc.add_argument("--mecha-trail", type=float, default=10.0, help="brightness of the wing-tip trails")
+mc.add_argument("--mecha-key", type=float, default=600.0, help="the film key light on the mecha (watts, x the bake's fx.key); 0 = none")
+mc.add_argument("--mecha-rim", type=float, default=900.0, help="the film rim light on the mecha (watts, x the bake's fx.rim); 0 = none")
+mc.add_argument("--mecha-trail-life", type=float, default=0.12, help="seconds of wing-tip path the trails show (the film's, tools/mecha-driver.js)")
+mc.add_argument("--mecha-trail-width", type=float, default=0.045, help="half-width of a trail at the wing tip, metres")
+mc.add_argument("--mecha-paint-gamma", type=float, default=2.2, help="the armour's paint: the game's colour fractions to the power of this (2.2: sRGB; lower lifts the dark navy plates towards how the game shows them)")
+mc.add_argument("--mecha-wear", type=float, default=1.0, help="paint worn off the armour's edges (0 = none)")
 lk.add_argument("--timing", default=None, help="append one JSON line per rendered frame (build seconds, render seconds) to this file")
 args = ap.parse_args(argv)
 blender_facade.WALL_MAX, blender_facade.WALL_KNEE = args.wall_albedo_max, args.wall_albedo_knee
@@ -512,7 +529,7 @@ def plain_material(obj, roughness=0.9, wet=0.0, kind=None):
 LAMP_GLOW, NIGHT_EXPOSURE = args.lamp_glow, -1.0  # (and WINDOW_GLOW in blender_facade.py)
 HEADLIGHT, HEADLIGHT_SEEN = 4000.0, 700.0  # what a headlamp throws on the road, and how bright the lamp itself looks
 TREE_FILL = 0.24  # night: the glow a tree's leaves keep from the street's lamps and windows
-TOWER_GLOW = 4.0  # night: Tokyo Tower / Skytree floodlight, times the per-vertex glow (towers.js values are ~0.3-1)
+TOWER_GLOW = args.tower_glow  # night: Tokyo Tower / Skytree floodlight, times the per-vertex glow (towers.js values are ~0.3-1)
 FAR_ROAD_GLOW = 6.0  # night: the far main roads' glow, times the game's emissive colour
 WET_ROUGHNESS, WET_POOLS = 0.22, (0.5, 0.64)  # wet asphalt between the pools; the noise levels a pool forms between
 DAYLIGHT_EXPOSURE = -2.6  # stops: what the meter gives for a sunlit skyline under this sky
@@ -766,8 +783,19 @@ def tower_material(obj, glow):
         nt.links.new(r, comb.inputs[0])
         nt.links.new(g, comb.inputs[1])
         nt.links.new(b, comb.inputs[2])
-        nt.links.new(comb.outputs[0], bsdf.inputs["Emission Color"])
-        bsdf.inputs["Emission Strength"].default_value = TOWER_GLOW * glow.get("strength", 1.0) * args.night
+        k = TOWER_GLOW * glow.get("strength", 1.0) * args.night
+        if args.tower_peak > 0:
+            # each channel x k, rolled off towards --tower-peak: peak (1 - exp(-x k / peak))
+            P = args.tower_peak
+            roll = nt.nodes.new("ShaderNodeCombineColor")
+            for ch, src in enumerate((r, g, b)):
+                e = math_node(nt, "EXPONENT", math_node(nt, "MULTIPLY", src, -k / P))
+                nt.links.new(math_node(nt, "MULTIPLY", math_node(nt, "SUBTRACT", 1.0, e), P), roll.inputs[ch])
+            nt.links.new(roll.outputs[0], bsdf.inputs["Emission Color"])
+            k = 1.0
+        else:
+            nt.links.new(comb.outputs[0], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = k
         if WAVES:
             # during the light show the tower's own lights pulse, in bands climbing it (src/towers.js):
             # x (1 + on x (0.15 + 1.1 (0.5 + 0.5 sin(2.4 t - 0.03 y))^4)), on = behind the show's front
@@ -778,7 +806,7 @@ def tower_material(obj, glow):
             nt.links.new(geo.outputs["Position"], sep.inputs[0])
             wave = F.op("POWER", 0.5 + 0.5 * F.op("SINE", t * 2.4 - F.E(sep.outputs["Z"]) * 0.03), 4.0)
             pulse = 1.0 + on * (0.15 + 1.1 * wave)
-            F.put(bsdf.inputs["Emission Strength"], pulse * (TOWER_GLOW * glow.get("strength", 1.0) * args.night))
+            F.put(bsdf.inputs["Emission Strength"], pulse * k)
     obj.data.materials.clear()
     obj.data.materials.append(mat)
 
@@ -2019,7 +2047,7 @@ else:
         glow.inputs["From Min"].default_value, glow.inputs["From Max"].default_value = 0.22, -0.01
         wn.links.new(z, glow.inputs["Value"])
         g2 = W("POWER", glow.outputs["Result"], 1.6)
-        seen = mix_colour(wn, g2, tuple(c * k for c in (0.0016, 0.0026, 0.0075)), tuple(c * k for c in (0.078, 0.066, 0.1)))
+        seen = mix_colour(wn, g2, tuple(c * k * args.night_zenith for c in (0.0016, 0.0026, 0.0075)), tuple(c * k for c in (0.078, 0.066, 0.1)))
         if args.stars > 0:
             cell = wn.nodes.new("ShaderNodeTexVoronoi")
             cell.voronoi_dimensions = "3D"
@@ -2311,6 +2339,17 @@ if SHOT:
             layer.keyframe_insert('["drift_seconds"]', frame=i)
     log("shot \"%s\": %d frames at %g fps, rendering %d of them" % (SHOT.get("name", ""), len(SHOT["frame"]), SHOT["fps"], len(FRAMES)))
 
+MECHA = None
+if args.mecha:
+    import blender_mecha
+    MECHA = blender_mecha.Mecha(args.mecha, scene, night=args.night, glow=args.mecha_glow, flame=args.mecha_flame, light=args.mecha_light, trail=args.mecha_trail, log=log, key=args.mecha_key, rim=args.mecha_rim, wear=args.mecha_wear, trail_life=args.mecha_trail_life, trail_width=args.mecha_trail_width, paint_gamma=args.mecha_paint_gamma)
+    if SHOT:
+        if len(MECHA.frames) != len(SHOT["frame"]) or MECHA.bake.get("fps") != SHOT.get("fps"):
+            log("mecha: WARNING the bake has %d frames at %s fps, the shot %d at %s" % (len(MECHA.frames), MECHA.bake.get("fps"), len(SHOT["frame"]), SHOT.get("fps")))
+        MECHA.key(range(min(len(MECHA.frames), len(SHOT["frame"]))))
+    else:
+        MECHA.pose(args.mecha_frame, json.loads(args.camera)["pos"] if args.camera else None)
+
 
 def pose_frame(i):
     """Put the camera, the traffic and the people where frame i of the shot has them."""
@@ -2330,6 +2369,8 @@ def pose_frame(i):
     if FIREWORKS:
         place_fireworks(SHOT["frame"][i].get("fireworks"), SHOT["frame"][i].get("fwLights"),
                         SHOT["frame"][i - 1].get("fireworks") if i > 0 else None, SHOT["frame"][i]["cam"]["pos"])
+    if MECHA and i < len(MECHA.frames):
+        MECHA.pose(i, SHOT["frame"][i]["cam"]["pos"])
 
 # ------------------------------------------------------------------ render settings
 scene.render.engine = "CYCLES"
@@ -2377,11 +2418,12 @@ if args.format == "exr":
     scene.render.image_settings.file_format, scene.render.image_settings.exr_codec = "OPEN_EXR", "DWAA"
 scene.render.dither_intensity = 1.5
 scene.render.filepath = os.path.abspath(args.out)
-scene.view_settings.view_transform = "AgX"
-try:
-    scene.view_settings.look = args.look
-except TypeError:  # 5.x drops the "AgX - " prefix from the look names
-    scene.view_settings.look = args.look.replace("AgX - ", "")
+scene.view_settings.view_transform = args.transform
+if args.transform == "AgX":
+    try:
+        scene.view_settings.look = args.look
+    except TypeError:  # 5.x drops the "AgX - " prefix from the look names
+        scene.view_settings.look = args.look.replace("AgX - ", "")
 
 # ------------------------------------------------------------------ air
 def add_aerial_perspective():

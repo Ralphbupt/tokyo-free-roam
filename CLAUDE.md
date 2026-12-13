@@ -31,7 +31,7 @@ npm run bake      # 把镜头烘成逐帧机位
 
 Overpass（OSM 下载服务）经常 504 或超时，`fetch-osm.mjs` 会换节点重试，已下好的文件会跳过。失败了隔几分钟再跑，不要改查询。
 
-绿地和水面一直下不来时，用 `AREA=<区> node tools/nature-from-cache.mjs` 从 `~/tokyo-nights` 的全东京缓存里裁一份。涩谷的 `nature.json` 就是这么来的（2026-11-26），里面没有单棵树和码头。等 Overpass 恢复后可以 `node tools/fetch-osm.mjs --force` 换成完整的。
+绿地和水面一直下不来时，用 `AREA=<区> node tools/nature-from-cache.mjs` 从 `data/raw/osm-cache/` 的全东京缓存里裁一份。涩谷的 `nature.json` 就是这么来的（2026-11-26），里面没有单棵树和码头。等 Overpass 恢复后可以 `node tools/fetch-osm.mjs --force` 换成完整的。
 
 `shots/check-views.json` 是验收用的固定机位，八个：全景、站前高楼群、代代木公园、十字路口街景、夜景，以及三个站在人行道上的（`06-shopfront` 正对店面、`07-lane` 窄巷、`08-sidewalk` 沿街）。改前改后都用它截图对照；街面的改动必须看后三个，白天和夜里各一套。
 
@@ -56,19 +56,49 @@ npx wrangler pages deploy dist --project-name tokyo-free-roam --branch main --co
 
 发布后必须用 curl 取线上的 `/assets/index-*.js`，确认是 200、类型是 JavaScript、大小对得上，再用浏览器打开。刚发布完时自定义域名可能把首页 HTML 当成新脚本返回，而 `/assets/*` 是永久缓存，浏览器一旦缓存就卡在加载页。真碰上了就改 `src/main.js` 里的 `window.__build` 让脚本换个文件名，重新发布。
 
+## Making a film
+
+The mecha film (about 30 s, 1080p60) is choreographed in `tools/mecha-shots.mjs` and recorded from the game itself. The full guide, with the checks and the Blender path, is in `docs/FILM.md`. With the dev server running:
+
+```bash
+node tools/mecha-film.mjs plan && python3 tools/mecha_score.py      # shot files, film order, cues, diagrams; then the score
+node tools/record.mjs --film shots/mecha/film-draft-1.json --url http://localhost:5183 --width 960 --height 540 --fps 30 --samples 6
+node tools/assemble.mjs shots/mecha/film-draft-1.json --out renders/preview/mecha-draft-1.mp4 --width 960 --height 540 --fps 30
+node tools/mecha-film.mjs motion renders/preview/mecha-draft-1.mp4   # under 4 = a frozen stretch
+```
+
+- **Draft at 540p first** and show it to the user. Record 1080p60 (`--width 1920 --height 1080 --fps 60 --samples 16`) only after the draft is approved.
+- **Every take goes in a new folder** (a film order of its own pointing at `renders/draft-N/` or `renders/capture-vN/`). Never overwrite a take that was accepted, and never pass `--overwrite` on one.
+- **Look at contact sheets of every shot** (4 frames a second), not only the shots you changed, plus the `plan` report and `motion`. When the numbers and the pictures disagree, the pictures win.
+- **No frozen landmark "full views".** Every shot needs a move, of the mecha or the camera. A still view of a tower with the mecha small or gone is dead air.
+- Re-run the score after every `plan`: the mecha's sounds follow the shots.
+- The title card carries the PLATEAU, OpenStreetMap and MIT credits (see `docs/FILM.md`).
+
 ## 数据从哪来
 
 | 内容 | 来源 | 文件 |
 | --- | --- | --- |
-| 楼的轮廓和高度 | PLATEAU 实测，读 `~/tokyo-nights/data/raw/plateau-bin/<区码>.bin` | `tools/plateau.mjs`、`tools/plateau-buildings.mjs` → `data/raw/<区>/buildings.json` |
+| 楼的轮廓和高度 | PLATEAU 实测，读 `data/raw/plateau-bin/<区码>.bin` | `tools/plateau.mjs`、`tools/plateau-buildings.mjs` → `data/raw/<区>/buildings.json` |
 | 楼的名字、材质标签 | OSM，按中心点落在哪个 PLATEAU 轮廓里对上去 | 同上 |
 | 道路、绿地、水面、树 | OSM | `tools/fetch-osm.mjs` → `data/raw/<区>/{roads,nature}.json` |
+| 远景的水面、绿地、干道 | OSM 全东京缓存，从 Geofabrik 关东整包里抽出来 | `tools/osm-caches.py` → `data/raw/osm-cache/*.json`，`tools/far-city.mjs` 读 |
 | 以上合成 | | `tools/build-city.mjs` → `public/cities/<区>.json` |
 
 - 核心区列表在 `tools/area.mjs`，每个区是一个经纬度方框。工具用环境变量 `AREA` 选区，浏览器用 `?area=`。涩谷：南到涩谷站，北到代代木公园和明治神宫，约 2.4 × 3.1 公里，14,411 栋楼。
 - `plateau-buildings.mjs` 把 PLATEAU 数据写成 Overpass 下载的格式，所以 `build-city.mjs` 不用知道楼换了来源。**东京的楼高不要用 OSM**，OSM 在东京只有百分之几的楼标了高度。
-- 涩谷区的 PLATEAU LOD2 原始数据（真实屋顶形状，4.5 GB）在 `~/tokyo-nights/data/raw/shibuya/udx/bldg/`。地标要真实造型时优先用它，不用花钱生成模型。
-- `~/tokyo-nights` 是另一个项目，这里只读它的数据，不要改它的文件。
+- 各区的 PLATEAU LOD2 原始数据（真实屋顶形状）在 `data/raw/lod2/<区码>/`，涩谷区是 `13113`，用 `AREA=<区> node tools/lod2-fetch.mjs` 只下需要的 1 公里网格。地标要真实造型时优先用它，不用花钱生成模型。
+- 这些原始数据都在 `data/raw/` 里，不进 git。原来放在 `~/tokyo-nights` 的那份已经删了（2026-12-07），不要再引用那个目录。从零重建（约半小时，下载约 6 GB，最后留下约 8 GB，其中 LOD2 占 7.3 GB）：
+
+```bash
+node tools/fetch-plateau.mjs --list                                        # PLATEAU 目录 → data/raw/plateau-ckan.json
+tools/fetch-convert-purge.sh $(node tools/fetch-plateau.mjs --codes far)   # 48 个市区町村 → data/raw/plateau-bin/（231 MB），逐个下载、转换、删原始 GML，峰值多占约 3.5 GB
+curl -L -o data/raw/osm/kanto-latest.osm.pbf https://download.geofabrik.de/asia/japan/kanto-latest.osm.pbf   # 531 MB
+python3 -m venv /tmp/osmenv && /tmp/osmenv/bin/pip install osmium         # 不进 package.json
+/tmp/osmenv/bin/python -I tools/osm-caches.py data/raw/osm/kanto-latest.osm.pbf data/raw/osm-cache
+for a in shibuya shinjuku tower marunouchi asakusa; do AREA=$a node tools/lod2-fetch.mjs; done   # LOD2，约 7 GB
+```
+
+  `far` 是远景实际读到的 48 个（23 区、12 个多摩市、川崎、12 个埼玉市町），`tools/fetch-plateau.mjs` 里的 `FAR`。更多说明见 `docs/TILES.md`。
 
 ## 坐标
 

@@ -8,8 +8,9 @@ import * as THREE from 'three';
 import { Earcut } from 'three/src/extras/Earcut.js';
 import { buildingMaterial, flatMaterial, waterMaterial, lightsMaterial, wallKey, shopsOnWall, shopTall } from './shaders.js';
 import { roadLayout } from './road-layout.js';
-import { addLod2 } from './lod2.js';
-import { addStation } from './station.js';
+import { addLod2Steps } from './lod2.js';
+import { addStationSteps } from './station.js';
+import { pauses, whole, stepped } from './steps.js';
 
 const CHUNK = 500;
 const tick = () => new Promise((r) => setTimeout(r));
@@ -148,7 +149,7 @@ function addBuilding(b, o) {
 // public/signs/signs.json): 0 calm (few signs), 1 shopping, 2 nightlife, 3 elegant, 4 old town (Asakusa's).
 const NIGHT_CATS = { bar: 1, karaoke: 1, play: 1, izakaya: 0.5 };
 let sheetReq = null;
-async function shopFlavours(city) {
+async function shopFlavours(city, due = () => false, breathe = null) {
   sheetReq ||= fetch('/signs/signs.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   const sheet = await sheetReq, d = city.signs?.d;
   if (!sheet || !d || !d.length) return;
@@ -161,6 +162,7 @@ async function shopFlavours(city) {
   }
   const old = city.meta?.key === 'asakusa';
   for (const b of city.buildings) {
+    if (due()) await breathe();
     const x = b.p[0], z = b.p[1];
     let n = 0, night = 0, fine = 0;
     for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) {
@@ -180,10 +182,12 @@ async function shopFlavours(city) {
 // Two shops side by side in buildings next to each other must not share a name. Where a wall starts at the
 // end of another building's wall along the same street, and its first shop would be the same kind with the same
 // name as that wall's last, the first shop takes another name (b.ns[wall]: how many names on, which addBuilding
-// passes to the shader with the wall's number; shopsOnWall gives the names).
-function shopNames(city) {
+// passes to the shader with the wall's number; shopsOnWall gives the names). A generator: it may pause when
+// due() says so (steps.js).
+function* shopNamesSteps(city, due) {
   const walls = [], ends = new Map(), G = 2;
   for (const b of city.buildings) {
+    if (due()) yield 'shop names';
     if ((b.m || 0) >= 0.5 || (b.l2 && city.lod2Data)) continue;
     const p = signedArea(b.p) < 0 ? reversed(b.p) : b.p, n = p.length / 2, tall = shopTall(b), flav = Math.min(b.sf || 0, 4);
     for (let i = 0; i < n; i++) {
@@ -198,6 +202,7 @@ function shopNames(city) {
   }
   const same = (a, c) => a.kind === c.kind && a.kind <= 4 && (a.kind !== 4 || a.sub === c.sub);
   for (const w of walls) {
+    if (due()) yield 'shop names';
     const first = w.shops[0];
     if (!first) continue;
     let left = null;
@@ -224,23 +229,40 @@ function shopNames(city) {
 // One mesh for a list of building records ({ p, h, c, s, st, g, m, ... } as in city.json), drawn with the
 // given building material. For anything that wants more buildings than the map holds (src/surroundings.js).
 export function buildingsMesh(records, material) {
+  return whole(buildingsMeshSteps(records, material));
+}
+// The same in steps (a generator: it pauses when due() says so; steps.js), for the far city built between
+// frames (far-city.js).
+export function* buildingsMeshSteps(records, material, due = () => false) {
   const o = { pos: [], nor: [], col: [], uv: [], info: [], b: [], idx: [] };
-  for (const b of records) addBuilding(b, o);
-  const mesh = new THREE.Mesh(buildingGeometry(o), material);
+  for (const b of records) {
+    addBuilding(b, o);
+    if (due()) yield 'buildings';
+  }
+  const mesh = new THREE.Mesh(yield* buildingGeometrySteps(o, due), material);
   mesh.layers.enable(2); // stands on the ground: the contact map draws it (shadows.js ContactMap)
   return mesh;
 }
 
-function buildingGeometry(o) {
+// (the typed arrays filled a piece at a time, as new Type(list) would fill them)
+function* typed(Type, list, due) {
+  const out = new Type(list.length);
+  for (let i = 0; i < list.length; i += 16384) {
+    out.set(list.length > 16384 ? list.slice(i, i + 16384) : list, i);
+    if (due()) yield 'buildings';
+  }
+  return out;
+}
+function* buildingGeometrySteps(o, due = () => false) {
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(o.pos), 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(o.nor), 3, true));
-  geo.setAttribute('aColor', new THREE.BufferAttribute(new Uint8Array(o.col), 3, true));
-  geo.setAttribute('aUv', new THREE.BufferAttribute(new Float32Array(o.uv), 4));
-  geo.setAttribute('aInfo', new THREE.BufferAttribute(new Uint8Array(o.info), 4, true));
-  geo.setAttribute('aB', new THREE.BufferAttribute(new Float32Array(o.b), 4));
+  geo.setAttribute('position', new THREE.BufferAttribute(yield* typed(Float32Array, o.pos, due), 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(yield* typed(Int8Array, o.nor, due), 3, true));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(yield* typed(Uint8Array, o.col, due), 3, true));
+  geo.setAttribute('aUv', new THREE.BufferAttribute(yield* typed(Float32Array, o.uv, due), 4));
+  geo.setAttribute('aInfo', new THREE.BufferAttribute(yield* typed(Uint8Array, o.info, due), 4, true));
+  geo.setAttribute('aB', new THREE.BufferAttribute(yield* typed(Float32Array, o.b, due), 4));
   const count = o.pos.length / 3;
-  geo.setIndex(new THREE.BufferAttribute(count > 65535 ? new Uint32Array(o.idx) : new Uint16Array(o.idx), 1));
+  geo.setIndex(new THREE.BufferAttribute(yield* typed(count > 65535 ? Uint32Array : Uint16Array, o.idx, due), 1));
   geo.computeBoundingSphere();
   return geo;
 }
@@ -417,6 +439,10 @@ export function groundPlane() {
 export async function buildCity(city, scene, onProgress = () => {}, skip = new Set(), opts = {}) {
   const stats = { triangles: 0, buildings: city.buildings.length, roads: city.roads.length, trees: city.trees.length / 3 };
   const breathe = opts.slice || tick;
+  // built between frames (opts.slice): a breath every few ms inside the long loops too; else (the tools) at
+  // the same places as always. (A pause never changes what is built: steps.js.)
+  const due = opts.slice ? pauses() : () => false;
+  const run = (gen) => (opts.slice ? stepped(gen, breathe) : whole(gen));
 
   // ground
   if (opts.ground !== false) scene.add(groundPlane());
@@ -425,6 +451,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   onProgress('铺设公园与河道…');
   const green = newFlat(), water = newFlat(), hard = newFlat();
   for (const a of city.areas) {
+    if (due()) await breathe();
     if (a.k === 'water') addPolygon(water, a, [0, 0, 0]);
     else if (a.k === 'pier' || a.k === 'plaza') addPolygon(hard, a, AREA_COLOUR[a.k]);
     else {
@@ -455,6 +482,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   // How many street ends meet at each point: 3 or more is a junction, where lane paint stops.
   const degree = new Map();
   for (const r of city.roads) {
+    if (due()) await breathe();
     if (r.k !== 0 || r.c > 2) continue;
     for (let i = 0; i < r.p.length; i += 2) {
       const k = NODE_KEY(r.p[i], r.p[i + 1]);
@@ -463,6 +491,7 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   }
   const junction = (r, i) => degree.get(NODE_KEY(r.p[2 * i], r.p[2 * i + 1])) >= 3;
   for (const r of city.roads) {
+    if (due()) await breathe();
     const raised = r.y && r.y.some((v) => v > 0.3);
     const into = raised ? elevated : layers[r.k], ys = raised ? r.y : null, yOff = raised ? 0.15 : 0;
     if (r.k === 1) addRibbon(into, r.p, r.w, ys, yOff, ROAD_COLOUR[1]);
@@ -519,10 +548,11 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   await breathe();
 
   // buildings, grouped into square chunks so the renderer can cull what is off screen
-  await shopFlavours(city);
-  shopNames(city);
+  await shopFlavours(city, due, breathe);
+  await run(shopNamesSteps(city, due));
   const chunks = new Map();
   for (const b of city.buildings) {
+    if (due()) await breathe();
     if (b.lm != null && skip.has(b.lm)) continue;
     if (b.l2 && city.lod2Data) continue; // drawn in its PLATEAU LOD2 shape instead (below, src/lod2.js)
     const k = Math.floor(b.p[0] / CHUNK) * 4096 + Math.floor(b.p[1] / CHUNK);
@@ -534,8 +564,11 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   let done = 0;
   for (const list of chunks.values()) {
     const o = { pos: [], nor: [], col: [], uv: [], info: [], b: [], idx: [] };
-    for (const b of list) addBuilding(b, o);
-    const mesh = new THREE.Mesh(buildingGeometry(o), material);
+    for (const b of list) {
+      addBuilding(b, o);
+      if (due()) await breathe();
+    }
+    const mesh = new THREE.Mesh(await run(buildingGeometrySteps(o, due)), material);
     mesh.layers.enable(1); // layer 1 = things that cast sun shadows
     mesh.layers.enable(2); // layer 2 = buildings, for the contact map (shadows.js ContactMap)
     scene.add(mesh);
@@ -546,11 +579,11 @@ export async function buildCity(city, scene, onProgress = () => {}, skip = new S
   }
   // the PLATEAU LOD2 buildings (city.lod2Data: the bytes of public/<city.lod2.file>, loaded by the caller)
   if (city.lod2Data) {
-    stats.lod2 = addLod2(scene, city.lod2Data, material, opts.lod2Keep);
+    stats.lod2 = await run(addLod2Steps(scene, city.lod2Data, material, opts.lod2Keep, due));
     stats.triangles += stats.lod2.triangles;
   }
   // Tokyo Station, built in code on its LOD2 footprint (src/station.js; city.lod2.station)
-  const station = addStation(scene, city);
+  const station = await run(addStationSteps(scene, city, due));
   if (station) stats.triangles += station.userData.triangles;
 
   return { stats, lights };

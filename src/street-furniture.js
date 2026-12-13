@@ -24,6 +24,7 @@ import { DRIVE_SIDE } from './handedness.js';
 import { env, SHADER_COMMON, lightsMaterial } from './shaders.js';
 import { Shape, Placed, PlacedGroup, streetMaterial, RECTS, SIGN } from './street-kit.js';
 import { planSquaresSteps, SQUARE_KINDS } from './squares.js';
+import { pauses, whole } from './steps.js';
 
 // ---------------------------------------------------------------- helpers
 const hash2 = (x, z, k = 0) => {
@@ -550,17 +551,13 @@ function boundsOf(shape) {
 // What goes where, worked out once (the game and the Blender export both call this).
 // opts: { lamps: [x, y, z, ...] the street lights (city.js), street: <area>.street.json or null, area: key }
 export function planStreet(city, opts = {}) {
-  const steps = planStreetSteps(city, opts);
-  for (;;) {
-    const r = steps.next();
-    if (r.done) return r.value;
-  }
+  return whole(planStreetSteps(city, opts));
 }
 
-// The plan in steps (a generator: each yield is a pause between parts of the work), for a district built
+// The plan in steps (a generator: each yield is a pause in the work, every few ms), for a district built
 // between frames while flying (src/district.js); planStreet() runs it through at once.
 export function* planStreetSteps(city, opts = {}) {
-  const t0 = performance.now();
+  const t0 = performance.now(), due = pauses();
   let sweptOff = 0;
   const area = city.meta.key || 'shibuya';
   const street = opts.street || { sig: [], bus: [], vend: [], bike: [], post: [], lots: [] };
@@ -578,13 +575,18 @@ export function* planStreetSteps(city, opts = {}) {
   }
   // walls something can be fixed to (wires, vending machines): the extruded outlines only. Where PLATEAU's
   // LOD2 shape stands instead (l2), its real walls may be set back from the outline, so nothing attaches there.
+  yield 'trees';
   const walls = city.buildings.some((b) => b.l2) ? new Colliders(city.buildings.filter((b) => !b.l2)) : colliders;
+  yield 'walls';
   const roads = new RoadIndex(city.roads);
+  yield 'roads';
   const graph = opts.graph || new RoadGraph(city.roads);
+  yield 'graph';
   const rails = new PointGrid(20);
   for (const t of city.rails?.t || []) for (let i = 0; i < t.p.length; i += 2) rails.add(t.p[i], t.p[i + 1]);
   const trees = new PointGrid(10);
   for (let i = 0; i < city.trees.length; i += 3) trees.add(city.trees[i], city.trees[i + 1]);
+  yield 'trees';
   const taken = new PointGrid(10); // everything placed so far, so that things do not stand in each other
   const building = (x, z, r = 0.2, top = 3) => colliders.hit(x, z, 0.05, top, r);
   const onRails = (x, z) => !!rails.any(x, z, 3.2);
@@ -686,6 +688,7 @@ export function* planStreetSteps(city, opts = {}) {
     const owner = new Map();
     const grid = new PointGrid(25);
     for (const n of cand) {
+      if (due()) yield 'junctions';
       const hit = grid.any(n.x, n.z, 22);
       if (hit) {
         owner.set(n, hit[2]);
@@ -698,6 +701,7 @@ export function* planStreetSteps(city, opts = {}) {
       }
     }
     for (const j of junctions) {
+      if (due()) yield 'junctions';
       j.x = j.nodes.reduce((s, n) => s + n.x, 0) / j.nodes.length;
       j.z = j.nodes.reduce((s, n) => s + n.z, 0) / j.nodes.length;
       j.arms = [];
@@ -734,6 +738,7 @@ export function* planStreetSteps(city, opts = {}) {
   let boardCount = 0;
   const boardBase = { shibuya: 0, shinjuku: 3, marunouchi: 6, tower: 9, asakusa: 12 }[area] ?? 0;
   for (const j of junctions) {
+    if (due()) yield 'traffic signals';
     if (!j.signalised) continue;
     const group = { x: j.x, z: j.z, heads: [], peds: [], nodes: j.nodes.map((n) => n.id), axis: Math.atan2(j.arms[0].dz, j.arms[0].dx), seed: hash2(j.x, j.z, 5) };
     for (const arm of j.arms) {
@@ -833,6 +838,7 @@ export function* planStreetSteps(city, opts = {}) {
   // with them (street-ground.js reads plan.stops)
   P.stops = [];
   for (const j of junctions) {
+    if (due()) yield 'stop signs';
     if (j.signalised) continue;
     for (const arm of j.arms) {
       if (!arm.incoming || arm.cls < 2 || arm.w > 9) continue;
@@ -856,8 +862,10 @@ export function* planStreetSteps(city, opts = {}) {
 
   yield "blue bicycle-lane arrows along";
   // ---- blue bicycle-lane arrows along the keep-left edge of the wider side streets
-  city.roads.forEach((r, ri) => {
-    if (r.k !== 0 || r.y || r.c !== 2 || r.w < 8 || r.o) return;
+  for (let ri = 0; ri < city.roads.length; ri++) {
+    const r = city.roads[ri];
+    if (due()) yield 'bicycle lanes';
+    if (r.k !== 0 || r.y || r.c !== 2 || r.w < 8 || r.o) continue;
     let carry = 15 + hash2(r.p[0], r.p[1], ri) * 20;
     for (let i = 0; i + 3 < r.p.length; i += 2) {
       const x0 = r.p[i], z0 = r.p[i + 1], x1 = r.p[i + 2], z1 = r.p[i + 3], L = Math.hypot(x1 - x0, z1 - z0);
@@ -873,7 +881,7 @@ export function* planStreetSteps(city, opts = {}) {
       }
       carry -= L;
     }
-  });
+  }
 
   yield "utility poles and overhead wir";
   // ---- utility poles and overhead wires: narrow streets, outside the districts with buried lines
@@ -896,7 +904,7 @@ export function* planStreetSteps(city, opts = {}) {
   let spans = 0;
   for (let ri = 0; ri < city.roads.length; ri++) {
     const r = city.roads[ri];
-    if (ri % 300 === 299) yield "utility poles";
+    if (due()) yield 'utility poles';
     if (r.k !== 0 || (r.c ?? 3) < 2 || r.w > 9.5 || r.y) continue;
     const side = hash2(r.p[0], r.p[1], ri) < 0.5 ? 1 : -1;
     let prev = null, carry = 6 + hash2(r.p[2], r.p[3], 1) * 10;
@@ -905,6 +913,7 @@ export function* planStreetSteps(city, opts = {}) {
       if (L < 0.01) continue;
       const dx = (x1 - x0) / L, dz = (z1 - z0) / L, nx = -dz * side, nz = dx * side;
       while (carry < L) {
+        if (due()) yield 'utility poles';
         const cx = x0 + dx * carry, cz = z0 + dz * carry;
         carry += 27 + hash2(cx, cz, 2) * 8;
         if (buried(cx, cz)) { prev = null; continue; }
@@ -983,8 +992,10 @@ export function* planStreetSteps(city, opts = {}) {
     for (const j of junctions) junctionNear.add(j.x, j.z, j.arms.reduce((m, a) => Math.max(m, a.w), 0));
     const busNear = new PointGrid(20);
     for (let i = 0; i < street.bus.length; i += 2) busNear.add(street.bus[i], street.bus[i + 1]);
-    city.roads.forEach((r, ri) => {
-      if (r.k !== 0 || r.y || !(r.c <= 1 || (r.c === 2 && r.w >= 11))) return;
+    for (let ri = 0; ri < city.roads.length; ri++) {
+      const r = city.roads[ri];
+      if (due()) yield 'guard pipes';
+      if (r.k !== 0 || r.y || !(r.c <= 1 || (r.c === 2 && r.w >= 11))) continue;
       for (const side of [1, -1]) {
         let run = [];
         const flush = () => {
@@ -1011,12 +1022,13 @@ export function* planStreetSteps(city, opts = {}) {
         }
         flush();
       }
-    });
+    }
   }
 
   yield "bus stops: OSM's, at the kerb";
   // ---- bus stops: OSM's, at the kerb of the nearest road, a shelter where there is room
   for (let i = 0; i < street.bus.length; i += 2) {
+    if (due()) yield 'bus stops';
     const x = street.bus[i], z = street.bus[i + 1];
     const near = roads.nearest(x, z, (s) => s.k === 0 && !s.raised);
     if (!near || near.d > 25) continue;
@@ -1072,6 +1084,7 @@ export function* planStreetSteps(city, opts = {}) {
   {
     // OSM's own vending machines first, then a few more along the streets (more in the back streets)
     for (let i = 0; i < street.vend.length; i += 2) {
+      if (due()) yield 'vending machines';
       const x = street.vend[i], z = street.vend[i + 1];
       const near = roads.nearest(x, z, (s) => s.k === 0 && !s.raised);
       if (!near || near.d > 20) continue;
@@ -1083,8 +1096,10 @@ export function* planStreetSteps(city, opts = {}) {
       ux /= ul; uz /= ul;
       vendAt(cx + ux * s.hw, cz + uz * s.hw, ux, uz, dx / l, dz / l, 7, i);
     }
-    city.roads.forEach((r, ri) => {
-      if (r.k !== 0 || r.y || (r.c ?? 3) > 2) return;
+    for (let ri = 0; ri < city.roads.length; ri++) {
+      const r = city.roads[ri];
+      if (due()) yield 'vending machines';
+      if (r.k !== 0 || r.y || (r.c ?? 3) > 2) continue;
       const every = r.c <= 1 ? 70 : 45;
       let carry = hash2(r.p[0], r.p[1], ri) * every;
       for (let i = 0; i + 3 < r.p.length; i += 2) {
@@ -1101,7 +1116,7 @@ export function* planStreetSteps(city, opts = {}) {
         }
         carry -= L;
       }
-    });
+    }
   }
 
   yield "bicycles: rows at OSM's bicycl";
@@ -1128,8 +1143,12 @@ export function* planStreetSteps(city, opts = {}) {
     }
     for (let k = 0; k < n; k += 3) taken.add(cx + ux * off + ax * (k - n / 2) * 0.62, cz + uz * off + az * (k - n / 2) * 0.62);
   };
-  for (let i = 0; i < street.bike.length; i += 2) bikeRow(street.bike[i], street.bike[i + 1], 10 + Math.floor(hash2(street.bike[i], i) * 10), i);
+  for (let i = 0; i < street.bike.length; i += 2) {
+    if (due()) yield 'bicycles';
+    bikeRow(street.bike[i], street.bike[i + 1], 10 + Math.floor(hash2(street.bike[i], i) * 10), i);
+  }
   for (const pf of city.rails?.pf || []) {
+    if (due()) yield 'bicycles';
     const [bx, bz, L] = pf.b;
     for (let k = 0; k < 6; k++) {
       const a = hash2(bx, bz, k) * Math.PI * 2, d = L * 0.3 + 30 + hash2(bx, bz, k + 9) * 90;
@@ -1142,8 +1161,10 @@ export function* planStreetSteps(city, opts = {}) {
   {
     const r40 = RECTS.sign(SIGN.limit40);
     const shift = (k) => { const r = RECTS.sign(k); return [r[0] - r40[0], r[1] - r40[1]]; };
-    city.roads.forEach((r, ri) => {
-      if (r.k !== 0 || r.y || (r.c ?? 3) > 2) return;
+    for (let ri = 0; ri < city.roads.length; ri++) {
+      const r = city.roads[ri];
+      if (due()) yield 'round signs';
+      if (r.k !== 0 || r.y || (r.c ?? 3) > 2) continue;
       if (r.c <= 1) {
         let carry = 80 + hash2(r.p[0], r.p[1], ri) * 120;
         for (let i = 0; i + 3 < r.p.length; i += 2) {
@@ -1166,9 +1187,10 @@ export function* planStreetSteps(city, opts = {}) {
           carry -= L;
         }
       }
-    });
+    }
     // no entry: at the far end of a one-way street, facing anyone who would drive in against it
-    for (const j of junctions)
+    for (const j of junctions) {
+      if (due()) yield 'round signs';
       for (const arm of j.arms) {
         if (!arm.oneway || arm.incoming) continue; // a one-way street leading out of this junction
         if (hash2(j.x, j.z, arm.edge.id + 1) > 0.7 || arm.edge.len < 15) continue;
@@ -1183,6 +1205,7 @@ export function* planStreetSteps(city, opts = {}) {
         P.sign.add(px, 0, pz, yawOf(-ox, -oz), { uvOff: shift(SIGN.noEntry) });
         taken.add(px, pz);
       }
+    }
   }
 
   yield "lamp posts under the street li";
@@ -1192,6 +1215,7 @@ export function* planStreetSteps(city, opts = {}) {
   // which post each light got ([kind, item]), and which lights must go: a path's lamp that falls in a street
   const lampPost = new Map(), lampDrop = new Set();
   for (let i = 0; i < lamps.length; i += 3) {
+    if (due()) yield 'lamp posts';
     const lx = lamps[i], ly = lamps[i + 1], lz = lamps[i + 2];
     const near = roads.nearest(lx, lz, (s) => s.k !== 2);
     if (!near || near.d > 14) continue;
@@ -1231,6 +1255,7 @@ export function* planStreetSteps(city, opts = {}) {
     const gone = new Set();
     for (const [kind, fr] of Object.entries(FOOTPRINT))
       for (const it of P[kind]?.items || []) {
+        if (due()) yield 'the last word';
         if (it.hidden) continue;
         if (roads.onCarriageway(it.x, it.z, fr + 0.05) || inBox(it.x, it.z, fr)) {
           it.hidden = true;
@@ -1264,6 +1289,7 @@ export function* planStreetSteps(city, opts = {}) {
     for (const k of PLACED_KINDS) {
       const p = P[k], box = p.shape.bounds || (p.shape.bounds = boundsOf(p.shape));
       for (const it of p.items) {
+        if (due()) yield 'camera paths';
         p.matrixOf(it, m);
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
         for (let c = 0; c < 8; c++) {
@@ -1280,13 +1306,17 @@ export function* planStreetSteps(city, opts = {}) {
         if (hit) { it.hidden = true; hidden++; }
       }
     }
-    P.wires.curves = P.wires.curves.filter((cv) => {
+    const kept = [];
+    for (const cv of P.wires.curves) {
+      if (due()) yield 'camera paths';
+      let ok = true;
       for (let t = 0; t <= 1.001; t += 0.125) {
         const [x, y, z] = Wires.point(cv, t), q = clear.any(x, z, 2.5);
-        if (q && Math.abs(q[2] - y) < 2.5) { hidden++; return false; }
+        if (q && Math.abs(q[2] - y) < 2.5) { hidden++; ok = false; break; }
       }
-      return true;
-    });
+      if (ok) kept.push(cv);
+    }
+    P.wires.curves = kept;
   }
 
   plan.junctions = junctions;
@@ -1352,6 +1382,10 @@ function guardShape(runs) {
 
 // ---------------------------------------------------------------- in the game
 export function addStreetFurniture(scene, plan) {
+  return whole(addStreetFurnitureSteps(scene, plan));
+}
+// The same in steps (a generator: a pause between its parts), for a district built between frames (district.js).
+export function* addStreetFurnitureSteps(scene, plan) {
   const plain = streetMaterial({ instanced: true }), pictured = streetMaterial({ instanced: true, textured: true });
   const P = plan;
   // kinds drawn together (one draw call each)
@@ -1363,8 +1397,14 @@ export function addStreetFurniture(scene, plan) {
     new PlacedGroup([P.vending, P.bicycle], pictured, 'Vending machines and bicycles'),
     new PlacedGroup(SQUARE_KINDS.map((k) => P[k]), plain, 'Squares: bollards, benches, planters, lamp columns, basins, canopies'),
   ];
-  const meshes = groups.map((g) => g.build(scene)).filter(Boolean);
+  const meshes = [];
+  for (const g of groups) {
+    yield 'street furniture';
+    const m = g.build(scene);
+    if (m) meshes.push(m);
+  }
   const heads = groups[1];
+  yield 'wires';
   const wires = plan.wires.mesh();
   if (wires) {
     wires.onBeforeRender = (renderer) => {
@@ -1375,6 +1415,7 @@ export function addStreetFurniture(scene, plan) {
     scene.add(wires);
   }
   let guard = null;
+  yield 'guard pipes';
   if (plan.guard.length) {
     guard = new THREE.Mesh(guardGeometry(plan.guard), guardMaterial());
     guard.material.alphaToCoverage = true;
@@ -1514,17 +1555,30 @@ export const FOOTPRINT = {
 // driveways), none on a piece of furniture or against a wall; and no two neighbours of the same model and colour.
 const CAR_SIZE = { sedan: [4.6, 1.85], suv: [4.8, 1.95], van: [5.3, 2.0], truck: [7.6, 2.4], bus: [12, 2.55] };
 export function parkedCars(city, graph, plan, lots) {
-  const steps = parkedCarsSteps(city, graph, plan, lots);
-  for (;;) {
-    const r = steps.next();
-    if (r.done) return r.value;
-  }
+  return whole(parkedCarsSteps(city, graph, plan, lots));
 }
 // The same in steps (a generator), for a district built between frames (src/district.js).
 export function* parkedCarsSteps(city, graph, plan, lots) {
   if (plan._parked) return plan._parked;
+  const due = pauses();
   const roads = new RoadIndex(city.roads);
   const boxes = plan.junctions.map((j) => [j.x, j.z, Math.max(...j.arms.map((a) => a.w)) / 2]);
+  // (the junction boxes in a grid: a car is near one when within its reach plus 5 m and half the longest car)
+  const BOX = 40, boxGrid = new Map(), longest = Math.max(...Object.values(CAR_SIZE).map((s) => s[0])) / 2;
+  let boxR = 0;
+  for (const b of boxes) {
+    boxR = Math.max(boxR, b[2]);
+    const k = Math.floor(b[0] / BOX) * 65536 + Math.floor(b[1] / BOX);
+    if (!boxGrid.has(k)) boxGrid.set(k, []);
+    boxGrid.get(k).push(b);
+  }
+  const nearBox = (cx, cz, half) => {
+    const R = boxR + 5 + Math.max(half, longest);
+    for (let i = Math.floor((cx - R) / BOX); i <= Math.floor((cx + R) / BOX); i++)
+      for (let j = Math.floor((cz - R) / BOX); j <= Math.floor((cz + R) / BOX); j++)
+        for (const [x, z, r] of boxGrid.get(i * 65536 + j) || []) if (Math.hypot(x - cx, z - cz) < r + 5 + half) return true;
+    return false;
+  };
   const posts = new PointGrid(10);
   for (const [kind, fr] of Object.entries(FOOTPRINT)) for (const it of plan[kind]?.items || []) if (!it.hidden) posts.add(it.x, it.z, fr);
   const crossGrid = new Map();
@@ -1552,7 +1606,7 @@ export function* parkedCarsSteps(city, graph, plan, lots) {
           }
       return !walls(c, half, wid);
     }
-    if (boxes.some(([x, z, r]) => Math.hypot(x - c.x, z - c.z) < r + 5 + half)) return false;
+    if (nearBox(c.x, c.z, half)) return false;
     // the street it stands in is the vehicle road nearest its middle; any other carriageway or crossing within
     // reach of its ends (plus 5 m for a crossing) rules the spot out
     const own = roads.nearest(c.x, c.z, (sg) => sg.k === 0 && !sg.raised);
@@ -1581,13 +1635,14 @@ export function* parkedCarsSteps(city, graph, plan, lots) {
   yield 'parked: kerbs';
   const all = [], every = kerb.concat(lots.cars);
   for (let i = 0; i < every.length; i++) {
-    if (i % 500 === 499) yield "parked: fits";
+    if (due()) yield 'parked: fits';
     if (fits(every[i], every[i].type)) all.push(every[i]);
   }
   yield 'parked: fits';
   // neighbours: the same model in the same colour twice running gets another colour (or, a third time, model,
   // if the other model fits there too: it may be longer or wider)
   for (let i = 1; i < all.length; i++) {
+    if (due()) yield 'parked: neighbours';
     const c = all[i], p = all[i - 1];
     if (Math.hypot(c.x - p.x, c.z - p.z) > 9 || c.type === 'bus') continue;
     const q = all[i - 2], close = q && Math.hypot(p.x - q.x, p.z - q.z) < 9;

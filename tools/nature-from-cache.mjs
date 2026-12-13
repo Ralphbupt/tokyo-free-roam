@@ -1,19 +1,18 @@
 // Fallback for when Overpass is down: cuts data/raw/<area>/nature.json (parks, woods, water) out of the
-// all-Tokyo Overpass downloads that ~/tokyo-nights already keeps. No single trees and no piers in it;
+// all-Tokyo OpenStreetMap caches in data/raw/osm-cache (tools/osm-caches.py). No single trees and no piers in it;
 // street and park trees are planted by plant-trees.mjs either way.
 // Usage: node tools/nature-from-cache.mjs      (fetch-osm.mjs then sees the file and skips it;
 //        run  node tools/fetch-osm.mjs --force  later for a fresh, complete download)
 
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { AREA } from './area.mjs';
+import { AREA, OSM_CACHE_DIR } from './area.mjs';
 
 const { south, west, north, east } = AREA.bbox;
-const dir = join(homedir(), 'tokyo-nights/data/raw');
+const dir = OSM_CACHE_DIR;
 const elements = [];
-for (const file of ['tokyo.green.overpass.17.22km.json', 'tokyo.water.overpass.json']) {
+for (const file of ['tokyo.green.overpass.17.22km.json', 'tokyo.water.overpass.44km.json']) {
   let kept = 0;
   for (const el of JSON.parse(await readFile(join(dir, file), 'utf8')).elements) {
     const pts = el.geometry || (el.members || []).flatMap((m) => m.geometry || []);
@@ -44,4 +43,4 @@ if (AREA.region) {
 }
 await mkdir(AREA.raw, { recursive: true });
 await writeFile(`${AREA.raw}/nature.json`, JSON.stringify({ elements }));
-console.log(`nature: ${elements.length} elements (from the tokyo-nights cache)`);
+console.log(`nature: ${elements.length} elements (from the all-Tokyo cache)`);

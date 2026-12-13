@@ -17,18 +17,18 @@ These are the hand-off notes for the merge diffs in this folder.
 
 Prerequisites:
 
-- `~/tokyo-nights/data/raw/plateau-bin` (read only).
-- `data/plateau-index.json`.
-- For LOD2: `data/raw/lod2/<ward>` for Chiyoda, Chuo, Minato, Shinjuku, Taito and Sumida. Fetch it with `AREA=<district> node tools/lod2-fetch.mjs`. Shibuya's LOD2 is read from `~/tokyo-nights`. Bunkyo (13105) is not in `tools/lod2-sources.mjs`, so the western edge of Ueno Park has no LOD2. That only matters for buildings of 60 m or more.
+- `data/raw/plateau-bin/<code>.bin` and `data/raw/osm-cache/*.json`. See "Rebuilding the source data" below.
+- `data/plateau-index.json` (committed).
+- For LOD2: `data/raw/lod2/<ward>` for Chiyoda, Chuo, Minato, Shinjuku, Shibuya (13113), Taito and Sumida. Fetch it with `AREA=<district> node tools/lod2-fetch.mjs`, or `REGION=<region> node tools/lod2-fetch.mjs` for a gap's own squares. Bunkyo (13105) is not in `tools/lod2-sources.mjs`, so the western edge of Ueno Park has no LOD2. That only matters for buildings of 60 m or more.
 
 Run:
 
 ```bash
 npm run tiles:build          # both gaps, every step below, in order
 # or step by step, for one gap:
-export REGION=kanda          # or aoyama, or x0,z0,x1,z1 in km
+export REGION=kanda          # or aoyama, palace, or x0,z0,x1,z1 in km
 node tools/fetch-osm.mjs     # Overpass in 4 pieces of about 2.5 km, merged; skips what is already there
-node tools/nature-from-cache.mjs   # only if the nature download keeps failing: tokyo-nights cache plus the pieces that did arrive
+node tools/nature-from-cache.mjs   # only if the nature download keeps failing: the all-Tokyo cache plus the pieces that did arrive
 node tools/plateau-buildings.mjs   # PLATEAU outlines; region ids are hashed from the outline (stable under any cut)
 node tools/lod2.mjs          # LOD2 of buildings >= 60 m and of landmarks, from every ward the box reaches
 node tools/build-city.mjs    # uncut city in the world frame -> data/raw/world/<region>/build/city.json (+ .lod2.bin)
@@ -46,6 +46,40 @@ node tools/audit-street.mjs tiles-akiba
 ```
 
 Measured timings are in TIMINGS below.
+
+## Rebuilding the source data
+
+Everything below lives in `data/raw/`, which is git-ignored. Until 2026-12-07 it was read from a separate project, `~/tokyo-nights`. That folder has been deleted, and nothing may refer to it again. The tools that made the data were copied into `tools/` (MIT, same author); each one says so in its header.
+
+| what | path | kept | made by |
+| --- | --- | --- | --- |
+| PLATEAU outlines and measured heights, TNB1 (`tools/plateau-tnb.mjs`), one file per municipality | `data/raw/plateau-bin/<code>.bin` | 48 files, 231 MB, 4,870,729 buildings | `tools/fetch-plateau.mjs`, `tools/convert-citygml.mjs`, `tools/fetch-convert-purge.sh` |
+| PLATEAU CKAN survey (zip URLs and sizes) | `data/raw/plateau-ckan.json` | 30 kB | `node tools/fetch-plateau.mjs --list` |
+| OSM Kanto extract (Geofabrik) | `data/raw/osm/kanto-latest.osm.pbf` | 531 MB | `curl` |
+| all-Tokyo OSM caches in the Overpass `out geom` shape: water (44 km box), green (17.22 km), far roads (16 km) | `data/raw/osm-cache/tokyo.{water.overpass.44km,green.overpass.17.22km,far-roads.overpass}.json` | 56 MB | `tools/osm-caches.py` |
+| PLATEAU LOD2 CityGML, only the 1 km squares the districts and gaps need | `data/raw/lod2/<code>/` | 7.3 GB (Shibuya 13113: 1.0 GB) | `tools/lod2-fetch.mjs` |
+
+From scratch, from the repository root (measured 2026-12-16 on the M4 Pro, about 50 GB free):
+
+```bash
+node tools/fetch-plateau.mjs --list                                        # ~2 min
+tools/fetch-convert-purge.sh $(node tools/fetch-plateau.mjs --codes far)   # ~7 min (23 wards 5 min, the other 25 2 min)
+curl -L -o data/raw/osm/kanto-latest.osm.pbf https://download.geofabrik.de/asia/japan/kanto-latest.osm.pbf   # ~7 min
+python3 -m venv /tmp/osmenv && /tmp/osmenv/bin/pip install osmium         # outside package.json
+/tmp/osmenv/bin/python -I tools/osm-caches.py data/raw/osm/kanto-latest.osm.pbf data/raw/osm-cache   # ~8 min, 2.9 GB of memory
+for a in shibuya shinjuku tower marunouchi asakusa; do AREA=$a node tools/lod2-fetch.mjs; done
+for r in kanda aoyama palace; do REGION=$r node tools/lod2-fetch.mjs; done
+```
+
+- **PLATEAU.** `fetch-plateau.mjs` reads each municipality's CityGML zip over HTTP Range and takes only `udx/bldg/*.gml`: 4.2 GB downloaded for the 48, which unpack to 76 GB of GML. Only the LOD0 outline and `measuredHeight` are kept, so `fetch-convert-purge.sh` converts one municipality at a time and deletes its GML at once. The peak was about 3.5 GB of raw GML (Nerima, 13120). `far` is the list of what `tools/far-city.mjs` reads: every municipality in `data/plateau-index.json` whose box meets a district box grown by its 16 km REACH. That is the 23 wards, 12 Tama cities, Kawasaki and 12 Saitama towns. tokyo-nights had 69; the other 21 are never read. The newest release is still FY2025 (FY2024 for Saitama, FY2022 for Kawasaki), so the rebuilt files match `data/plateau-index.json` exactly, with the same counts and bounds for all 48.
+- **OSM.** Overpass is not used here. `osm-caches.py` asks the original tokyo-nights queries of the pbf: the same tags, the same boxes around Shibuya station (35.658, 139.7016) and Overpass's rule for what is in a box. A way is in when one of its nodes is inside or one of its segments crosses the box. A relation is in when one of its members is. The extract must cover the 44 km box, which Kanto does.
+- **The rest of the district data** (`data/raw/<district>/*.json`) still comes from Overpass through `fetch-osm.mjs` and the steps in `CLAUDE.md`.
+
+### The palace strip (added 2026-12-16)
+
+A third gap, `REGION=palace`: tiles -1_-1, -1_0 and -1_1, between Marunouchi's west edge (x = -316) and the Aoyama tiles (x = -1000), north of the Tower district: Kitanomaru, Chidorigafuchi, Hanzomon, the palace's western woods, Sakuradamon, Nagatacho and the Diet. Built the same way as the other two (`npm run tiles:build` now runs all three). It shares seams with tile 0_-1 (Kanda, x = 0) and with -2_0 and -2_1 (Aoyama, x = -1000); everywhere else it meets district boxes or unbuilt land.
+
+Roads, rails, street and transit came from Overpass (`fetch-osm.mjs`, 2026-12-16). Overpass would not give the nature and building-tag queries that day, so `nature.json` and `osm-buildings.json` were cut from `data/raw/osm/kanto-latest.osm.pbf` with the same tags, the region's box and the in-box rule of `osm-caches.py`, written in Overpass's `out geom` shape. Checked on Marunouchi against its Overpass files: building tags 8529 against 8528, identical geometry on all shared ways; nature within a few elements per kind, plus 1008 single trees. Palace: 1419 nature elements (886 single trees), 7169 tagged buildings. `fetch-osm.mjs` skips both files when they exist.
 
 ## Future `npm run data:pull` (not written)
 
@@ -72,7 +106,7 @@ On a healthy Overpass the downloads are 4 pieces x 6 kinds per gap, plus a 6 s p
 
 Nature for both gaps comes from `tools/nature-from-cache.mjs`:
 
-- kanda: the tokyo-nights cache plus the 1 of 4 Overpass pieces that arrived.
+- kanda: the all-Tokyo cache (then still in `~/tokyo-nights`) plus the 1 of 4 Overpass pieces that arrived.
 - aoyama: the cache only.
 
 So there are fewer OSM single trees and no piers outside that piece. For a full download later:

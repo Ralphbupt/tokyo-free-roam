@@ -1,6 +1,7 @@
 // Joins recorded and rendered shots into the finished film.
 //
-//   node tools/assemble.mjs <cut.json> [--out renders/trailer.mp4] [--crf 14]
+//   node tools/assemble.mjs <cut.json> [--out renders/trailer.mp4] [--crf 14] [--width W --height H --fps N]
+//   (--width, --height, --fps: the film's size and rate in place of the cut's "size" and "fps")
 //
 // cut.json:
 //   { "fps": 60, "size": [2560, 1440],
@@ -15,29 +16,34 @@
 //                        fades out first; "last" is then not used),
 //                "lead": with "tail": the words start coming up this many seconds before the picture is
 //                        black (default: 0.2 s after it), so the end card has no empty black before them,
-//                "font": path to a font file (optional) },
+//                "fade": with "tail": seconds the picture fades to black over (default 1),
+//                "at": with "tail": the film time at which the words start to come up (overrides "lead"),
+//                "font": path to a font file (optional),
+//                "lines": [[words, size as a share of the frame's height, top as a share of it], ...] (optional:
+//                         the lines to set, centred, in place of "text" and "sub") },
 //     "audio": { "file": the soundtrack (laid from the film's first frame), "gain": dB (default 0),
 //                "from": seconds into the soundtrack that the film's first frame gets (default 0),
 //                "fadeIn", "fadeOut": seconds (default 0.05 and 2), "bitrate": AAC rate (default "256k") } }
 //                (cut to it: the picture's length is the soundtrack's; without "audio" the film is silent)
 import { execFile, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { parseArgs, promisify } from 'node:util';
 
 const run = promisify(execFile);
 const { values, positionals } = parseArgs({
   allowPositionals: true,
-  options: { out: { type: 'string', default: 'renders/trailer.mp4' }, crf: { type: 'string', default: '14' } },
+  options: { out: { type: 'string', default: 'renders/trailer.mp4' }, crf: { type: 'string', default: '14' }, width: { type: 'string' }, height: { type: 'string' }, fps: { type: 'string' } },
 });
 if (positionals.length !== 1) {
   console.error('Usage: node tools/assemble.mjs <cut.json> [--out renders/trailer.mp4] [--crf 14]');
   process.exit(1);
 }
 const cut = JSON.parse(await readFile(positionals[0], 'utf8'));
-const fps = cut.fps || 60, [width, height] = cut.size || [2560, 1440];
+const fps = Number(values.fps) || cut.fps || 60;
+const width = Number(values.width) || cut.size?.[0] || 2560, height = Number(values.height) || cut.size?.[1] || 1440;
 
 // how long each clip plays
 const clips = [];
@@ -90,18 +96,19 @@ try {
   const finish = [];
   let titleCard = null;
   if (cut.fadeIn > 0) finish.push(`fade=t=in:st=0:d=${cut.fadeIn}`);
-  if (cut.title?.text) {
+  if (cut.title?.text || cut.title?.lines?.length) {
     const font = cut.title.font || ['/System/Library/Fonts/Hiragino Sans GB.ttc', '/System/Library/Fonts/STHeiti Medium.ttc', '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'].find(existsSync);
     if (!font) throw new Error('no font found for the title; give one as title.font');
     let from = Math.max(0, total - (cut.title.last || 4));
     if (cut.title.tail > 0) {
-      finish.push(`fade=t=out:st=${(total - 1).toFixed(4)}:d=1`, `tpad=stop_mode=add:stop_duration=${cut.title.tail}:color=black`);
-      from = cut.title.lead > 0 ? total - cut.title.lead : total + 0.2;
+      const fd = cut.title.fade > 0 ? cut.title.fade : 1;
+      finish.push(`fade=t=out:st=${(total - fd).toFixed(4)}:d=${fd}`, `tpad=stop_mode=add:stop_duration=${cut.title.tail}:color=black`);
+      from = cut.title.at != null ? cut.title.at : cut.title.lead > 0 ? total - cut.title.lead : total + 0.2;
       total += cut.title.tail;
     }
     // the words come up over 0.8 s (and leave with the picture, in the fade to black)
     const alpha = `if(lt(t\\,${from})\\,0\\,min(1\\,(t-${from})/0.8))`;
-    const lines = [[cut.title.text, 0.085, 0.4], ...(cut.title.sub ? [[cut.title.sub, 0.026, 0.52]] : [])];
+    const lines = cut.title.lines?.length ? cut.title.lines : [[cut.title.text, 0.085, 0.4], ...(cut.title.sub ? [[cut.title.sub, 0.026, 0.52]] : [])];
     // ffmpeg builds without freetype (Homebrew's, for one) have no drawtext: then the words are drawn
     // into a picture (python3 + Pillow) that is laid over the film
     const { stdout: filters } = await run('ffmpeg', ['-hide_banner', '-filters']);
@@ -116,11 +123,31 @@ try {
       }
     } else {
       titleCard = { file: join(temp, 'title.png'), from };
-      const py = 'import json,sys\nfrom PIL import Image,ImageDraw,ImageFont\nj=json.loads(sys.argv[1])\n' +
-        'im=Image.new("RGBA",(j["w"],j["h"]),(0,0,0,0));d=ImageDraw.Draw(im)\n' +
-        'for words,size,at in j["lines"]:\n f=ImageFont.truetype(j["font"],round(j["h"]*size));b=d.textbbox((0,0),words,font=f)\n' +
-        ' d.text(((j["w"]-(b[2]-b[0]))/2-b[0],j["h"]*at),words,font=f,fill=(255,255,255,255))\nim.save(j["out"])\n';
-      await run('python3', ['-c', py, JSON.stringify({ w: width, h: height, font, lines, out: titleCard.file })]);
+      // title.glyphs: { character: font file } draws those characters in another font (a run of them at a time,
+      // on the line's baseline; the whole line centred), for a sign the main font draws badly (its © is a dot)
+      const py = [
+        'import json,sys',
+        'from PIL import Image,ImageDraw,ImageFont',
+        'j=json.loads(sys.argv[1]);G=j["glyphs"]',
+        'im=Image.new("RGBA",(j["w"],j["h"]),(0,0,0,0));d=ImageDraw.Draw(im)',
+        'for words,size,at in j["lines"]:',
+        ' px=round(j["h"]*size);fonts={}',
+        ' def font(path):',
+        '  if path not in fonts: fonts[path]=ImageFont.truetype(path,px)',
+        '  return fonts[path]',
+        ' runs=[]',
+        ' for ch in words:',
+        '  path=G.get(ch,j["font"])',
+        '  if runs and runs[-1][0]==path: runs[-1][1]+=ch',
+        '  else: runs.append([path,ch])',
+        ' main=font(j["font"])',
+        ' widths=[font(path).getlength(text) for path,text in runs]',
+        ' x=(j["w"]-sum(widths))/2;base=j["h"]*at+main.getmetrics()[0] # (the ascender line at at, as before)',
+        ' for (path,text),wd in zip(runs,widths):',
+        '  d.text((x,base),text,font=font(path),fill=(255,255,255,255),anchor="ls");x+=wd',
+        'im.save(j["out"])',
+      ].join('\n') + '\n';
+      await run('python3', ['-c', py, JSON.stringify({ w: width, h: height, font, glyphs: cut.title.glyphs || {}, lines, out: titleCard.file })]);
     }
   }
   const fadeOut = cut.fadeOut > 0 ? `fade=t=out:st=${(total - cut.fadeOut).toFixed(4)}:d=${cut.fadeOut}` : null;
@@ -146,6 +173,7 @@ try {
       `afade=t=in:st=0:d=${fi},afade=t=out:st=${Math.max(0, total - fo).toFixed(4)}:d=${fo}[aout]`);
     audio.push('-map', '[aout]', '-c:a', 'aac', '-b:a', cut.audio.bitrate || '256k', '-ar', '48000');
   }
+  await mkdir(dirname(values.out), { recursive: true });
   const args = [
     '-y', '-loglevel', 'error', ...inputs, '-filter_complex', graph.join(';'), '-map', '[out]', ...audio,
     '-c:v', 'libx264', '-crf', values.crf, '-preset', 'slow', '-pix_fmt', 'yuv420p', '-r', String(fps),

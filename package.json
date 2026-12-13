@@ -28,7 +28,7 @@
     "street:atlas": "python3 tools/make_street_atlas.py",
     "tiles:pack": "node tools/tiles-pack.mjs",
     "data:pull": "node tools/data-pull.mjs",
-    "tiles:build": "for r in kanda aoyama; do export REGION=$r; node tools/fetch-osm.mjs && node tools/plateau-buildings.mjs && node tools/lod2.mjs && node tools/build-city.mjs && node tools/street-data.mjs && node tools/transit.mjs && node tools/tiles-cut.mjs || exit 1; done"
+    "tiles:build": "for r in kanda aoyama palace; do export REGION=$r; node tools/fetch-osm.mjs && node tools/plateau-buildings.mjs && node tools/lod2.mjs && node tools/build-city.mjs && node tools/street-data.mjs && node tools/transit.mjs && node tools/tiles-cut.mjs || exit 1; done"
   },
   "dependencies": {
     "three": "^0.170.0"

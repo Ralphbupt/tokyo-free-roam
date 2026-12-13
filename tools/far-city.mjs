@@ -2,6 +2,7 @@
 // src/far-city.js so that the city does not stop at the edge of the district's box.
 //
 //   AREA=shibuya node tools/far-city.mjs
+//   AREA=shibuya FAR_OUT=/tmp/shibuya.far.json node tools/far-city.mjs   (write elsewhere, e.g. to compare)
 //
 // What goes in, all in the district's own frame (metres, +x east, +z south, origin = the box centre):
 //   buildings  PLATEAU outlines and measured heights (tools/plateau.mjs), fewer and simpler with distance
@@ -16,18 +17,17 @@
 // 2 cemetery, 3 grass, 4 shrine or palace forest); roads { w: widths,
 // n: points per road, p: x, z (m) }; towers [{ id, x, z, h }].
 // Ground layers are pre-triangulated and cut out of the district box (which has its own, finer copy).
-// The Overpass downloads come from the ~/tokyo-nights cache, which is only read.
+// The OpenStreetMap parts come from the all-Tokyo caches in data/raw/osm-cache (tools/osm-caches.py).
 //   出典：国土交通省 Project PLATEAU    © OpenStreetMap contributors
 
 import { readFile, writeFile } from 'node:fs/promises';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Earcut } from 'three/src/extras/Earcut.js';
-import { AREA } from './area.mjs';
+import { AREA, OSM_CACHE_DIR } from './area.mjs';
 import { plateauIn } from './plateau.mjs';
 import { GROUNDS } from './plant-trees.mjs';
 
-const CACHE = join(homedir(), 'tokyo-nights/data/raw');
+const CACHE = OSM_CACHE_DIR;
 const REACH = 16000; // how far beyond the box edge the far city goes (m); haze hides everything past ~10 km
 // Which buildings to keep, by distance from the box edge: [up to (m), minimum height (m), outline simplified
 // to (m), smallest footprint (m²)]. Near the seam nearly everything stays so the density matches the
@@ -495,7 +495,8 @@ const far = {
   roads,
   towers,
 };
-const file = AREA.cityFile.replace(/\.json$/, '.far.json');
+// FAR_OUT writes somewhere else (to compare a rebuild with the committed file without touching it).
+const file = process.env.FAR_OUT || AREA.cityFile.replace(/\.json$/, '.far.json');
 const json = JSON.stringify(far);
 await writeFile(file, json);
 console.log(`towers: ${towers.map((t) => `${t.id} at x ${t.x}, z ${t.z}`).join('; ')}`);

@@ -7,7 +7,7 @@
 // with MX taken at lat0. Tile (ix, iz) covers x in [ix * 1000, ix * 1000 + 1000), z likewise.
 //
 // Tools pick what to build with REGION:
-//   REGION=kanda | aoyama           one of the named gaps below (its tiles, as tilesOf() lists them)
+//   REGION=kanda | aoyama | palace  one of the named gaps below (its tiles, as tilesOf() lists them)
 //   REGION=x0,z0,x1,z1              a box in km in this frame; every tile it touches is built
 // AREA keeps working as before for the five districts (each in its own frame, unchanged).
 //
@@ -75,6 +75,14 @@ export const GAPS = {
     // Shibuya's east edge to the Tower district's west edge; Shibuya's south edge to Shinjuku's south edge
     bbox: { south: 35.652, west: 139.714, north: 35.680, east: 139.7315 },
     spawn: { lat: 35.6655, lon: 139.7140, alt: 220, yaw: 45 }, // over Omotesando crossing, looking along Aoyama-dori
+  },
+  palace: {
+    name: 'Imperial Palace, Hanzomon and Nagatacho',
+    // The strip between Marunouchi's west edge and the Aoyama tiles, north of the Tower district: Kitanomaru,
+    // Chidorigafuchi and Hanzomon, the palace's western woods, Sakuradamon and the Diet (2026-12-16: the user
+    // flew down here and found only far city). The box sits just inside tiles -1_-1, -1_0 and -1_1.
+    bbox: { south: 35.6675, west: 139.7415, north: 35.6945, east: 139.7524 },
+    spawn: { lat: 35.6800, lon: 139.7470, alt: 220, yaw: 90 }, // over Hanzomon, looking east across the palace
   },
 };
 // The tiles of a gap: every tile its box touches, which takes in the edges of the districts beside it (so

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { flatMaterial } from './shaders.js';
+import { pauses, whole } from './steps.js';
 
 const QUEENSBORO = 'Queensboro Bridge';
 const SLAB_UNDERSIDE = 0.15 - 0.9; // addRibbon's raised offset minus addDeck's slab thickness
@@ -228,9 +229,10 @@ function deckAt(p, e) {
   return { y: mix(e.y, e.ey, t), offset: (az + dz * t) * p.tx - (ax + dx * t) * p.tz };
 }
 
-function addPiers(boxes, paths, decks, ground, water, towers) {
+function* addPiers(boxes, paths, decks, ground, water, towers, due) {
   const candidates = [], placed = new Grid();
   for (const path of paths) {
+    if (due()) yield 'bridges';
     const raised = heightRanges(path, 0.3);
     for (const [a, b] of heightRanges(path, 3)) {
       const [lo, hi] = raised.find(([lo, hi]) => lo <= a + EPS && hi >= b - EPS);
@@ -259,6 +261,7 @@ function addPiers(boxes, paths, decks, ground, water, towers) {
 
   let piers = 0;
   for (const { path, s, slide } of candidates) {
+    if (due()) yield 'bridges';
     const target = pointAt(path, s);
     if (nearPier(target)) continue;
     for (const delta of [0, 4, -4, 8, -8, 12, -12]) {
@@ -540,9 +543,14 @@ function structureBoxes() {
 
 // Builds the structure under and around raised roads and adds it to the scene.
 export function addBridgeStructures(scene, city) {
+  return whole(addBridgeStructuresSteps(scene, city));
+}
+// The same in steps (a generator: a pause every few ms), for a district built between frames (district.js).
+export function* addBridgeStructuresSteps(scene, city, due = pauses()) {
   const roads = city.roads ?? [];
   const ways = [];
   for (const road of roads) {
+    if (due()) yield 'bridges';
     if (!road.y?.some((y) => y > 0.3)) continue;
     const edges = segments(road);
     if (edges.length) ways.push({ road, edges });
@@ -552,14 +560,20 @@ export function addBridgeStructures(scene, city) {
   const water = waterMap(city.areas ?? []);
   const bridge = queensboroProfile(ways.filter((way) => way.road.n === QUEENSBORO), water);
   const ground = new Grid(), decks = new Grid();
-  for (const road of roads) if (road.k === 0) indexGroundRoad(ground, road);
+  for (const road of roads) {
+    if (due()) yield 'bridges';
+    if (road.k === 0) indexGroundRoad(ground, road);
+  }
   for (const way of ways) for (const e of way.edges) {
     indexEdge(decks, e, e.w / 2);
   }
+  yield 'bridges';
 
   const boxes = structureBoxes();
   const towers = bridge?.towers ?? [];
-  const piers = addPiers(boxes, roadPaths(ways), decks, ground, water, towers);
+  const paths = roadPaths(ways);
+  if (due()) yield 'bridges';
+  const piers = yield* addPiers(boxes, paths, decks, ground, water, towers, due);
   if (bridge) {
     addTruss(boxes, bridge.panels);
     for (const tower of towers) addTower(boxes, tower);

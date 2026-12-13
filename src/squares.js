@@ -16,6 +16,7 @@
 
 import { DRIVE_SIDE } from './handedness.js';
 import { paintFor } from './cars.js';
+import { pauses, whole } from './steps.js';
 
 export const SQUARE_KINDS = ['bollard', 'bench', 'planter', 'lampColumn', 'ginzaLamp', 'pool', 'flagpole', 'canopy'];
 const CELL = 2;
@@ -66,18 +67,15 @@ const GINZA = { marunouchi: { road: /^中央通り$/, from: [528, 361], to: [-32
 
 const cache = new WeakMap();
 export function planSquares(city, street, colliders) {
-  const steps = planSquaresSteps(city, street, colliders);
-  for (;;) {
-    const r = steps.next();
-    if (r.done) return r.value;
-  }
+  return whole(planSquaresSteps(city, street, colliders));
 }
-// The same in steps (a generator: each yield is a pause in the work), for a district built between frames
-// (src/district.js, through street-furniture.js planStreetSteps).
+// The same in steps (a generator: each yield is a pause in the work, every few ms), for a district built
+// between frames (src/district.js, through street-furniture.js planStreetSteps).
 export function* planSquaresSteps(city, street, colliders) {
   if (cache.has(city)) return cache.get(city);
   const key = city.meta.key;
   const out = { items: [], trees: [], cars: [], lights: [], stats: {} };
+  const due = pauses();
   const add = (kind, x, y, z, yaw, opts = {}) => out.items.push({ kind, x, y, z, yaw, ...opts });
   const b = city.meta.bounds, W = Math.ceil((b.x1 - b.x0) / CELL) + 1, H = Math.ceil((b.z1 - b.z0) / CELL) + 1;
   const ix = (x) => Math.floor((x - b.x0) / CELL), iz = (z) => Math.floor((z - b.z0) / CELL);
@@ -94,19 +92,17 @@ export function* planSquaresSteps(city, street, colliders) {
         if (occ[j * W + i] === 0 || v === 1) occ[j * W + i] = v;
       }
   };
-  // (the same as fillRing, with a pause every few columns: a river or a park can span the whole district)
+  // (the same as fillRing, with a pause between columns: a river or a park can span the whole district)
   const fillRingSteps = function* (p, v, holes = null) {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
-    let work = 0;
     for (let i = Math.max(0, ix(x0)); i <= Math.min(W - 1, ix(x1)); i++) {
       for (let j = Math.max(0, iz(z0)); j <= Math.min(H - 1, iz(z1)); j++) {
         const x = cx(i), z = cz(j);
         if (!inRing(x, z, p) || holes?.some((h) => inRing(x, z, h))) continue;
         if (occ[j * W + i] === 0 || v === 1) occ[j * W + i] = v;
       }
-      work += (Math.min(H - 1, iz(z1)) - Math.max(0, iz(z0)) + 1) * (p.length + (holes ? holes.reduce((n, h) => n + h.length, 0) : 0));
-      if (work > 4e6) { work = 0; yield 'squares: areas'; }
+      if (due()) yield 'squares: areas';
     }
   };
   for (const a of city.areas) if (a.k !== 'plaza' && a.k !== 'pier') yield* fillRingSteps(a.p, 3, a.o);
@@ -119,20 +115,21 @@ export function* planSquaresSteps(city, street, colliders) {
         if (Math.hypot(x - ax - dx * t, z - az - dz * t) < r) occ[j * W + i] = Math.max(occ[j * W + i] === 1 ? 1 : 0, v);
       }
   };
-  let n = 0;
   for (const r of city.roads) {
-    if (++n % 600 === 0) yield 'squares: roads';
+    if (due()) yield 'squares: roads';
     if (r.k === 1) continue;
     for (let i = 0; i + 3 < r.p.length; i += 2) {
       if (r.y && Math.max(r.y[i / 2], r.y[i / 2 + 1]) > 0.3) continue;
       capsule(r.p[i], r.p[i + 1], r.p[i + 2], r.p[i + 3], r.w / 2 + 0.3, 2);
     }
   }
-  for (const t of city.rails?.t || []) for (let i = 0; i + 3 < t.p.length; i += 2) capsule(t.p[i], t.p[i + 1], t.p[i + 2], t.p[i + 3], 3.5, 4);
+  for (const t of city.rails?.t || []) for (let i = 0; i + 3 < t.p.length; i += 2) {
+    if (due()) yield 'squares: rails';
+    capsule(t.p[i], t.p[i + 1], t.p[i + 2], t.p[i + 3], 3.5, 4);
+  }
   yield 'squares: rails';
-  n = 0;
   for (const bl of city.buildings) {
-    if (++n % 2500 === 0) yield 'squares: buildings';
+    if (due()) yield 'squares: buildings';
     if (!(bl.m > 3)) fillRing(bl.p, 1, bl.o);
   }
   yield 'squares: buildings';
@@ -140,21 +137,24 @@ export function* planSquaresSteps(city, street, colliders) {
   // the zones to dress
   const zone = new Int32Array(W * H).fill(-1);
   const zones = [];
-  const mark = (test, z, ring = null) => {
+  const mark = function* (test, z, ring = null) {
     let i0 = 0, i1 = W - 1, j0 = 0, j1 = H - 1;
     if (ring) {
       let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (let i = 0; i < ring.length; i += 2) { x0 = Math.min(x0, ring[i]); x1 = Math.max(x1, ring[i]); z0 = Math.min(z0, ring[i + 1]); z1 = Math.max(z1, ring[i + 1]); }
       i0 = Math.max(0, ix(x0)); i1 = Math.min(W - 1, ix(x1)); j0 = Math.max(0, iz(z0)); j1 = Math.min(H - 1, iz(z1));
     }
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (occ[j * W + i] === 0 && zone[j * W + i] < 0 && test(cx(i), cz(j))) zone[j * W + i] = z;
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) if (occ[j * W + i] === 0 && zone[j * W + i] < 0 && test(cx(i), cz(j))) zone[j * W + i] = z;
+      if (due()) yield 'squares: zones';
+    }
   };
   const st = STATION[key];
-  if (st) { zones.push({ kind: 'station' }); mark((x, z) => inRing(x, z, st.square), zones.length - 1, st.square); }
+  if (st) { zones.push({ kind: 'station' }); yield* mark((x, z) => inRing(x, z, st.square), zones.length - 1, st.square); }
   for (const a of city.areas) {
     if (a.k !== 'plaza' || ringArea(a.p) < 600) continue;
     zones.push({ kind: 'plaza' });
-    mark((x, z) => inRing(x, z, a.p), zones.length - 1, a.p);
+    yield* mark((x, z) => inRing(x, z, a.p), zones.length - 1, a.p);
   }
   {
     // open ground round the towers
@@ -170,7 +170,7 @@ export function* planSquaresSteps(city, street, colliders) {
     }
     zones.push({ kind: 'towers' });
     const zt = zones.length - 1;
-    mark((x, z) => {
+    yield* mark((x, z) => {
       for (let a = -1; a <= 1; a++)
         for (let c = -1; c <= 1; c++)
           for (const [tx, tz] of near.get((Math.floor(x / 100) + a) * 65536 + Math.floor(z / 100) + c) || []) if (Math.hypot(tx - x, tz - z) < 95) return true;
@@ -181,9 +181,13 @@ export function* planSquaresSteps(city, street, colliders) {
   yield 'squares: zones';
   // distance (m) from each free cell to the nearest non-free one (two-pass chamfer)
   const dist = new Float32Array(W * H);
-  for (let k = 0; k < W * H; k++) dist[k] = occ[k] ? 0 : 1e6;
+  for (let k = 0; k < W * H; k++) {
+    dist[k] = occ[k] ? 0 : 1e6;
+    if (k % W === 0 && due()) yield 'squares: chamfer';
+  }
   const D1 = CELL, D2 = CELL * Math.SQRT2;
-  for (let j = 0; j < H; j++)
+  for (let j = 0; j < H; j++) {
+    if (due()) yield 'squares: chamfer';
     for (let i = 0; i < W; i++) {
       const k = j * W + i;
       if (!dist[k]) continue;
@@ -194,8 +198,10 @@ export function* planSquaresSteps(city, street, colliders) {
       if (i < W - 1 && j > 0) d = Math.min(d, dist[k - W + 1] + D2);
       dist[k] = d;
     }
+  }
   yield 'squares: chamfer';
-  for (let j = H - 1; j >= 0; j--)
+  for (let j = H - 1; j >= 0; j--) {
+    if (due()) yield 'squares: chamfer';
     for (let i = W - 1; i >= 0; i--) {
       const k = j * W + i;
       if (!dist[k]) continue;
@@ -206,6 +212,7 @@ export function* planSquaresSteps(city, street, colliders) {
       if (i > 0 && j < H - 1) d = Math.min(d, dist[k + W - 1] + D2);
       dist[k] = d;
     }
+  }
   const at = (x, z) => {
     const i = ix(x), j = iz(z);
     if (i < 0 || j < 0 || i >= W || j >= H) return { occ: 1, d: 0, zone: -1 };
@@ -319,7 +326,8 @@ export function* planSquaresSteps(city, street, colliders) {
   yield 'squares: station';
   // ---- every zone: rows of trees round the edges, planters, benches and lamp columns between them
   const counts = { trees: 0, planters: 0, benches: 0, lamps: 0, bollards: 0 };
-  for (let j = 0; j < H; j += 1)
+  for (let j = 0; j < H; j += 1) {
+    if (due()) yield 'squares: dressing';
     for (let i = 0; i < W; i += 1) {
       const k = j * W + i, z0 = zone[k];
       if (z0 < 0 || occ[k] || zones[z0].kind === 'station') continue; // (the station square has its own design, above: open in the middle)
@@ -340,15 +348,27 @@ export function* planSquaresSteps(city, street, colliders) {
         else if (r < 0.72 && Math.abs(gi + gj) % 2 === 0) { add('lampColumn', x, 0, z, 0); take(x, z, 0.8); out.lights.push(x, z, 6, 0.95, 0.85, 0.66); counts.lamps++; }
       }
     }
+  }
   yield 'squares: dressing';
   // bollards where a zone meets a carriageway, a pace apart, leaving the crossings open
-  const crossings = [];
-  for (const r of city.roads) if (r.k === 2) for (let i = 0; i < r.p.length; i += 2) crossings.push(r.p[i], r.p[i + 1]);
+  // (within 6 m of a crossing's point: those in the 6 m squares round the point's, tested as before)
+  const crossings = new Map(), ck = (x, z) => Math.floor(x / 6) * 65536 + Math.floor(z / 6);
+  for (const r of city.roads) if (r.k === 2) for (let i = 0; i < r.p.length; i += 2) {
+    const k = ck(r.p[i], r.p[i + 1]);
+    if (!crossings.has(k)) crossings.set(k, []);
+    crossings.get(k).push(r.p[i], r.p[i + 1]);
+  }
   const nearCrossing = (x, z) => {
-    for (let i = 0; i < crossings.length; i += 2) if ((crossings[i] - x) ** 2 + (crossings[i + 1] - z) ** 2 < 36) return true;
+    const gx = Math.floor(x / 6), gz = Math.floor(z / 6);
+    for (let a = -1; a <= 1; a++)
+      for (let c = -1; c <= 1; c++) {
+        const l = crossings.get((gx + a) * 65536 + gz + c);
+        if (l) for (let i = 0; i < l.length; i += 2) if ((l[i] - x) ** 2 + (l[i + 1] - z) ** 2 < 36) return true;
+      }
     return false;
   };
   for (const r of city.roads) {
+    if (due()) yield 'squares: bollards';
     if (r.k !== 0 || r.y) continue;
     for (const side of [1, -1]) {
       let carry = 0.8;
@@ -382,6 +402,7 @@ export function* planSquaresSteps(city, street, colliders) {
     };
     let lamps = 0, planters = 0, pools = 0;
     for (const r of city.roads) {
+      if (due()) yield 'squares: ginza';
       if (r.k !== 0 || !gz.road.test(r.n || '')) continue;
       for (const side of [1, -1]) {
         let carry = 6;

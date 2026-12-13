@@ -45,8 +45,11 @@ export const AREAS = {
 
 import { parseRegion, WORLD } from './world.mjs';
 
-// Packed PLATEAU footprints, one file per municipality code, kept by the ~/tokyo-nights project.
-export const PLATEAU_DIR = '~/tokyo-nights/data/raw/plateau-bin';
+// Packed PLATEAU footprints, one file per municipality code (TNB1, tools/plateau-tnb.mjs). Not in git; rebuild with
+// tools/fetch-convert-purge.sh (docs/TILES.md, "Rebuilding the source data").
+export const PLATEAU_DIR = 'data/raw/plateau-bin';
+// The all-Tokyo OpenStreetMap caches read by far-city.mjs and nature-from-cache.mjs (tools/osm-caches.py).
+export const OSM_CACHE_DIR = 'data/raw/osm-cache';
 
 // A district's frame: origin at its box's centre, metres per degree of longitude taken there.
 const frameOf = ({ south, west, north, east }) => {

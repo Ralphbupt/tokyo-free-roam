@@ -41,9 +41,13 @@ The land between the districts (Kanda, Akihabara, Ueno; Aoyama, Gaien) comes as 
 
 Useful URL parameters: `?area=shinjuku`, `?lang=en`, `?time=13:00` (for screenshots; the game itself always shows real time), `?solo` (never connect), `?room=ws://localhost:8787/ws` (use your own room server).
 
+## Making a film
+
+The game doubles as a film studio: the 30-second mecha film is choreographed in `tools/mecha-shots.mjs`, recorded frame by frame from the game in a headless Chrome, scored by a synth written in Python and assembled with ffmpeg. No footage or generated images are used. [docs/FILM.md](docs/FILM.md) covers the commands for a 540p draft and the final 1080p60, the checks every shot must pass, the credits the title card needs, and the optional Blender path.
+
 ## Rebuilding the city data
 
-You only need this to change the districts or the generators. It needs the PLATEAU CityGML for Tokyo's wards (several GB, see `tools/plateau.mjs` for where it is read from) and an Overpass download of OpenStreetMap.
+You only need this to change the districts or the generators. It needs source data in `data/raw/` (git-ignored): PLATEAU footprints and heights for 48 municipalities (231 MB, rebuilt from the PLATEAU CityGML with `tools/fetch-convert-purge.sh`), all-Tokyo OpenStreetMap caches built from the Geofabrik Kanto extract (`tools/osm-caches.py`), PLATEAU LOD2 for the districts (`tools/lod2-fetch.mjs`), and an Overpass download of OpenStreetMap for each district. The commands, sizes and times are in `docs/TILES.md`, under "Rebuilding the source data".
 
 ```bash
 AREA=shinjuku npm run data     # OSM → PLATEAU buildings → public/cities/shinjuku.json
@@ -61,7 +65,7 @@ Districts are latitude/longitude boxes in `tools/area.mjs`. Coordinates everywhe
 | `public/models/`, `public/signs/`, `public/street/` | Car models, sign and street-furniture atlases |
 | `tools/` | Data pipeline, checks, screenshot and recording tools, Blender scripts |
 | `shots/` | Camera shots and the edit of the film |
-| `docs/` | Protocol, making-of |
+| `docs/` | Protocol, making-of, making the film (`FILM.md`) |
 
 ## Contributing
 

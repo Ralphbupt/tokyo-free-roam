@@ -206,6 +206,15 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   }
   const moved = (a, b) => !b || a.mode !== b.mode || Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + Math.abs(a.z - b.z) > 0.03 || Math.abs(a.yaw - b.yaw) > 0.01 || Math.abs(a.pitch - b.pitch) > 0.02;
 
+  // the map's teleport (main.js teleportTo): the next pose sent is flagged a jump, however short the way, and
+  // the chase camera is put straight behind us there (no glide across the city)
+  let jumped = false;
+  mp.jumped = () => {
+    jumped = !!net;
+    chaseFresh = true;
+    if (sword.rig) sword.rig.h = null; // (our avatar faces the way we look there, not the way it last walked)
+  };
+
   // cars: the traffic and loose cars near us (main.js), so avatars on foot can hop out of their way
   // directed: a shot's camera (stills, recordings, the director): our flying mount is not in the picture
   mp.update = (dt, cars = null, directed = false) => {
@@ -240,9 +249,10 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
         rested = false;
         net.wake();
       } else still += dt;
-      if (sendT >= 1 / SEND_HZ && (changed || p.mode !== lastMode)) {
-        // a jump (search's teleport, entering a car) is not motion: say so, so nobody sees us glide there
-        if (lastSent && Math.hypot(p.x - lastSent.x, p.z - lastSent.z) > 320 * Math.max(sendT, 0.05) + 10) p.flags |= FLAG_TELEPORT;
+      if (sendT >= 1 / SEND_HZ && (changed || p.mode !== lastMode || jumped)) {
+        // a jump (the map's teleport, entering a car) is not motion: say so, so nobody sees us glide there
+        if (jumped || (lastSent && Math.hypot(p.x - lastSent.x, p.z - lastSent.z) > 320 * Math.max(sendT, 0.05) + 10)) p.flags |= FLAG_TELEPORT;
+        jumped = false;
         net.pose(toWire(p));
         lastSent = { ...p };
         lastMode = p.mode;

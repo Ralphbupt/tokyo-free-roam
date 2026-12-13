@@ -20,22 +20,23 @@
 
 import * as THREE from 'three';
 import { buildCity, buildingsMesh } from './city.js';
-import { buildingMaterial, flatMaterial, shopSpill } from './shaders.js';
+import { buildingMaterial, flatMaterial, shopSpillSteps, streetLightPlaceSteps } from './shaders.js';
 import { Colliders } from './collide.js';
 import { RoadGraph, Traffic } from './traffic.js';
 import { Trees } from './trees.js';
-import { addRoofDetails } from './roofs.js';
+import { addRoofDetailsSteps } from './roofs.js';
 import { addTowers, towerColliders } from './towers.js';
 import { Surfaces } from './surfaces.js';
 import { Obstacles } from './obstacles.js';
 import { placeLandmarks } from './landmarks.js';
-import { addBridgeStructures } from './bridges.js';
-import { addRails } from './rails.js';
+import { addBridgeStructuresSteps } from './bridges.js';
+import { addRailsSteps } from './rails.js';
 import { addSigns } from './signs.js';
-import { planStreetSteps, addStreetFurniture, parkedCarsSteps } from './street-furniture.js';
-import { planLots, addStreetGround } from './street-ground.js';
+import { planStreetSteps, addStreetFurnitureSteps, parkedCarsSteps } from './street-furniture.js';
+import { planLots, addStreetGroundSteps } from './street-ground.js';
 import { addTrains } from './trains.js';
 import { offsetIn, inBox } from './datasets.js';
+import { pauses, whole } from './steps.js';
 
 const GROUND_COLOUR = [150, 149, 145]; // (city.js: the district's own ground)
 
@@ -275,16 +276,18 @@ export class District {
       city.trees = keepT;
       city.treeKinds = keepK;
     }
-    this.street = await step('street furniture', () => addStreetFurniture(scene, plan));
+    this.street = await this._steps('street furniture', addStreetFurnitureSteps(scene, plan), slice);
     // street lights whose post could not stand anywhere but in the road go (street-furniture.js)
     this.world.lights.geometry.setAttribute('position', new THREE.Float32BufferAttribute(plan.lampsKept, 3));
     const lots = await step('lots', () => planLots(city, streetData, { colliders: plan.colliders }));
-    this.street.ground = await step('street ground', () => addStreetGround(scene, city, plan, lots));
+    this.street.ground = await this._steps('street ground', addStreetGroundSteps(scene, city, plan, lots), slice);
     this.street.trains = await step('trains', () => addTrains(scene, city, streetData));
     // what lights the streets at night (local metres; main.js bakes every district's into one map)
-    this.lit = await step('lit', () => {
-      const lit = [], at = this.world.lights.geometry.attributes.position, rnd = (i, k) => Math.abs(Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1;
+    const world = this.world;
+    this.lit = await this._steps('lit', (function* () {
+      const lit = [], at = world.lights.geometry.attributes.position, rnd = (i, k) => Math.abs(Math.sin(i * 127.1 + k * 311.7) * 43758.5453) % 1, due = pauses();
       for (let i = 0; i < at.count; i++) {
+        if (due()) yield 'lamps';
         const cool = rnd(i, 1) < 0.25; // most are warm; some newer, whiter ones
         if (at.getY(i) < 6) lit.push(at.getX(i), at.getZ(i), 7, 1.1, 0.86, 0.56); // a path lamp: lower, and its pool smaller
         // (pools wide enough to meet the next lamp's: a Tokyo main road is lit end to end, not in spots)
@@ -292,17 +295,23 @@ export class District {
       }
       for (const v of city.signs?.l || []) lit.push(v); // the glow of the signboards and screens (tools/signage.mjs)
       for (const v of plan.lights) lit.push(v); // vending machines and bus shelters
-      for (const v of shopSpill(city.buildings)) lit.push(v); // the shop fronts' light on the pavement (shaders.js)
+      const shops = yield* shopSpillSteps(city.buildings, due); // the shop fronts' light on the pavement (shaders.js)
+      for (let i = 0; i < shops.length; i++) {
+        if (i % 4096 === 0 && due()) yield 'shop light';
+        lit.push(shops[i]);
+      }
       return lit;
-    });
-    this.bridges = await step('bridges', () => addBridgeStructures(scene, city));
-    this.rails = await step('rails', () => addRails(scene, city));
+    })(), slice);
+    // ... and its share of the light map, ready to draw (shaders.js; main.js bakes those of everything shown)
+    this.light = await this._steps('light map', streetLightPlaceSteps(this.lit, this.offset, this.box), slice);
+    this.bridges = await this._steps('bridges', addBridgeStructuresSteps(scene, city), slice);
+    this.rails = await this._steps('rails', addRailsSteps(scene, city), slice);
     progress('load', 'load.trees');
     this.trees = new Trees(scene, city.trees, city.treeKinds, { shareShapes: !!this.ds.tile });
     this.treeModels = await this.trees.loadModels();
-    await step('trees', () => this.trees.build());
+    await this._steps('trees', this.trees.buildSteps(), slice);
     progress('load', 'load.roofs');
-    this.roofs = await step('roofs', () => addRoofDetails(scene, city.buildings, this.colliders, this.landmarks, city.signs));
+    this.roofs = await this._steps('roofs', addRoofDetailsSteps(scene, city.buildings, this.colliders, this.landmarks, city.signs), slice);
     progress('load', 'load.cars');
     this.parked = (await this._steps('parked cars', parkedCarsSteps(city, this.graph, plan, lots), slice)).filter((c) => !boxes.some((b) => inBox(b, c.x, c.z)));
     this.traffic = new Traffic(this.graph);
@@ -373,9 +382,16 @@ export class District {
   // Remove from the scene and free what only this district used (geometries, its own materials and textures;
   // anything still drawn elsewhere is kept).
   dispose(scene) {
+    whole(this.disposeSteps(scene));
+  }
+  // The same in steps (a generator: a pause every few ms), for a district let go while flying (main.js frees
+  // it a few ms a frame). serial(): a number that changes whenever something comes into the scene; what is in
+  // use is looked for again if it changed while this waited (what came may share a buffer with this district).
+  *disposeSteps(scene, serial = () => 0) {
     this.state = 'gone';
     if (this.trees?.root && this.group.onBeforeRender === this.trees.beforeRender) this.group.onBeforeRender = () => {};
     this.group.removeFromParent();
+    const due = pauses();
     const geometries = new Set(), materials = new Set();
     this.group.traverse((o) => {
       if (o.geometry) geometries.add(o.geometry);
@@ -383,38 +399,52 @@ export class District {
       for (const m of [].concat(o.material || [])) materials.add(m);
       if (o.isInstancedMesh) o.dispose();
     });
+    yield 'free';
     // geometries, materials and textures still used by anything left in the scene stay (a geometry that shares
     // a buffer with one still drawn is kept whole: freeing it would free the shared buffer under the other)
-    const live = new Set(), liveTex = new Set(), liveBuf = new Set();
-    scene.traverse((o) => {
-      const g = o.geometry;
-      if (g) {
-        if (g.index) liveBuf.add(g.index);
-        for (const a of Object.values(g.attributes)) liveBuf.add(a.data || a);
-      }
-      for (const m of [].concat(o.material || [])) {
-        live.add(m);
-        for (const u of Object.values(m.uniforms || {})) if (u?.value?.isTexture) liveTex.add(u.value);
-        if (m.map) liveTex.add(m.map);
-      }
-    });
+    const todo = [...geometries], mats = [...materials];
     this.kept = 0;
-    for (const g of geometries) {
-      if ((g.index && liveBuf.has(g.index)) || Object.values(g.attributes).some((a) => liveBuf.has(a.data || a))) {
-        this.kept++;
+    let live, liveTex, liveBuf, seen = null;
+    while (todo.length || mats.length) {
+      if (seen !== serial()) {
+        seen = serial();
+        live = new Set(); liveTex = new Set(); liveBuf = new Set();
+        const stack = [scene];
+        while (stack.length) {
+          const o = stack.pop();
+          const g = o.geometry;
+          if (g) {
+            if (g.index) liveBuf.add(g.index);
+            for (const a of Object.values(g.attributes)) liveBuf.add(a.data || a);
+          }
+          for (const m of [].concat(o.material || [])) {
+            live.add(m);
+            for (const u of Object.values(m.uniforms || {})) if (u?.value?.isTexture) liveTex.add(u.value);
+            if (m.map) liveTex.add(m.map);
+          }
+          for (const c of o.children) stack.push(c);
+          if (due()) yield 'free: in use';
+        }
+        if (seen !== serial()) continue; // (something came while looking: look again)
+      }
+      if (due()) { yield 'free'; continue; }
+      const g = todo.pop();
+      if (g) {
+        if ((g.index && liveBuf.has(g.index)) || Object.values(g.attributes).some((a) => liveBuf.has(a.data || a))) this.kept++;
+        else g.dispose();
         continue;
       }
-      g.dispose();
-    }
-    // (the trees' instanced copies of their shapes: their sources too)
-    if (!this.trees?.shareShapes) for (const b of this.trees?.local || []) for (const x of [b.core, b.detail]) x.source.dispose();
-    this.trees?.plane?.dispose();
-    for (const m of materials) {
+      const m = mats.pop();
       if (live.has(m)) continue;
       for (const u of Object.values(m.uniforms || {})) if (u?.value?.isTexture && !liveTex.has(u.value) && !u.value.isRenderTargetTexture && !u.value.userData?.shared) u.value.dispose();
       m.dispose();
     }
+    // (the trees' instanced copies of their shapes: their sources too)
+    if (!this.trees?.shareShapes) for (const b of this.trees?.local || []) for (const x of [b.core, b.detail]) x.source.dispose();
+    this.trees?.plane?.dispose();
     this.group.clear();
+    this.light?.dispose();
+    this.light = null;
     this.city = this.raw = this.world = this.street = this.trees = this.colliders = this.graph = this.traffic = null;
     this.plan = this.lots = this.parked = this.surfaces = this.obstacles = this.signs = this.roofs = null;
   }

@@ -8,9 +8,10 @@
 //                         that player.js / drive.js / main.js already test, so nothing there changes.
 //   openSettings(tab)     the menu;  pauseMenu(handlers) the buttons on the pause card
 //   applyEngine(handles)  wires the graphics / audio / view options to the running game (see main.js)
-//   skipFrame(away)       true when the frame-rate cap says: not yet. away: nobody is watching the city (a
+//   skipFrame(away, t)    true when the frame-rate cap says: not yet. away: nobody is watching the city (a
 //                         menu or the map over it); then, and while the window is in the background, a
-//                         few frames a second are drawn. idling(): whether the last frame was such a one
+//                         few frames a second are drawn. t: the frame's time (requestAnimationFrame's
+//                         timestamp; pace.js keeps the schedule). idling(): whether the last frame was such a one
 //   fpsCapNow()           the frame-rate cap in force (power saving holds it to 30)
 //   lookScale()           { x, y } for mouse look (sensitivity, invert Y)
 //   speedText(mps)        "42 km/h" or "26 mph"
@@ -23,6 +24,7 @@ import { COLOURS, NAME_MAX } from './net-protocol.js';
 import { profile, saveProfile, tidyName, device } from './start-screen.js';
 import { openFeedback, feedbackOpen, feedbackAvailable } from './feedback.js';
 import { gpuClass } from './perf.js';
+import { pacer } from './pace.js';
 import { avatarPicker, AVATAR_STRINGS } from './avatars.js';
 import { ridePicker } from './mecha.js';
 import { lang as i18nLang, setLang, setLangHandler, urlLang, onLang, t as T } from './i18n.js';
@@ -368,7 +370,8 @@ function apply(s) {
     });
   }
 }
-let lastDraw = 0, idle = false, unfocused = false;
+let idle = false, unfocused = false;
+const due = pacer();
 // (the window's own blur and focus, not document.hasFocus(): a page that never had the focus, as in the
 // headless tools, is not in the background)
 globalThis.addEventListener?.('blur', () => (unfocused = true));
@@ -376,14 +379,11 @@ globalThis.addEventListener?.('focus', () => (unfocused = false));
 const IDLE_FPS = 10;
 export const fpsCapNow = () => (current.graphics.powerSave ? Math.min(current.graphics.fpsCap || 30, 30) : current.graphics.fpsCap);
 export const idling = () => idle;
-export function skipFrame(away = false) {
+export function skipFrame(away = false, t = performance.now()) {
   idle = !!(away || unfocused || document.hidden);
   const cap = idle ? IDLE_FPS : fpsCapNow();
   if (!cap) return false;
-  const now = performance.now();
-  if (now - lastDraw < 1000 / cap - 2) return true;
-  lastDraw = now;
-  return false;
+  return !due(t, 1000 / cap);
 }
 export const lookScale = () => ({ x: current.controls.sensX, y: current.controls.sensY * (current.controls.invertY ? -1 : 1) }); // (old callers; look.js reads the settings itself)
 export const speedText = (mps) => (current.game.units === 'mph' ? `${(mps * 2.23694).toFixed(0)} mph` : `${(mps * 3.6).toFixed(0)} km/h`);

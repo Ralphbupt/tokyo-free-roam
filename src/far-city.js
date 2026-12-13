@@ -8,8 +8,10 @@
 // where the two overlap at the seam the district's own wins.
 
 import * as THREE from 'three';
-import { buildingsMesh } from './city.js';
+import { buildingsMeshSteps } from './city.js';
+import { pauses, whole, stepped } from './steps.js';
 import { env, buildingMaterial, flatMaterial, waterMaterial, lightsMaterial, SHADER_COMMON } from './shaders.js';
+import { NearWoods } from './near-woods.js';
 
 const tick = () => new Promise((r) => setTimeout(r));
 const hash = (a, b) => {
@@ -88,11 +90,13 @@ const bucketOf = (boxes, x, z) => {
 
 async function farBuildings(scene, far, bounds, lamps, opts) {
   const { h, n, p } = far.buildings;
-  const { boxes, ox, oz, slice } = opts;
+  const { boxes, ox, oz, slice, sliced } = opts;
+  // built between frames (sliced): a breath every few ms, inside each mesh too; else (boot, the tools) as always
+  const due = sliced ? pauses() : () => false;
   const groups = new Map();
   let at = 0;
   for (let i = 0; i < h.length; i++) {
-    if (i % 4000 === 3999) await slice();
+    if (sliced ? due() : i % 4000 === 3999) await slice();
     const ring = new Array(2 * n[i]);
     let x = 0, z = 0;
     for (let k = 0; k < n[i]; k++) {
@@ -132,7 +136,7 @@ async function farBuildings(scene, far, bounds, lamps, opts) {
     // nearest the district first: seen from in or over it, nearer walls then hide what is behind them
     // before the (costly) facade shader runs for it
     list.sort((a, b) => a.d - b.d);
-    const mesh = buildingsMesh(list, material);
+    const mesh = sliced ? await stepped(buildingsMeshSteps(list, material, due), slice) : whole(buildingsMeshSteps(list, material));
     mesh.name = 'Far buildings';
     // placed at its middle rather than at the origin, so that the renderer draws the meshes near to far
     mesh.geometry.computeBoundingSphere();
@@ -143,6 +147,7 @@ async function farBuildings(scene, far, bounds, lamps, opts) {
       pos[i] -= c.x;
       pos[i + 1] -= c.y;
       pos[i + 2] -= c.z;
+      if (i % 30000 === 0 && due()) await slice();
     }
     mesh.geometry.boundingSphere.center.set(0, 0, 0);
     mesh.geometry.boundingBox = null;
@@ -195,6 +200,8 @@ function trianglesMesh(tris, colourOf, material, order) {
 // at the box edge go on past it. One mesh (one draw call): a height field on a jittered grid laid over the
 // wooded green, the crowns about tree height, sinking to the flat green over the last stretch out. The
 // grid starts at the box edge, where the canopy rises from the ground behind the district's own trees.
+// The height field is for looking at from afar: within a few hundred metres of the viewer it sinks into the
+// ground and real trees stand on the same wooded cells instead (near-woods.js; the crowns' grid is kept for it).
 const CANOPY_CELL = 8; // m between crowns
 const CANOPY_REACH = 2600, CANOPY_FADE = 900; // m from the box edge: the canopy is gone by the reach
 // per green kind: the part of it under trees, crown height (m), colour (sRGB 0-255)
@@ -215,7 +222,9 @@ function valueNoise(x, z, scale, salt) {
   return (h(ix, iz) * (1 - u) + h(ix + 1, iz) * u) * (1 - v) + (h(ix, iz + 1) * (1 - u) + h(ix + 1, iz + 1) * u) * v;
 }
 
-async function farCanopy(far, triKind, bounds, boxes = [], slice = async () => {}) {
+async function farCanopy(far, triKind, bounds, boxes = [], slice = async () => {}, due = null) {
+  // (due: built between frames, a breath every few ms; else every 64 rows, as always)
+  const every = (i) => (due ? due() : i % 64 === 63);
   const R = CANOPY_REACH;
   // the cells a little stretched so that the box edges are grid lines
   const SX = (bounds.x1 - bounds.x0) / Math.round((bounds.x1 - bounds.x0) / CANOPY_CELL);
@@ -224,8 +233,9 @@ async function farCanopy(far, triKind, bounds, boxes = [], slice = async () => {
   const nx = Math.ceil((bounds.x1 + R - gx0) / SX) + 1, nz = Math.ceil((bounds.z1 + R - gz0) / SZ) + 1;
   const kind = new Uint8Array(nx * nz); // green kind + 1 under each grid point, 0 for none
   // Fill the grid points inside each triangle of a list with a value (later triangles win, as drawn).
-  const raster = (tris, valueOf) => {
+  const raster = async (tris, valueOf) => {
     for (let t = 0; t < tris.length / 6; t++) {
+      if (due?.()) await slice();
       const value = valueOf(t);
       if (value < 0) continue;
       const ax = tris[6 * t], az = tris[6 * t + 1], bx = tris[6 * t + 2], bz = tris[6 * t + 3], cx = tris[6 * t + 4], cz = tris[6 * t + 5];
@@ -244,16 +254,16 @@ async function farCanopy(far, triKind, bounds, boxes = [], slice = async () => {
       }
     }
   };
-  raster(far.green, (t) => (CANOPY[triKind[t]] ? triKind[t] + 1 : 0));
+  await raster(far.green, (t) => (CANOPY[triKind[t]] ? triKind[t] + 1 : 0));
   await slice();
-  raster(far.water, () => 0);
+  await raster(far.water, () => 0);
   await slice();
 
   // the crown height at each grid point (0: open ground)
   const height = new Float32Array(nx * nz);
   const edge = (x, z) => Math.hypot(Math.max(bounds.x0 - x, 0, x - bounds.x1), Math.max(bounds.z0 - z, 0, z - bounds.z1));
   for (let i = 0; i < nx; i++) {
-    if (i % 64 === 63) await slice();
+    if (every(i)) await slice();
     for (let j = 0; j < nz; j++) {
       const k = kind[i * nz + j];
       if (!k) continue;
@@ -298,7 +308,7 @@ async function farCanopy(far, triKind, bounds, boxes = [], slice = async () => {
     return (index[g] = pos.length / 3 - 1);
   };
   for (let i = 0; i + 1 < nx; i++) {
-    if (i % 64 === 63) await slice();
+    if (every(i)) await slice();
     for (let j = 0; j + 1 < nz; j++) {
       const a = i * nz + j, b = a + nz;
       if (!(height[a] > 0 || height[a + 1] > 0 || height[b] > 0 || height[b + 1] > 0)) continue;
@@ -311,18 +321,27 @@ async function farCanopy(far, triKind, bounds, boxes = [], slice = async () => {
       idx.push(v00, v01, v10, v10, v01, v11);
     }
   }
-  if (!idxOf.size) return [];
+  // what near-woods.js plants from: the crown height (in 1/8 m) and green kind of every grid point
+  const grid = { gx0, gz0, SX, SZ, nx, nz, kind, height: new Uint8Array(nx * nz) };
+  for (let g = 0; g < height.length; g++) {
+    if (g % 65536 === 65535 && due?.()) await slice();
+    grid.height[g] = Math.min(255, Math.round(height[g] * 8));
+  }
+  if (!idxOf.size) return { meshes: [], grid };
   // one geometry for the shape (normals from every triangle), then one mesh per bucket sharing its buffers
+  if (due) await slice();
   const all = [].concat(...idxOf.values());
   const big = pos.length / 3 > 65535;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   geo.setAttribute('aColor', new THREE.BufferAttribute(new Uint8Array(col), 3, true));
   geo.setIndex(new THREE.BufferAttribute(big ? new Uint32Array(all) : new Uint16Array(all), 1));
+  if (due) await slice();
   geo.computeVertexNormals();
-  const material = flatMaterial({ surface: 6 });
+  const material = sinkNear(flatMaterial({ surface: 6 }));
   const meshes = [];
   for (const [bucket, idx] of idxOf) {
+    if (due?.()) await slice();
     const g = new THREE.BufferGeometry();
     for (const name of ['position', 'aColor', 'normal']) g.setAttribute(name, geo.attributes[name]);
     g.setIndex(new THREE.BufferAttribute(big ? new Uint32Array(idx) : new Uint16Array(idx), 1));
@@ -332,7 +351,19 @@ async function farCanopy(far, triKind, bounds, boxes = [], slice = async () => {
     mesh.userData.bucket = bucket;
     meshes.push(mesh);
   }
-  return meshes;
+  return { meshes, grid, material };
+}
+
+// The crowns sink into the ground near a point (uNear: x, z in world metres, then the radii where the sinking
+// starts and ends) and are not drawn inside the first radius, where near-woods.js has planted trees.
+function sinkNear(material) {
+  material.uniforms.uNear = { value: new THREE.Vector4(0, 0, -2, -1) }; // (nowhere: everything at full height)
+  const vs = material.vertexShader, fs = material.fragmentShader;
+  const at = 'vec4 wp = modelMatrix * vec4(p, 1.0);';
+  if (!vs.includes(at) || !fs.includes('void main() {')) return material; // (shaders.js changed: no sinking)
+  material.vertexShader = 'uniform vec4 uNear;\n' + vs.replace(at, `${at}\n        wp.y *= smoothstep(uNear.z, uNear.w, distance(wp.xz, uNear.xy));`);
+  material.fragmentShader = fs.replace('void main() {', 'uniform vec4 uNear;\n      void main() {\n        if (distance(vWorld.xz, uNear.xy) < uNear.z) discard;');
+  return material;
 }
 
 const ROAD = [74, 76, 81];
@@ -613,7 +644,8 @@ function skytree(x, z) {
 // opts (for a world of several districts, src/datasets.js): offset { x, z } where this far city's district
 // sits in the world (its meshes go in group.root, placed there); boxes: [{ key, box }] the other districts'
 // boxes in this district's metres, whose far buildings, lamps, crowns and towers are kept apart so that they
-// can be hidden while that district is drawn in full (setShown); slice: an async breath between steps.
+// can be hidden while that district is drawn in full (setShown); slice: an async breath between steps;
+// sliced: built between frames, so a breath every few ms inside the long loops too (steps.js).
 export async function addFarCity(scene, city, far, onProgress = () => {}, opts = {}) {
   const bounds = city.meta.bounds;
   const boxes = opts.boxes || [], slice = opts.slice || tick;
@@ -643,17 +675,22 @@ export async function addFarCity(scene, city, far, onProgress = () => {}, opts =
   const roads = farRoads(scene, far, lamps);
   group.ground.push(ground, green, water, roads);
   await slice();
-  for (const mesh of await farCanopy(far, triKind, bounds, boxes, slice)) {
+  const due = opts.sliced ? pauses() : null;
+  const canopy = await farCanopy(far, triKind, bounds, boxes, slice, due);
+  for (const mesh of canopy.meshes) {
     scene.add(mesh);
     group.crowns.push(mesh);
   }
+  // real trees on the wooded cells near the viewer, in place of the crowns' height field (near-woods.js)
+  group.near = new NearWoods({ root, grid: canopy.grid, material: canopy.material, roads: far.roads, bounds, boxes, offset: { x: ox, z: oz }, ...opts.near });
   await slice();
   onProgress(`建造远处的楼宇 ${far.buildings.h.length.toLocaleString()} 栋…`);
   await slice();
-  group.buildings = await farBuildings(scene, far, bounds, lamps, { boxes, ox, oz, slice });
+  group.buildings = await farBuildings(scene, far, bounds, lamps, { boxes, ox, oz, slice, sliced: !!opts.sliced });
   // the lamps, a set per bucket
   const byBucket = new Map();
   for (let i = 0; i < lamps.length; i += 3) {
+    if (due?.()) await slice();
     const k = boxes.length ? bucketOf(boxes, lamps[i], lamps[i + 2]) : '';
     let l = byBucket.get(k);
     if (!l) byBucket.set(k, (l = []));
@@ -684,11 +721,13 @@ export function showFarCity(group, bounds, { on = true, range = Infinity, shown 
   const hiddenBucket = (k) => !!k && k.split(',').some((i) => shown.has(group.boxes[+i]?.key));
   for (const m of group.ground) m.visible = on && !hiddenBucket(m.userData.bucket);
   for (const m of group.crowns.concat(group.towers)) m.visible = on && !hiddenBucket(m.userData.bucket);
+  group.near?.show(on, shown);
   for (const m of group.buildings) m.visible = on && !hiddenBucket(m.userData.bucket) && Math.hypot(Math.max(bounds.x0 - m.position.x, 0, m.position.x - bounds.x1), Math.max(bounds.z0 - m.position.z, 0, m.position.z - bounds.z1)) < range;
 }
 
 // Free everything a far city made.
 export function disposeFarCity(group) {
+  group.near?.dispose(); // (first: its trees draw from shapes and atlases other trees share)
   group.root.removeFromParent();
   group.root.traverse((o) => {
     o.geometry?.dispose();

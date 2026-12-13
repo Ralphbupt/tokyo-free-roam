@@ -1,0 +1,134 @@
+{
+ "fps": 30,
+ "size": [
+  960,
+  540
+ ],
+ "fadeIn": 0.25,
+ "fadeOut": 0.6,
+ "about": "The mecha film's order (tools/mecha-film.mjs plan writes it from tools/mecha-shots.mjs). Record a draft (the dev server on): node tools/record.mjs --film shots/mecha/film.json --assemble renders/preview/mecha.mp4; \"inject\" puts tools/mecha-driver.js in the page, which flies the mecha. Each clip is one whole shot; cuts are hard cuts on the beat of the score (shots/mecha/cues.json, tools/mecha_score.py).",
+ "inject": "tools/mecha-driver.js",
+ "clips": [
+  {
+   "area": "shibuya",
+   "shots": "shots/mecha/shibuya.json",
+   "shot": "mecha-01-unfold",
+   "start": 0,
+   "end": 4,
+   "file": "renders/capture/mecha-01-unfold.mp4",
+   "film": [
+    0,
+    4
+   ]
+  },
+  {
+   "area": "shibuya",
+   "shots": "shots/mecha/shibuya.json",
+   "shot": "mecha-02-dash",
+   "start": 0,
+   "end": 5,
+   "file": "renders/capture/mecha-02-dash.mp4",
+   "film": [
+    4,
+    9
+   ],
+   "traffic": 3
+  },
+  {
+   "area": "shinjuku",
+   "shots": "shots/mecha/shinjuku.json",
+   "shot": "mecha-03-dive",
+   "start": 0,
+   "end": 5,
+   "file": "renders/capture/mecha-03-dive.mp4",
+   "film": [
+    9,
+    14
+   ]
+  },
+  {
+   "area": "asakusa",
+   "shots": "shots/mecha/asakusa.json",
+   "shot": "mecha-04a-skytree-rise",
+   "start": 0,
+   "end": 2.5,
+   "file": "renders/capture/mecha-04a-skytree-rise.mp4",
+   "film": [
+    14,
+    16.5
+   ]
+  },
+  {
+   "area": "asakusa",
+   "shots": "shots/mecha/asakusa.json",
+   "shot": "mecha-04b-skytree-down",
+   "start": 0,
+   "end": 2.5,
+   "file": "renders/capture/mecha-04b-skytree-down.mp4",
+   "film": [
+    16.5,
+    19
+   ]
+  },
+  {
+   "area": "tower",
+   "shots": "shots/mecha/tower.json",
+   "shot": "mecha-05-tower-orbit",
+   "start": 0,
+   "end": 5,
+   "file": "renders/capture/mecha-05-tower-orbit.mp4",
+   "film": [
+    19,
+    24
+   ]
+  },
+  {
+   "area": "tower",
+   "shots": "shots/mecha/tower.json",
+   "shot": "mecha-06-finale",
+   "start": 0,
+   "end": 4.199999999999999,
+   "file": "renders/capture/mecha-06-finale.mp4",
+   "film": [
+    24,
+    28.2
+   ]
+  }
+ ],
+ "title": {
+  "text": "東京機巧",
+  "tail": 1.8,
+  "fade": 0.5,
+  "at": 28.375,
+  "lines": [
+   [
+    "東京機巧",
+    0.15,
+    0.33
+   ],
+   [
+    "TOKYO  MECHA",
+    0.04,
+    0.56
+   ],
+   [
+    "tokyo.liko.page",
+    0.03,
+    0.67
+   ],
+   [
+    "出典：国土交通省 Project PLATEAU　·　© OpenStreetMap contributors　·　manhattan-free-roam, MIT License",
+    0.024,
+    0.9
+   ]
+  ],
+  "glyphs": {
+   "©": "/System/Library/Fonts/Helvetica.ttc"
+  }
+ },
+ "audio": {
+  "file": "renders/mecha/score.wav",
+  "gain": 0,
+  "fadeOut": 0.5
+ }
+}

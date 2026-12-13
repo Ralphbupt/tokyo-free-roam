@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flatMaterial } from './shaders.js';
+import { pauses, whole } from './steps.js';
 
 const CHUNK = 500;
 
@@ -47,6 +48,10 @@ function towerGeometry() {
 // skip: landmark numbers drawn as models (no clutter on those). signs: city.signs (tools/signage.mjs): no
 // plant room or water tank is put where a rooftop billboard stands (they are tried elsewhere on the roof).
 export function addRoofDetails(scene, buildings, colliders, skip = new Set(), signs = null) {
+  return whole(addRoofDetailsSteps(scene, buildings, colliders, skip, signs));
+}
+// The same in steps (a generator: a pause every few ms), for a district built between frames (district.js).
+export function* addRoofDetailsSteps(scene, buildings, colliders, skip = new Set(), signs = null, due = pauses()) {
   // the rooftop billboards' footprints, legs and all: [x, z, sin yaw, cos yaw, half width, half depth, bottom]
   const boards = [];
   const d = signs?.d || [];
@@ -81,8 +86,10 @@ export function addRoofDetails(scene, buildings, colliders, skip = new Set(), si
     return g;
   };
   let count = 0;
-  buildings.forEach((b, index) => {
-    if (b.r || b.nr || b.cr || b.l2 || b.h < 11 || b.p.length < 8 || (b.lm != null && skip.has(b.lm))) return;
+  for (let index = 0; index < buildings.length; index++) {
+    const b = buildings[index];
+    if (due()) yield 'roofs';
+    if (b.r || b.nr || b.cr || b.l2 || b.h < 11 || b.p.length < 8 || (b.lm != null && skip.has(b.lm))) continue;
     let area = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, best = 0, ex = 1, ez = 0;
     const n = b.p.length / 2;
     for (let i = 0; i < n; i++) {
@@ -93,7 +100,7 @@ export function addRoofDetails(scene, buildings, colliders, skip = new Set(), si
       if (len > best) { best = len; ex = (bx - ax) / len; ez = (bz - az) / len; }
     }
     area = Math.abs(area) / 2;
-    if (area < 110) return;
+    if (area < 110) continue;
     // a small repeatable random stream per building
     let seed = (b.s * 7919 + index * 104729) >>> 0;
     const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -136,7 +143,7 @@ export function addRoofDetails(scene, buildings, colliders, skip = new Set(), si
         count++;
       }
     }
-  });
+  }
 
   const box = boxGeometry(), tower = towerGeometry(), mat = flatMaterial();
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
@@ -156,6 +163,7 @@ export function addRoofDetails(scene, buildings, colliders, skip = new Set(), si
     triangles += (geo.attributes.position.count / 3) * list.length;
   };
   for (const g of groups.values()) {
+    if (due()) yield 'roofs';
     add(box, g.boxes, (it) => {
       pos.set(it.x, it.y, it.z);
       q.setFromAxisAngle(up, it.angle);

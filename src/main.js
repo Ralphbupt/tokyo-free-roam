@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { env, setNight, skyMaterial, bakeClouds, bakeStreetLight, buildingMaterial } from './shaders.js';
+import { env, setNight, skyMaterial, bakeClouds, bakeStreetPlaces, buildingMaterial } from './shaders.js';
 import { groundPlane } from './city.js';
 import { Player } from './player.js';
 import { Cars, parkCars } from './cars.js';
@@ -34,7 +34,7 @@ import { DATASETS, datasetOf, frameOf, offsetIn, boxIn, inBox, boxDistance, latL
 import { District, worldColliders, worldSurfaces, worldObstacles } from './district.js';
 import { TileStream, loadTileIndex, tileDatasets, farTileBoxes, districtCost } from './tiles.js'; // the 1 km tiles between the districts
 import { WORLD } from './world-frame.js';
-import { Fader } from './fade.js'; // what streams in dissolves in
+import { Fader, fadeMaterial, unfadeMaterial } from './fade.js'; // what streams in dissolves in
 // online play, start screen, settings and sign-in (all optional: see docs/PROTOCOL.md)
 import { device, chooseArea, trackedFetch, fetchBinary, showReady } from './start-screen.js';
 import { DRIVING, setPreset, settings, onSettings, remapKey, applyEngine, openSettings, settingsOpen, onSettingsClose, skipFrame, idling, fpsCapNow, speedText, setSetting, keyName } from './settings.js';
@@ -576,6 +576,22 @@ window.addEventListener('blur', () => player?.keys.clear());
 // ---------------------------------------------------------------- HUD
 const prompt = $('prompt');
 const hudDest = { row: $('row-dest'), text: $('s-dest') };
+{
+  // 取消导航: the × after the destination (nav.js cancelDestination)
+  const x = document.createElement('button');
+  x.type = 'button';
+  x.className = 'dest-x';
+  x.textContent = '×';
+  tx(x, () => t('nav.cancel'), 'title');
+  tx(x, () => t('nav.cancel'), 'ariaLabel');
+  x.addEventListener('pointerdown', (e) => e.stopPropagation());
+  x.addEventListener('click', (e) => {
+    e.stopPropagation();
+    nav?.cancelDestination();
+    x.blur();
+  });
+  hudDest.row.append(x);
+}
 const dash = { box: $('drive'), speedo: $('speedo'), gear: $('d-gear'), rev: $('d-rev'), car: $('d-car'), view: $('d-view'), hint: $('d-hint') };
 let stuck = 0, padWas = [];
 // a gamepad's buttons that act once per press: Y next view, X back on the road, A (on foot or flying) a car
@@ -670,7 +686,7 @@ function updateHud(fps) {
 // ---------------------------------------------------------------- loop
 const allTraffic = []; // every shown district's traffic, this frame
 const navFocus = { x: 0, y: 0, z: 0 };
-const clock = new THREE.Clock();
+let lastFrame = null; // the time of the last frame drawn (requestAnimationFrame's timestamp, ms)
 let night = 0, hudTimer = 0, frames = 0, fpsTime = 0, fps = 60;
 const fpsRing = [];
 const look = new THREE.Vector3(), filmed = new THREE.Vector3();
@@ -757,12 +773,15 @@ const quality = {
     } else this.calm = 0;
   },
 };
-function frame() {
+function frame(t) {
   requestAnimationFrame(frame);
   // the frame-rate cap (settings.js); with a card, the map or a menu over the city, or the window in the
   // background, only a few frames a second: the world still keeps time, in steps of up to 0.05 s
-  if (skipFrame(!overlay.classList.contains('hidden') || nav?.mapOpen || nav?.searching || settingsOpen())) return;
-  const elapsed = clock.getDelta(), steps = idling() ? Math.min(4, Math.max(1, Math.ceil(elapsed / 0.05))) : 1, dt = Math.min(elapsed / steps, 0.05);
+  const now = t ?? performance.now(); // (the first call is not from requestAnimationFrame)
+  if (skipFrame(!overlay.classList.contains('hidden') || nav?.mapOpen || nav?.searching || settingsOpen(), now)) return;
+  // the time between the frames drawn, as the display shows them (their timestamps, not when this runs)
+  const elapsed = lastFrame == null ? 0 : Math.max(0, now - lastFrame) / 1000, steps = idling() ? Math.min(4, Math.max(1, Math.ceil(elapsed / 0.05))) : 1, dt = Math.min(elapsed / steps, 0.05);
+  lastFrame = now;
   if (recorder && recorder.busy) return; // the recorder steps and draws the game itself
   // (a long gap is the tab coming back or the city loading, not a slow frame)
   if (world && elapsed < 0.25 && !document.hidden && !idling()) quality.frame(elapsed * 1000);
@@ -860,6 +879,7 @@ function tick(dt, pose, fine = false) {
     const focus = eye || (v ? { x: v.x, y: 0, z: v.z } : player.pos);
     const trainTime = mp ? mp.clock(env.uTime.value) : env.uTime.value;
     allTraffic.length = 0;
+    if (!fine) far?.group.near?.update(camera.position);
     for (const d of shownList()) {
       d.update(drive && d === firstDistrict ? 0 : dt, camera.position, focus, yieldTo, trainTime, fine);
       for (const c of d.traffic.cars) {
@@ -905,10 +925,11 @@ function tick(dt, pose, fine = false) {
     if (!fine && !pose) streamWorld(dt); // districts in and out as the player flies (below)
     if (!fine) {
       fader?.update(dt); // what streams in dissolves in (fade.js)
-      // tiles let go: the light map baked once for all of them, and one freed per frame (each frees by
-      // walking the scene for buffers still in use: several in one frame was a 50-80 ms stall)
-      if (bakeSoon) { bakeSoon = false; bakeLights(); }
-      if (freeing.length) freeing.shift()();
+      // the light map baked once for everything that came or went (bakeLights), and tiles let go freed one
+      // per frame (each frees by walking the scene for buffers still in use: several in one frame was a 50-80
+      // ms stall)
+      if (bakeSoon) { bakeSoon = false; bakeNow(); }
+      if (freeing.length && freeing[0].next().done) freeing.shift();
     }
     // sound follows what the player is doing
     if (v && v.impact > 1.5 && env.uTime.value - lastThud > 0.18) {
@@ -981,7 +1002,8 @@ let showFar = () => {}, drawCounts = () => {}, redrawBrand = () => {};
 const stream = { log: [], loading: null, farBuilding: null, timer: 0, jobs: 0, wanted: false };
 let fader = null; // (boot)
 let bakeSoon = false;
-const freeing = []; // tiles gone from the picture, to free (one a frame)
+const freeing = []; // districts and tiles gone from the picture, to free: generators (district.js disposeSteps), a few ms a frame
+let sceneSerial = 0; // changes whenever a district or tile comes into the scene (what is being freed looks again for what is in use)
 const note = (msg) => {
   stream.log.push([Math.round(performance.now()), msg]);
   if (stream.log.length > 300) stream.log.shift();
@@ -989,8 +1011,9 @@ const note = (msg) => {
 const notice = (text) => window.dispatchEvent(new CustomEvent('tokyo:notice', { detail: text }));
 // a breath until the next frame has been drawn, for work done between frames
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
-// slices of at most about `budget` ms of work per frame (a step that runs longer still runs whole)
-function frameSlice(budget = 5) {
+// slices of at most about `budget` ms of work per frame (a step that runs longer still runs whole; the long
+// ones pause every few ms: steps.js). With the frame's own few ms, well within a sixtieth of a second.
+function frameSlice(budget = 8) {
   let t0 = performance.now();
   return async () => {
     if (performance.now() - t0 < budget) return;
@@ -1007,23 +1030,16 @@ function worldBounds() {
   }
   return b;
 }
-// One map of street light for every district drawn (shaders.js bakeStreetLight), in world metres. The map
-// must reach past every lamp's pool of light: outside it the map's edge is stretched to the horizon, and a
-// lit edge showed as bright streaks radiating from the district at night.
+// One map of street light for every district drawn (shaders.js bakeStreetPlaces), in world metres: each
+// district's and tile's own lamps and shop fronts, built once as it loaded (district.js light). The map must
+// reach past every lamp's pool of light: outside it the map's edge is stretched to the horizon, and a lit edge
+// showed as bright streaks radiating from the district at night. Asked for when what is drawn changes, and
+// baked once in the next frame (tick), however many times it was asked for.
 function bakeLights() {
-  const lit = [];
-  let reach = null;
-  for (const d of shownList()) {
-    const ox = d.offset.x, oz = d.offset.z, b = d.box, l = d.lit;
-    reach = reach ? { x0: Math.min(reach.x0, b.x0), x1: Math.max(reach.x1, b.x1), z0: Math.min(reach.z0, b.z0), z1: Math.max(reach.z1, b.z1) } : { ...b };
-    for (let i = 0; i < l.length; i += 6) {
-      const x = l[i] + ox, z = l[i + 1] + oz, r = l[i + 2] * 6; // how far a lamp's light spreads (see bakeStreetLight)
-      lit.push(x, z, l[i + 2], l[i + 3], l[i + 4], l[i + 5]);
-      reach.x0 = Math.min(reach.x0, x - r); reach.x1 = Math.max(reach.x1, x + r);
-      reach.z0 = Math.min(reach.z0, z - r); reach.z1 = Math.max(reach.z1, z + r);
-    }
-  }
-  if (reach) bakeStreetLight(renderer, reach, lit);
+  bakeSoon = true;
+}
+function bakeNow() {
+  bakeStreetPlaces(renderer, shownList().map((d) => d.light).filter(Boolean));
 }
 // what shows depends on which districts are drawn: another district's stand-ins, the far city's buildings
 function refreshShown() {
@@ -1041,23 +1057,33 @@ function attachDistrict(d) {
   const o = d.offset;
   cars.buildParked(o.x || o.z ? d.parked.map((c) => ({ ...c, x: c.x + o.x, z: c.z + o.z })) : d.parked, d.key); // (one Cars draws every district's: world metres)
   scene.add(d.group);
+  sceneSerial++;
   shown.add(d.key);
   labels?.addSet(d.key, d.city.places, d.offset);
   refreshShown();
   bakeLights();
   note(`attached ${d.key} in ${Math.round(performance.now() - t0)} ms`);
 }
+// (out of the picture at once; its buffers are freed a few ms a frame after, as a tile's are)
 function detachDistrict(d) {
   const t0 = performance.now();
   shown.delete(d.key);
   labels?.removeSet(d.key);
   cars.dropParked(d.key);
-  d.dispose(scene);
+  d.state = 'gone';
+  d.group.removeFromParent();
   const i = districts.indexOf(d);
   if (i >= 0) districts.splice(i, 1);
   refreshShown();
   bakeLights();
-  note(`unloaded ${d.key} in ${Math.round(performance.now() - t0)} ms (${d.kept} shared geometries kept)`);
+  freeing.push(freeSteps(d, `unloaded ${d.key}`));
+  note(`detached ${d.key} in ${Math.round(performance.now() - t0)} ms`);
+}
+function* freeSteps(d, said, done = () => {}) {
+  const t0 = performance.now();
+  yield* d.disposeSteps(scene, () => sceneSerial);
+  done();
+  note(`${said} (freed over ${Math.round(performance.now() - t0)} ms, ${d.kept} shared geometries kept)`);
 }
 // Coming and going with a dissolve (fade.js): a district or tile that has finished loading dissolves in while
 // the far city's buildings it replaces dissolve out, pixel for pixel; a tile let go dissolves out while they
@@ -1082,11 +1108,7 @@ async function leave(d, done) {
   bakeSoon = true;
   const gone = () => {
     d.group.visible = false;
-    freeing.push(() => {
-      d.dispose(scene);
-      done();
-      note(`unloaded ${d.key}`);
-    });
+    freeing.push(freeSteps(d, `unloaded ${d.key}`, done));
   };
   if (!prepared) return gone();
   const olds = farMeshes().filter((m) => m.visible && !before.has(m)), material = olds.length ? buildingMaterial() : null;
@@ -1135,13 +1157,15 @@ function setCurrent(d, { quiet = false } = {}) {
 }
 // The far city around a district (its .far.json), at its offset; the other districts' boxes are kept apart
 // in it so that what a drawn district covers is hidden (far-city.js). Built hidden, then swapped in at once.
-async function buildFar(d, data, { slice, warm = false }) {
+async function buildFar(d, data, { slice, warm = false, sliced = false }) {
   if (!data) return;
   const boxes = DATASETS.filter((x) => x.key !== d.key).map((x) => {
     const b = boxIn(wframe, x);
     return { key: x.key, box: { x0: b.x0 - d.offset.x, x1: b.x1 - d.offset.x, z0: b.z0 - d.offset.z, z1: b.z1 - d.offset.z } };
   }).concat(tiles ? farTileBoxes(tiles.all, wframe, d) : []); // (each tile's box, less the districts': tiles.js)
-  const group = await addFarCity(scene, d.city, data, () => {}, { offset: d.offset, boxes, slice, hidden: true });
+  // (near-woods.js: trees in place of the crowns' height field round the viewer, planted between frames)
+  const near = { slice: nextFrame, view: (cam) => d.view(cam), lines: () => shownList().map((x) => ({ roads: x.city?.roads, ox: x.offset.x, oz: x.offset.z })) };
+  const group = await addFarCity(scene, d.city, data, () => {}, { offset: d.offset, boxes, slice, sliced, hidden: true, near });
   if (warm) await warmUp(d, group.root);
   group.root.visible = false;
   if (d.state !== 'ready') return disposeFarCity(group);
@@ -1160,7 +1184,7 @@ async function swapFar(d) {
   try {
     const data = await fetch(`/cities/${d.key}.far.json`).then((r) => (r.ok ? r.json() : null));
     await nextFrame();
-    await buildFar(d, data, { slice: frameSlice(), warm: true });
+    await buildFar(d, data, { slice: frameSlice(), warm: true, sliced: true });
     note(`far ready ${d.key} ${Math.round(performance.now() - t0)} ms`);
   } catch (err) {
     console.warn('far city', d.key, err);
@@ -1189,35 +1213,46 @@ async function loadDistrict(ds) {
     else note(`cancelled ${ds.key}`);
     const i = districts.indexOf(d);
     if (i >= 0) districts.splice(i, 1);
-    d.dispose(scene);
+    d.state = 'gone';
+    d.group.removeFromParent();
+    freeing.push(freeSteps(d, `let go of ${ds.key}`));
   } finally {
     stream.loading = null;
   }
 }
 // Hand a built district's buffers to the graphics card a few meshes per frame before it is shown, so the
 // frame it appears in does not have to upload all of it at once: each batch is drawn once into a tiny
-// target with a camera that sees the whole district.
-const warmTarget = new THREE.WebGLRenderTarget(4, 4);
+// target with a camera that sees the whole district. The target is of the kind the game draws the scene into
+// (post.js: half-float colour, depth, as many samples): the graphics card builds a program's pipeline for
+// each kind of target at the first draw into one, so a new program is ready for the real one too.
+// opts: { objects (only these, of root), targets (default: the one like the scene's now),
+//         draw(batch, render) (default: render()): around each batch's draw }
+const warmTargets = new Map(); // samples -> target
+const warmTarget = (samples = post.samples) => {
+  if (!warmTargets.has(samples)) warmTargets.set(samples, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true, samples }));
+  return warmTargets.get(samples);
+};
 const warmCam = new THREE.OrthographicCamera(-20000, 20000, 20000, -20000, -5000, 5000);
 warmCam.layers.enableAll();
 warmCam.position.set(0, 2000, 0);
 warmCam.lookAt(0, 0, 0);
-async function warmUp(d, root = d.group, alive = () => d.state === 'ready') {
-  const all = [];
-  root.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine) all.push(o); });
-  const was = new Map(all.map((o) => [o, o.visible]));
-  const hook = root.onBeforeRender, rootVisible = root.visible;
-  root.onBeforeRender = () => {};
-  root.visible = true;
+async function warmUp(d, root = d.group, alive = () => d.state === 'ready', opts = {}) {
+  const mine = [];
+  root.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine) mine.push(o); });
+  const all = opts.objects || mine;
   const before = renderer.getRenderTarget(), auto = renderer.autoClear;
   warmCam.position.set(d.offset.x, 2000, d.offset.z);
   warmCam.lookAt(d.offset.x, 0, d.offset.z);
   warmCam.updateMatrixWorld();
   let i = 0;
-  try {
-    while (i < all.length && alive()) {
-      const t0 = performance.now();
-      for (const o of all) o.visible = false;
+  while (i < all.length && alive()) {
+    const t0 = performance.now();
+    // (everything as it was again before the frame is drawn: root may be in the picture)
+    const was = mine.map((o) => o.visible), hook = root.onBeforeRender, rootVisible = root.visible;
+    root.onBeforeRender = () => {};
+    root.visible = true;
+    for (const o of mine) o.visible = false;
+    try {
       const batch = [];
       // a few meshes at a time: about 4 ms of uploads a frame
       while (i < all.length && performance.now() - t0 < 4) {
@@ -1226,19 +1261,70 @@ async function warmUp(d, root = d.group, alive = () => d.state === 'ready') {
         batch.push(o);
         if (batch.length >= 6) break;
       }
-      renderer.setRenderTarget(warmTarget);
-      renderer.render(root, warmCam);
+      const render = () => {
+        for (const target of opts.targets || [warmTarget()]) {
+          renderer.setRenderTarget(target);
+          renderer.render(root, warmCam);
+        }
+      };
+      if (opts.draw) opts.draw(batch, render);
+      else render();
+    } finally {
       renderer.setRenderTarget(before);
-      for (const o of batch) o.visible = false;
-      await nextFrame();
+      renderer.autoClear = auto;
+      mine.forEach((o, k) => (o.visible = was[k]));
+      root.onBeforeRender = hook;
+      root.visible = rootVisible;
     }
-  } finally {
-    renderer.setRenderTarget(before);
-    renderer.autoClear = auto;
-    for (const [o, v] of was) o.visible = v;
-    root.onBeforeRender = hook;
-    root.visible = rootVisible;
+    await nextFrame();
   }
+}
+// one of objects for each material and layout of buffers among them (what a program's pipeline depends on)
+function oneOfEach(objects) {
+  const seen = new Set();
+  return objects.filter((o) => {
+    const g = o.geometry, a = Object.entries(g?.attributes || {}).map(([k, x]) => `${k}:${x.itemSize}:${x.normalized}:${x.array?.constructor.name || x.data?.array.constructor.name}:${x.isInterleavedBufferAttribute ? `${x.data.stride}/${x.offset}` : ''}`);
+    const key = [].concat(o.material).map((m) => m.uuid).join() + `|${o.type}|${!!o.isInstancedMesh}|${!!g?.index}|${a.join()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+// The dissolves' own programs (fade.js), drawn once at boot behind the start card for every kind of scene
+// target the quality ladder may draw into (its sample counts): compileAsync links them off the main thread,
+// but the graphics card builds a program's pipeline only at its first draw, and the first fade stood still for
+// half a second while it did. The first district's own materials with their variant, and the far city's
+// buildings with the old side's material (oldFade: kept for good, so that its program is never let go when a
+// fade's own copy is). Nothing shows: the variant is drawn whole (as without it) while the district is in the
+// picture, and the far buildings wear the old side's material only while their batch is drawn.
+let oldFade = null;
+async function warmFades(d) {
+  if (!fader) return;
+  const t0 = performance.now();
+  const targets = [...new Set(quality.steps.map((s) => s[0]).concat(post.samples))].map((n) => warmTarget(n));
+  const prepared = await fader.prepare(d.group, 1), t1 = performance.now();
+  const mats = new Set(prepared.mats), news = [];
+  d.group.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine) && [].concat(o.material).some((m) => mats.has(m))) news.push(o); });
+  try {
+    await warmUp(d, d.group, () => d.state === 'ready', { targets, objects: (news.one = oneOfEach(news)) });
+  } finally {
+    for (const m of prepared.mats) unfadeMaterial(m);
+  }
+  // (one that is drawn anyway: a far mesh lets its buffers' copies go once they are on the graphics card)
+  const olds = far ? far.group.buildings.filter((m) => m.visible).concat(far.group.buildings).slice(0, 1) : [];
+  if (olds.length) {
+    oldFade = buildingMaterial();
+    fadeMaterial(oldFade, -1);
+    const swap = (meshes, fn) => {
+      const own = meshes.map((m) => m.material);
+      for (const m of meshes) m.material = oldFade;
+      try { return fn(); } finally { meshes.forEach((m, i) => (m.material = own[i])); }
+    };
+    // (linked off the main thread first: a far mesh wearing it for the moment compileAsync looks)
+    await swap([olds[0]], () => renderer.compileAsync(olds[0], warmCam, scene)).catch(() => {});
+    await warmUp(d, far.group.root, () => true, { targets, objects: olds, draw: (batch, render) => swap(batch, render) });
+  }
+  note(`fades warmed in ${Math.round(performance.now() - t0)} ms (compiled in ${Math.round(t1 - t0)} ms; ${prepared.mats.length} materials, ${news.one?.length} meshes drawn, samples ${[...warmTargets.keys()].join(' ')})`);
 }
 // Each frame (in tick): which district the player is in, and what to load or let go.
 function streamWorld(dt) {
@@ -1302,10 +1388,26 @@ function mapWorld() {
       const ds = DATASETS.find((q) => inBox(boxIn(wframe, q), x, z));
       return ds ? { district: ds.key } : 'notile';
     },
-    switchTo: (key, x, z) => {
+    // 传送 (the map's teleport: teleportTo): as canGo, but walking or driving (streaming) into a district not
+    // drawn is the page again there (the streets must be there to land on)
+    canTeleport(x, z) {
+      const can = this.canGo(x, z);
+      if (can !== 'ok' || !STREAMING || !player || player.mode === 'fly' || canLand(x, z)) return can;
+      const ds = DATASETS.find((q) => inBox(boxIn(wframe, q), x, z));
+      return ds ? { district: ds.key } : 'ok'; // (between the districts: the nearest drawn ground, or flying)
+    },
+    // the page again in another district: with ?dest= (the place becomes the destination there), or with
+    // teleport, ?tp=x,z,mode,yaw,y (the player arrives there at once, in the mode they are in: arriveFromUrl)
+    switchTo: (key, x, z, { teleport = false } = {}) => {
       const o = offsetIn(wframe, datasetOf(key)), u = new URL(location.href);
+      const lx = (x - o.x).toFixed(1), lz = (z - o.z).toFixed(1);
       u.searchParams.set('area', key);
-      u.searchParams.set('dest', `${(x - o.x).toFixed(1)},${(z - o.z).toFixed(1)}`);
+      u.searchParams.delete(teleport ? 'dest' : 'tp');
+      if (!teleport) u.searchParams.set('dest', `${lx},${lz}`);
+      else {
+        const v = player?.vehicle, yaw = v ? v.h : player?.yaw || 0;
+        u.searchParams.set('tp', `${lx},${lz},${player?.mode || 'fly'},${Math.round((yaw * 180) / Math.PI)},${Math.round(player?.pos.y || 0)}`);
+      }
       location.href = u;
     },
   };
@@ -1343,6 +1445,193 @@ function keepOnStreets() {
   }
 }
 
+// ---------------------------------------------------------------- 传送 (the big map's teleport: nav.js)
+// The player goes straight to a place, in the mode they are in, behind a short dark fade (the camera snaps
+// there: no glide). Flying: over the spot at the height flown, or at least 60 m above the tallest roof within
+// 50 m. Walking: the nearest pavement, path or open ground, never in a building, on a carriageway, a crossing
+// or water. Driving: the nearest lane, keeping left, facing along it, the traffic cleared off it. Where the
+// streets are not drawn (between the districts, no tile), walking lands on the nearest drawn ground within
+// 600 m, else the player arrives flying (with a notice). The destination goes; the room sees a jump
+// (multiplayer.js mp.jumped: the teleport flag), not a glide.
+const tpFade = document.createElement('div');
+tpFade.id = 'tp-fade';
+document.body.append(tpFade);
+const segGap = (ax, az, bx, bz, x, z) => {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+  const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+  return Math.hypot(x - ax - dx * u, z - az - dz * u);
+};
+const inRing = (x, z, p) => {
+  let inside = false;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2)
+    if (p[i + 1] > z !== p[j + 1] > z && x < ((p[j] - p[i]) * (z - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) inside = !inside;
+  return inside;
+};
+// the tallest roof within r m of (x, z) (every drawn district's and tile's buildings), 0 if none
+function roofTop(x, z, r = 50) {
+  const any = (y) => solids3d.hitBox(x, z, 0, r, r, y, 3000);
+  if (!any(0.5)) return 0;
+  let lo = 0.5, hi = 3000;
+  for (let i = 0; i < 16; i++) {
+    const m = (lo + hi) / 2;
+    if (any(m)) lo = m;
+    else hi = m;
+  }
+  return hi;
+}
+// Where to stand near (x, z), world metres: { x, z, feet, gap (m to the nearest carriageway's edge) }, or null.
+// The candidates: the spot itself, the middle of each footpath near it, and just past each kerb of each road
+// near it (the pavement), at the point nearest the spot and a little either way along; the nearest that is
+// on drawn ground, clear of every carriageway, crossing and railway track on the ground, out of the water and
+// out of every building.
+function walkSpot(x, z, reach = 140) {
+  const segs = [], water = [], cands = [{ x, z }];
+  for (const d of shownList()) {
+    if (!inBox(d.box, x, z, reach + 60)) continue;
+    const ox = d.offset.x, oz = d.offset.z;
+    for (const a of d.city.areas || []) if (a.k === 'water') water.push({ p: a.p, ox, oz });
+    // railway tracks on the ground are no place to stand either (2.5 m either side of the line)
+    for (const tr of d.city.rails?.t || [])
+      for (let i = 0; i + 3 < tr.p.length; i += 2)
+        if (Math.max(tr.y?.[i / 2] ?? 0, tr.y?.[i / 2 + 1] ?? 0) < 1.5 && segGap(tr.p[i] + ox, tr.p[i + 1] + oz, tr.p[i + 2] + ox, tr.p[i + 3] + oz, x, z) < reach + 30)
+          segs.push([tr.p[i] + ox, tr.p[i + 1] + oz, tr.p[i + 2] + ox, tr.p[i + 3] + oz, 2.5]);
+    for (const r of d.city.roads) {
+      const p = r.p;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        if (r.y && Math.max(r.y[i / 2], r.y[i / 2 + 1]) > 0.3) continue; // (a raised road is walked under)
+        const ax = p[i] + ox, az = p[i + 1] + oz, bx = p[i + 2] + ox, bz = p[i + 3] + oz;
+        const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+        if (L < 0.01) continue;
+        const near = segGap(ax, az, bx, bz, x, z);
+        if (near > reach + r.w + 20) continue;
+        if (r.k !== 1) segs.push([ax, az, bx, bz, r.w / 2]); // carriageway (0) and crossing (2)
+        if (near > reach || r.k === 2) continue;
+        const ux = dx / L, uz = dz / L, t0 = Math.max(0, Math.min(L, (x - ax) * ux + (z - az) * uz));
+        for (const s of [0, -6, 6, -14, 14]) {
+          const t = t0 + s;
+          if (t < 0 || t > L) continue;
+          const cx = ax + ux * t, cz = az + uz * t;
+          if (r.k === 1) cands.push({ x: cx, z: cz, ux, uz });
+          else for (const side of [1, -1]) for (const off of [1.4, 2.6]) cands.push({ x: cx - uz * side * (r.w / 2 + off), z: cz + ux * side * (r.w / 2 + off), ux, uz });
+        }
+      }
+    }
+  }
+  const gapAt = (px, pz) => {
+    let g = Infinity;
+    for (const q of segs) g = Math.min(g, segGap(q[0], q[1], q[2], q[3], px, pz) - q[4]);
+    return g;
+  };
+  cands.sort((a, b) => (a.x - x) ** 2 + (a.z - z) ** 2 - ((b.x - x) ** 2 + (b.z - z) ** 2));
+  for (const c of cands) {
+    if (!canLand(c.x, c.z)) continue;
+    const gap = gapAt(c.x, c.z);
+    if (gap < 0.6) continue;
+    if (water.some((w) => inRing(c.x - w.ox, c.z - w.oz, w.p))) continue;
+    const feet = Math.max(solids3d.floor(c.x, c.z, 0.3, 0.6), player.surfaces?.heightAt(c.x, c.z, 0.3, 0.6) || 0);
+    if (feet > 1.2) continue; // (on top of something: not the street)
+    // (nor in a parked car: its outline and a little room, forward being (sin h, -cos h))
+    if (cars?.parkedNear(c.x, c.z, 4, []).some((q) => {
+      const dx = c.x - q.x, dz = c.z - q.z, along = dx * Math.sin(q.h) - dz * Math.cos(q.h), side = dx * Math.cos(q.h) + dz * Math.sin(q.h);
+      return Math.abs(along) < 2.7 && Math.abs(side) < 1.4;
+    })) continue;
+    if (solids3d.hitBox(c.x, c.z, 0, 0.6, 0.6, feet + 0.25, feet + 2.2)) continue;
+    return { x: c.x, z: c.z, feet, gap, ux: c.ux, uz: c.uz };
+  }
+  return null;
+}
+// Put the player at (x, z), world metres, in the mode given. Returns what was done (for the tools).
+function placeAt(x, z, mode) {
+  player.vel.set(0, 0, 0);
+  if (mode === 'drive' && player.vehicle) {
+    const v = player.vehicle, o = current.offset;
+    const at = laneNear(x - o.x, z - o.z, 0, v.h);
+    if (at) {
+      v.place(at.x + o.x, at.z + o.z, at.h, at.y);
+      clearAround(at.x, at.z);
+      player.driveCam?.reset();
+      return { mode: 'drive', x: at.x + o.x, z: at.z + o.z, h: at.h };
+    }
+    return { mode: 'drive', none: true };
+  }
+  if (mode === 'walk') {
+    let spot = walkSpot(x, z);
+    if (!spot && !canLand(x, z)) {
+      // not drawn here: the nearest drawn ground, if near
+      let best = null, bd = 600;
+      for (const d of shownList()) {
+        const b = d.box, m = 25, cx = Math.max(b.x0 + m, Math.min(b.x1 - m, x)), cz = Math.max(b.z0 + m, Math.min(b.z1 - m, z));
+        const dd = Math.hypot(cx - x, cz - z);
+        if (dd < bd) { bd = dd; best = { x: cx, z: cz }; }
+      }
+      if (best) spot = walkSpot(best.x, best.z);
+    }
+    if (spot) {
+      player.mode = 'walk';
+      player.onGround = false;
+      player.pos.set(spot.x, spot.feet + 1.7, spot.z);
+      // facing along the pavement (the way nearer the way they faced), not into a shop window
+      if (spot.ux !== undefined) {
+        const h = Math.atan2(spot.ux, -spot.uz), back = h + Math.PI;
+        const off = (a) => Math.abs(Math.atan2(Math.sin(a - player.yaw), Math.cos(a - player.yaw)));
+        player.yaw = off(h) <= off(back) ? h : Math.atan2(Math.sin(back), Math.cos(back));
+        player.pitch = -0.08;
+      }
+      player.figure.h = player.yaw;
+      return { mode: 'walk', ...spot };
+    }
+    notice(t('tp.fly'));
+  }
+  // flying: the height flown, at least 60 m over the roofs within 50 m (where nothing is drawn yet, over the
+  // far city's tall buildings, which have no walls until their district or tile comes)
+  const roof = Math.max(roofTop(x, z), canLand(x, z) ? 0 : 240);
+  player.mode = 'fly';
+  player.pos.set(x, Math.min(2400, Math.max(mode === 'fly' ? player.pos.y : 0, roof + 60)), z);
+  return { mode: 'fly', x, z, y: player.pos.y, roof };
+}
+let tpBusy = false;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// place: in the session's metres (nav.js); a station's street spot (place.go) where it has one
+async function teleportTo(place) {
+  if (!player || tpBusy || recorder?.busy) return null;
+  tpBusy = true;
+  try {
+    if (touch?.touring) touch.endTour();
+    touch?.cancelFlight?.();
+    nav.cancelDestination();
+    const at = place.go || place;
+    tpFade.classList.add('on');
+    await wait(170);
+    const done = placeAt(at.x, at.z, player.mode);
+    mp?.jumped?.();
+    await nextFrame();
+    await nextFrame();
+    tpFade.classList.remove('on');
+    return done;
+  } finally {
+    tpBusy = false;
+  }
+}
+// ?tp=x,z,mode,yaw,y (the district's metres, degrees, metres): a teleport from another district's map
+// (mapWorld switchTo), taken out of the address again; the player starts there, in that mode
+function arriveFromUrl() {
+  const u = new URL(location.href), v = u.searchParams.get('tp');
+  if (!v) return null;
+  u.searchParams.delete('tp');
+  history.replaceState(null, '', u);
+  const [x, z, mode, yaw, y] = v.split(',');
+  const X = +x + current.offset.x, Z = +z + current.offset.z;
+  if (!Number.isFinite(X) || !Number.isFinite(Z)) return null;
+  if (Number.isFinite(+yaw)) player.yaw = (+yaw * Math.PI) / 180;
+  if (Number.isFinite(+y)) player.pos.y = +y;
+  if (mode === 'drive' && DRIVING) {
+    player.mode = 'walk';
+    if (driveNow({ x: X, z: Z })) return { mode: 'drive', x: player.vehicle.x, z: player.vehicle.z, h: player.vehicle.h };
+  }
+  player.mode = 'fly';
+  return placeAt(X, Z, mode === 'walk' || mode === 'drive' ? 'walk' : 'fly');
+}
+
 // ---------------------------------------------------------------- boot
 async function boot() {
   showCard(['load', 'load.data']);
@@ -1364,6 +1653,7 @@ async function boot() {
   scene.onBeforeRender = (r, sc, cam, target) => {
     // the districts' own render hooks (trees, landmarks' far shapes), each with the camera in its frame
     for (const d of shownList()) d.group.onBeforeRender(r, sc, d.view(cam), target);
+    far?.group.near?.beforeRender(r, sc, cam, target);
   };
   // what every district shares: the landmark models, the car models (one Cars draws every district's
   // parked and moving cars: cars.js)
@@ -1372,8 +1662,13 @@ async function boot() {
   cars = new Cars(scene);
   const modelsReq = cars.loadModels();
   shared = { landmarkModels, cars };
-  // (a breath between the long steps, so the page never stands frozen for half a second while loading)
-  const breathe = () => new Promise((r) => setTimeout(r));
+  // (a breath between the long steps, so the page never stands frozen for half a second while loading: at
+  // most every 40 ms, now that the work pauses every few ms (steps.js), and each breath costs a few ms)
+  let breathed = performance.now();
+  const breathe = () => {
+    if (performance.now() - breathed < 40) return Promise.resolve();
+    return new Promise((r) => setTimeout(r)).then(() => (breathed = performance.now()));
+  };
   const first = new District(datasetOf(areaKey), wframe);
   firstDistrict = first;
   districts.push(first);
@@ -1438,6 +1733,8 @@ async function boot() {
   nav.isMapKey = (ev) => !ev.code.startsWith('Shift') && remapKey(ev)?.code === 'KeyT'; // (the player may have moved it: settings.js)
   nav.mapKeyName = () => keyName((settings().controls.bind.KeyT || ['KeyT'])[0] || 'KeyT');
   nav.onTransitMode = (mode) => setSetting('game.transit', mode); // the big map's checkbox
+  nav.onTeleport = (place) => teleportTo(place); // the big map's 传送
+  nav.onCancel = () => touch?.cancelFlight?.(); // 取消导航: a phone's automatic flight there stops too
 
   // the player walks and flies through every loaded district at once (district.js worldColliders); it may fly
   // anywhere over Tokyo's datasets and a little beyond (player.js keeps it within bounds + 1.8 km)
@@ -1541,8 +1838,7 @@ async function boot() {
     route: {
       name: () => nav.dest ? placeName(nav.dest) : '',
       stop() {
-        touch?.cancelFlight();
-        nav.setDestination(null);
+        nav.cancelDestination();
       },
     },
     // 去看花火: the festival on or soon, else (greyed) when the next one is
@@ -1594,6 +1890,7 @@ async function boot() {
     history.replaceState(null, '', u);
     goWatchFireworks(watchKey, { quiet: true }); // (the notice once the start card is gone: start())
   }
+  arriveFromUrl(); // ?tp=: a teleport chosen on another district's map (nav.js _teleport, mapWorld switchTo)
   showCard(['ready']);
   overlay.classList.add('ready');
   showReady(); // the nickname row on the start card
@@ -1614,6 +1911,7 @@ async function boot() {
     });
   await buildFar(first, await farReq, { slice: () => new Promise((r) => setTimeout(r)) });
   farCity = far?.group || null;
+  await warmFades(first);
 
   // the railway and subway network (tools/transit.mjs): stations to search for, lines on the maps; fetched
   // now, after the city, so it never holds up the first load (and the game is whole without it). The
@@ -1623,7 +1921,7 @@ async function boot() {
 
   performance.mark('tokyo:ready');
   // handy for debugging from the console
-  window.__game = { tour, touch, pause, labels, shadow, quality, setPreset, settings, mp, looker, settingsOpen, THREE, renderer, scene, camera, player, tick, viewport, nightNow, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, towers, signs, street, bridges, rails, lightShow, fireLight, fireFireworks, festival, goWatchFireworks, nearestFestival, loose, directorUI, carRig, driveNow, resetCar, DriveSim, driveWorld, driveShot, director, recorder, record, post, models, treeModels, enterCar, farCity, setNight: (v) => skyCtl.setMode(v ? 'night' : 'day'), sky: skyCtl, startWeatherFeed, get weatherFeed() { return weatherFeed; },
+  window.__game = { tour, touch, pause, labels, shadow, quality, setPreset, settings, mp, looker, settingsOpen, THREE, renderer, scene, camera, player, tick, viewport, nightNow, env, world, city, cars, traffic, graph, nav, trees, roofs, audio, people, peds, characters, landmarks, towers, signs, street, bridges, rails, lightShow, fireLight, fireFireworks, festival, goWatchFireworks, nearestFestival, loose, directorUI, carRig, driveNow, resetCar, DriveSim, driveWorld, driveShot, director, recorder, record, post, models, treeModels, enterCar, teleportTo, placeAt, walkSpot, farCity, setNight: (v) => skyCtl.setMode(v ? 'night' : 'day'), sky: skyCtl, startWeatherFeed, get weatherFeed() { return weatherFeed; },
     // the world of several districts (src/datasets.js, src/district.js): what is loaded, which one the player
     // is in, the far city drawn now, and the streaming (stream.log: what it did and when)
     districts, get current() { return current; }, get far() { return far; }, frame: wframe, shown, stream, transit, tiles, fader };

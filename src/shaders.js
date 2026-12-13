@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { DRIVE_SIDE } from './handedness.js';
 import { atlasUrl } from './perf.js';
+import { pauses, whole } from './steps.js';
 
 const V = (r, g, b) => new THREE.Vector3(r, g, b);
 
@@ -477,7 +478,10 @@ const sums = { // plain sums, the alpha too (AdditiveBlending would weight the c
   blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
   blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
 };
-// draws parts ([geometry, material], ...) into target, from black, and lets them go
+// draws parts ([geometry, material], ...) into target, from black (the geometries and materials are kept: the
+// materials live for good, so that their programs are never dropped and compiled again)
+const drawMesh = new THREE.Mesh(), drawCamera = new THREE.Camera();
+drawMesh.frustumCulled = false;
 function drawInto(renderer, target, parts) {
   const before = renderer.getRenderTarget(), colour = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), auto = renderer.autoClear;
   renderer.setRenderTarget(target);
@@ -485,32 +489,37 @@ function drawInto(renderer, target, parts) {
   renderer.clear();
   renderer.autoClear = false;
   for (const [geometry, material] of parts) {
-    const quads = new THREE.Mesh(geometry, material);
-    quads.frustumCulled = false;
-    renderer.render(quads, new THREE.Camera());
-    geometry.dispose();
-    material.dispose();
+    if (!geometry.instanceCount) continue;
+    drawMesh.geometry = geometry;
+    drawMesh.material = material;
+    renderer.render(drawMesh, drawCamera);
   }
+  drawMesh.geometry = drawMesh.material = null;
   renderer.autoClear = auto;
   renderer.setClearColor(colour, alpha);
   renderer.setRenderTarget(before);
 }
-// Quads on the ground in front of shop fronts, pools: [x, z (the middle of the front), nx, nz (its outward
-// normal), half its width (m), how strong, how warm, ...]. light: the light from the shop (red: how strong,
-// green: how much of it warm), else how much shop front there is about (alpha: the narrow streets lined with
-// shops, where the lamps of the main roads behind them hardly reach, streetLight()).
-function shopQuads(pools, box, light) {
+// instanced quads, `stride` floats per instance, attributes: [[name, size, offset], ...]
+function quads(values, stride, attributes) {
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(quad, 3));
   geometry.setIndex([0, 1, 2, 0, 2, 3]);
-  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(pools.length ? pools : [0, 0, 0, 0, 0, 0, 0]), 7);
-  geometry.setAttribute('aFront', new THREE.InterleavedBufferAttribute(data, 4, 0));
-  geometry.setAttribute('aPool', new THREE.InterleavedBufferAttribute(data, 3, 4));
-  geometry.instanceCount = pools.length / 7;
-  const material = new THREE.ShaderMaterial({
+  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(values.length ? values : new Array(stride).fill(0)), stride);
+  for (const [name, size, offset] of attributes) geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(data, size, offset));
+  geometry.instanceCount = values.length / stride;
+  return geometry;
+}
+// Quads on the ground in front of shop fronts, pools: [x, z (the middle of the front), nx, nz (its outward
+// normal), half its width (m), how strong, how warm, ...]. With shopMaterial(true) the light from the shop
+// (red: how strong, green: how much of it warm), with shopMaterial(false) how much shop front there is about
+// (alpha: the narrow streets lined with shops, where the lamps of the main roads behind them hardly reach,
+// streetLight()).
+const shopQuads = (pools) => quads(pools, 7, [['aFront', 4, 0], ['aPool', 3, 4]]);
+function shopMaterial(light) {
+  return new THREE.ShaderMaterial({
     ...sums,
     side: THREE.DoubleSide, // (the pools turn every way: some quads land back to front)
-    uniforms: { uBox: { value: box.clone() }, uReach: { value: light ? new THREE.Vector3(3, -0.6, 9) : new THREE.Vector3(7, -1, 22) } },
+    uniforms: { uBox: env.uStreetBox, uReach: { value: light ? new THREE.Vector3(3, -0.6, 9) : new THREE.Vector3(7, -1, 22) } },
     vertexShader: /* glsl */ `
       attribute vec4 aFront; // the middle of the shop's front (x, z), its outward normal
       attribute vec3 aPool;  // half its width (m), how strong, how warm
@@ -543,71 +552,136 @@ function shopQuads(pools, box, light) {
         gl_FragColor = vec4(0.0, 0.0, 0.0, 0.5 * along * out_);
       }`,
   });
-  return [geometry, material];
 }
-// bounds: { x0, x1, z0, z1 } in metres. lights: [x, z, height above the ground (m), red, green, blue, ...]:
-// a lamp lights the ground under it at its colour and less further out, as a bare lamp at that height would.
-// A negative height is a shop front (shopSpill() below): its pool goes into the shops' own map (bakeShops),
-// which streetLight() keeps to the ground and the lowest storeys, so that it never lights the roofs of the low
-// buildings it comes from. The colour of the main map stays the lamps' and signs' alone (cars, rain and the
-// sky's glow read it as before).
-const spill = { renderer: null, shops: [], hour: null };
-export function bakeStreetLight(renderer, bounds, lights) {
-  const margin = 80;
-  const x0 = bounds.x0 - margin, z0 = bounds.z0 - margin, w = bounds.x1 - bounds.x0 + 2 * margin, d = bounds.z1 - bounds.z0 + 2 * margin;
-  env.uStreetBox.value.set(x0, z0, 1 / w, 1 / d);
-  const lamps = [], shops = [];
-  for (let i = 0; i < lights.length; i += 6) (lights[i + 2] < 0 ? shops : lamps).push(lights[i], lights[i + 1], lights[i + 2], lights[i + 3], lights[i + 4], lights[i + 5]);
-  const geometry = new THREE.InstancedBufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(quad, 3));
-  geometry.setIndex([0, 1, 2, 0, 2, 3]);
-  const data = new THREE.InstancedInterleavedBuffer(new Float32Array(lamps), 6);
-  geometry.setAttribute('aPlace', new THREE.InterleavedBufferAttribute(data, 3, 0));
-  geometry.setAttribute('aColour', new THREE.InterleavedBufferAttribute(data, 3, 3));
-  geometry.instanceCount = lamps.length / 6;
-  const material = new THREE.ShaderMaterial({
-    ...sums,
-    uniforms: { uBox: { value: new THREE.Vector4(x0, z0, 1 / w, 1 / d) } },
-    vertexShader: /* glsl */ `
-      attribute vec3 aPlace, aColour;
-      uniform vec4 uBox;
-      varying vec2 vAt;
-      varying vec3 vColour;
-      void main() {
-        vAt = position.xy * 6.0;                       // in lamp heights from the foot of the lamp
-        vColour = aColour;
-        vec2 xz = aPlace.xy + vAt * aPlace.z;
-        gl_Position = vec4((xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0);
-      }`,
-    fragmentShader: /* glsl */ `
-      varying vec2 vAt;
-      varying vec3 vColour;
-      void main() {
-        float d2 = dot(vAt, vAt);
-        float edge = max(1.0 - d2 / 36.0, 0.0);
-        gl_FragColor = vec4(vColour * pow(1.0 + d2, -1.5) * edge * edge, 0.0);
-      }`,
-  });
-  contactState.serial++;
+// a lamp: the ground under it lit at its colour and less further out, as a bare lamp at that height would
+const lampMaterial = new THREE.ShaderMaterial({
+  ...sums,
+  uniforms: { uBox: env.uStreetBox },
+  vertexShader: /* glsl */ `
+    attribute vec3 aPlace, aColour;
+    uniform vec4 uBox;
+    varying vec2 vAt;
+    varying vec3 vColour;
+    void main() {
+      vAt = position.xy * 6.0;                       // in lamp heights from the foot of the lamp
+      vColour = aColour;
+      vec2 xz = aPlace.xy + vAt * aPlace.z;
+      gl_Position = vec4((xz - uBox.xy) * uBox.zw * 2.0 - 1.0, 0.0, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    varying vec2 vAt;
+    varying vec3 vColour;
+    void main() {
+      float d2 = dot(vAt, vAt);
+      float edge = max(1.0 - d2 / 36.0, 0.0);
+      gl_FragColor = vec4(vColour * pow(1.0 + d2, -1.5) * edge * edge, 0.0);
+    }`,
+});
+const frontMaterial = shopMaterial(false), poolMaterial = shopMaterial(true);
+export const streetLightMaterials = [lampMaterial, frontMaterial, poolMaterial]; // (main.js draws them once at boot)
+const hourNow = () => { const hr = env.uLights.value.z; return hr < 0 ? -1 : Math.floor(hr * 12); };
+
+// One place's share of the street light (a district or a tile), built once when it loads and drawn into the map
+// by every bake while it is shown: streetLightPlace(lights, offset, box).
+// lights: [x, z, height above the ground (m), red, green, blue, ...] in the place's metres; offset: where those
+// are in world metres ({ x, z }); box: the place's world box. A negative height is a shop front (shopSpill()
+// below): its pool goes into the shops' own map (spillTarget), which streetLight() keeps to the ground and the
+// lowest storeys, so that it never lights the roofs of the low buildings it comes from. The colour of the main
+// map stays the lamps' and signs' alone (cars, rain and the sky's glow read it as before).
+// Returns { reach (world box the map must cover: the box and every lamp's pool), dispose() }.
+export function streetLightPlace(lights, offset = { x: 0, z: 0 }, box = null) {
+  return whole(streetLightPlaceSteps(lights, offset, box));
+}
+// The same in steps (a generator: a pause every few ms), for a district built between frames (district.js).
+export function* streetLightPlaceSteps(lights, offset = { x: 0, z: 0 }, box = null, due = pauses()) {
+  const ox = offset.x, oz = offset.z, lamps = [], shops = [];
+  const reach = box ? { ...box } : { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+  for (let i = 0; i < lights.length; i += 6) {
+    if (i % 3072 === 0 && due()) yield 'light map';
+    const x = lights[i] + ox, z = lights[i + 1] + oz, r = lights[i + 2] * 6; // how far a lamp's light spreads
+    (lights[i + 2] < 0 ? shops : lamps).push(x, z, lights[i + 2], lights[i + 3], lights[i + 4], lights[i + 5]);
+    reach.x0 = Math.min(reach.x0, x - r); reach.x1 = Math.max(reach.x1, x + r);
+    reach.z0 = Math.min(reach.z0, z - r); reach.z1 = Math.max(reach.z1, z + r);
+  }
   // (how much shop front there is about, from every shop, open or not)
   const fronts = [];
   for (let i = 0; i < shops.length; i += 6) {
+    if (i % 3072 === 0 && due()) yield 'light map';
     const ang = (Math.round(shops[i + 3]) % 1024) / 1023 * 2 * Math.PI - Math.PI;
     fronts.push(shops[i], shops[i + 1], Math.cos(ang), Math.sin(ang), -1 - shops[i + 2], 1, 0);
   }
-  drawInto(renderer, streetTarget, [[geometry, material], shopQuads(fronts, env.uStreetBox.value, false)]);
+  const at = hourNow(), hr = env.uLights.value.z;
+  const pools = yield* spillPoolsSteps(shops, hr, due);
+  const place = {
+    reach,
+    shops,
+    lamps: quads(lamps, 6, [['aPlace', 3, 0], ['aColour', 3, 3]]),
+    fronts: shopQuads(fronts),
+    pools: shopQuads(pools),
+    at, // the hour (5-minute step) its pools are for
+    dispose() {
+      spill.places = spill.places.filter((p) => p !== place); // (not drawn again before the next bake)
+      place.lamps.dispose();
+      place.fronts.dispose();
+      place.pools.dispose();
+      place.shops = [];
+    },
+  };
+  return place;
+}
+// The street light map of every place shown (streetLightPlace's), in world metres: a margin past their reach.
+const spill = { renderer: null, places: [], drawn: null, own: null, job: null };
+export function bakeStreetPlaces(renderer, places) {
+  if (!places.length) return;
+  const margin = 80, b = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
+  for (const { reach: r } of places) { b.x0 = Math.min(b.x0, r.x0); b.x1 = Math.max(b.x1, r.x1); b.z0 = Math.min(b.z0, r.z0); b.z1 = Math.max(b.z1, r.z1); }
+  const x0 = b.x0 - margin, z0 = b.z0 - margin, w = b.x1 - b.x0 + 2 * margin, d = b.z1 - b.z0 + 2 * margin;
+  env.uStreetBox.value.set(x0, z0, 1 / w, 1 / d);
+  contactState.serial++;
+  const parts = [];
+  for (const p of places) parts.push([p.lamps, lampMaterial]);
+  for (const p of places) parts.push([p.fronts, frontMaterial]);
+  drawInto(renderer, streetTarget, parts);
   spill.renderer = renderer;
-  spill.shops = shops;
-  spill.hour = null;
-  shopsByHour();
+  spill.places = places.slice();
+  drawSpill();
+}
+function drawSpill() {
+  drawInto(spill.renderer, spillTarget, spill.places.map((p) => [p.pools, poolMaterial]));
+  spill.drawn = spill.places.every((p) => p.at === spill.places[0].at) ? spill.places[0]?.at : null;
+}
+// bounds: { x0, x1, z0, z1 } in metres; lights: as streetLightPlace's, in world metres. (One map from one list
+// of lights, built and let go at each call: main.js keeps a place per district and bakes them.)
+export function bakeStreetLight(renderer, bounds, lights) {
+  const place = streetLightPlace(lights);
+  place.reach = { ...bounds };
+  bakeStreetPlaces(renderer, [place]);
+  spill.own?.dispose();
+  spill.own = place;
 }
 // The shops' pools of light for the hour in Japan now (env.uLights z, sky.js; -1: every shop open): baked
-// again when that has moved on five minutes, so that a shop's pool goes out as it shuts. Called every frame.
+// again when that has moved on five minutes, so that a shop's pool goes out as it shuts. Called every frame:
+// the places' pools are worked out again a few ms a frame, one place after another, and the map is drawn
+// again once they all are.
 export function shopsByHour() {
-  const hr = env.uLights.value.z, at = hr < 0 ? -1 : Math.floor(hr * 12);
-  if (!spill.renderer || at === spill.hour) return;
-  spill.hour = at;
-  drawInto(spill.renderer, spillTarget, [shopQuads(spillPools(spill.shops, hr), env.uStreetBox.value, true)]);
+  if (!spill.renderer) return;
+  const at = hourNow();
+  let job = spill.job;
+  if (job && (job.at !== at || !spill.places.includes(job.place))) job = spill.job = null; // (moved on again, or gone)
+  if (!job) {
+    const place = spill.places.find((p) => p.at !== at);
+    if (place) job = spill.job = { place, at, gen: spillPoolsSteps(place.shops, env.uLights.value.z, pauses()) };
+  }
+  if (job) {
+    const r = job.gen.next();
+    if (!r.done) return;
+    spill.job = null;
+    job.place.pools.dispose();
+    job.place.pools = shopQuads(r.value);
+    job.place.at = at;
+    if (spill.places.some((p) => p.at !== at)) return;
+  } else if (spill.drawn === at) return;
+  drawSpill();
 }
 
 // ---------- shop fronts: which shop stands where on a wall (buildingMaterial draws them; shopSpill lights the
@@ -722,8 +796,13 @@ const WARM_SUB = [0.75, 0.5, 0.9, 0.25];
 // [x, z (the middle of the shop's front), -1 - half its width, its normal's angle + 1024 x (kind + 8 sub + 32
 // flavour + 256 small), its wall's number + 65536 x its index on the wall, 0, ...]
 export function shopSpill(buildings) {
+  return whole(shopSpillSteps(buildings));
+}
+// The same in steps (a generator: a pause every few ms), for a district built between frames (district.js).
+export function* shopSpillSteps(buildings, due = pauses()) {
   const out = [];
   for (const b of buildings) {
+    if (due()) yield 'shop light';
     let p = b.p;
     const n = p.length / 2;
     if (n < 3 || !(b.h > 2.5) || (b.m || 0) >= 0.5) continue;
@@ -753,9 +832,11 @@ export function shopSpill(buildings) {
   return out;
 }
 // the pools of shop light for the hour hr, from shopSpill's entries: [x, z, nx, nz, half width, strength, warmth, ...]
-function spillPools(shops, hr) {
+// (a generator: a pause every few ms; steps.js)
+function* spillPoolsSteps(shops, hr, due) {
   const out = [];
   for (let i = 0; i < shops.length; i += 6) {
+    if (i % 3072 === 0 && due()) yield 'shop light';
     const c = Math.round(shops[i + 3]), ang = (c % 1024) / 1023 * 2 * Math.PI - Math.PI, q = Math.floor(c / 1024);
     const kind = q & 7, sub = (q >> 3) & 3, flav = (q >> 5) & 7, small = (q >> 8) & 1;
     const id = Math.round(shops[i + 4]), key = id & 0xffff, j = Math.floor(id / 65536);
@@ -920,24 +1001,62 @@ export function buildingMaterial() {
         return clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0);
       }
 
-      // What a pane mirrors: the sky above; near and below the horizon, other buildings.
-      vec3 mirrored(vec3 r, float seed) {
+      // What a pane mirrors: the sky above; near and below the horizon, other buildings. The skyline lies at
+      // infinity, so it slides across a wall as the viewer moves (as it should); but nothing in it may make
+      // a hard vertical line: from far off a flat wall mirrors nearly one direction from top to bottom, and
+      // any sharp change with the azimuth becomes a straight stripe the wall's full height. So neighbouring
+      // blocks meet in soft, uneven blends, as wide as the pixel's footprint and as the panes' own scatter
+      // (soft, in blocks: what the per-pane wobble does up close, done here on average far off), and below
+      // the reflected horizon there is never sky.
+      #define MIRROR_BLOCKS 44.0 // blocks round the horizon (a whole number, so they meet again due west)
+      // one block of the mirrored skyline: x its height (as elevation), y how sunlit its face, z 1 if it is glass, w how far off
+      vec4 skyBlock(float id, float seed) {
+        float h = hash21(vec2(mod(id, MIRROR_BLOCKS), 3.0 + floor(seed * 9.0)));
+        return vec4(0.03 + 0.55 * pow(h, 2.4), fract(h * 113.7), step(0.68, fract(h * 271.3)), fract(h * 57.9));
+      }
+      vec3 mirrored(vec3 r, float seed, float soft, float glint) {
         float level = max(length(r.xz), 1e-3), elev = r.y / level;
         vec3 sky = skyAt(normalize(vec3(r.x, max(r.y, 0.03 * level), r.z)));
-        float az = atan(r.z, r.x) * 7.0 + seed * 40.0;
-        float blockId = floor(az), inBlock = fract(az);
-        float tall = 0.03 + 0.55 * pow(hash21(vec2(blockId, 3.0 + floor(seed * 9.0))), 2.4);
-        float there = (1.0 - smoothstep(tall - 0.012, tall + 0.012, elev)) * step(0.06, inBlock);
-        float shadeSide = hash21(vec2(blockId, 11.0));
+        float az = atan(r.z, r.x) * (MIRROR_BLOCKS / 6.2831853) + seed * 40.0;
+        // (the footprint: atan jumps once round the circle, where it is ignored)
+        float fa = fwidth(az);
+        fa = fa > 4.0 ? 0.0 : fa;
+        float w = clamp(0.05 + soft + 1.5 * fa, 0.05, 0.5);
+        // block i fills az i..i+1; the seam to block i+1 sits a little off the whole number, by a different amount each time
+        float s0 = az - 0.5, i = floor(s0), f = fract(s0);
+        float c = 0.5 + 0.4 * (hash21(vec2(mod(i, MIRROR_BLOCKS), 17.0 + seed)) - 0.5);
+        float k = smoothstep(c - w, c + w, f);
+        vec4 blk = mix(skyBlock(i, seed), skyBlock(i + 1.0, seed), k);
+        float id = k < 0.5 ? i : i + 1.0;
+        float fe = 0.012 + fwidth(elev);
+        float there = 1.0 - smoothstep(blk.x - fe, blk.x + fe, elev);
+        float shadeSide = blk.y;
         vec3 wall = mix(vec3(0.34, 0.33, 0.33), vec3(0.62, 0.58, 0.52), shadeSide) * (uSkyCol * 1.05 + uSunCol * 0.55 * shadeSide);
-        // their windows: a faint grid by day, scattered lights at night
+        // some of them are glass towers themselves, giving back the sky (so a pane that catches one goes blue)
+        wall = mix(wall, mix(uSkyCol, uZenith, 0.4) * (0.5 + 0.3 * shadeSide), blk.z * (1.0 - uNight));
+        // their windows: a faint grid by day, scattered lights at night (averaged where they are too fine to draw)
         vec2 g = vec2(az * 9.0, elev * 60.0);
+        float fine = 1.0 - smoothstep(0.35, 0.8, max(fwidth(g.y), fa * 9.0));
         float pane = step(0.35, fract(g.x)) * step(0.4, fract(g.y));
-        wall *= 1.0 - 0.28 * pane * (1.0 - uNight);
+        const float paneAvg = 0.65 * 0.6;
+        wall *= 1.0 - 0.28 * mix(paneAvg, pane, fine) * (1.0 - uNight);
         // Reflected offices share a floor's colour temperature.
-        float cool = smoothstep(0.45, 0.85, hash21(vec2(blockId, floor(g.y))));
-        wall += mix(vec3(1.0, 0.74, 0.46), vec3(0.52, 0.81, 1.0), cool) * pane * step(0.72, hash21(floor(g) + blockId)) * uNight * 0.55;
+        float idw = mod(id, MIRROR_BLOCKS);
+        float cool = smoothstep(0.45, 0.85, hash21(vec2(idw, floor(g.y))));
+        float on = step(0.72, hash21(vec2(mod(floor(g.x), MIRROR_BLOCKS * 9.0), floor(g.y)) + idw));
+        wall += mix(vec3(1.0, 0.74, 0.46), vec3(0.52, 0.81, 1.0), cool) * mix(paneAvg * 0.28, pane * on, fine) * uNight * 0.55;
+        // and here and there a sheet of their glass catching the sky: a pane that mirrors one lights up. Only
+        // where the panes are drawn one by one (glint): each tilts a little its own way, so they pick different
+        // sheets and the glints scatter pane by pane instead of lining up down the wall
+        if (glint > 0.0) {
+          vec2 gc = floor(vec2(az * 2.5, elev * 14.0));
+          float sheet = step(0.88, hash21(vec2(mod(gc.x, MIRROR_BLOCKS * 2.5), gc.y) + seed * 3.7));
+          wall = mix(wall, mix(uFogCol, uSkyCol, 0.5) * 1.2, sheet * glint * (1.0 - uNight));
+        }
         wall *= smoothstep(-1.2, 0.05, elev) * 0.5 + 0.5; // darker towards the street
+        // the far city near the horizon fades into the haze, as the real one does; and some blocks stand further off
+        float far = 0.15 * blk.w * blk.w + 0.15 * exp(-abs(elev) * 9.0);
+        wall = mix(wall, uFogCol * mix(1.0, 0.6, uNight), far * (1.0 - uNight * 0.6));
         return mix(sky, wall, there);
       }
 
@@ -1341,8 +1460,12 @@ export function buildingMaterial() {
           // ---- the glass and what is behind it
           vec2 inPane = clamp((fr - lo) / (hi - lo), 0.0, 1.0);
           // no two panes are quite in one plane: each mirrors a slightly different piece of sky
-          vec3 gn = normalize(n + (T * (r1 - 0.5) + vec3(0.0, r3 - 0.5, 0.0)) * (0.02 + 0.03 * glass) * near);
-          vec3 refl = mirrored(reflect(-view, gn), seed);
+          // and the curtain wall as a whole is not quite flat either: a slow warp over a few bays and floors
+          // bends what it mirrors into uneven patches, also far off (faded out where it would be under a pixel)
+          vec2 wq = cell * vec2(0.22, 0.2);
+          float warp = (vnoise(wq + seed * 17.0) - 0.5) * (1.0 - smoothstep(0.25, 0.6, max(fw.x * 0.22, fw.y * 0.2)));
+          vec3 gn = normalize(n + T * warp * 0.04 + (T * (r1 - 0.5) * 1.4 + vec3(0.0, r3 - 0.5, 0.0)) * (0.02 + 0.03 * glass) * near);
+          vec3 refl = mirrored(reflect(-view, gn), seed, 0.35 * lod, near * near);
           float fres = pow(1.0 - max(dot(gn, view), 0.0), 5.0);
           float mirror = clamp(mix(0.15, 0.49, glass) + 0.9 * fres, 0.0, 1.0);
           // rooms: some lit at night, the odd whole floor burning late
@@ -1609,7 +1732,7 @@ export function buildingMaterial() {
               float fres = pow(1.0 - max(dot(n, view), 0.0), 5.0);
               float R = clamp(mix(0.12, 0.03, uNight) + mix(0.85, 0.5, uNight) * fres, 0.0, 1.0);
               vec3 refl = (uSkyCol * 0.32 + uGndCol * 0.5) * (1.0 - 0.8 * uNight);
-              if (detail > 0.0) refl = mix(refl, mirrored(reflect(-view, n), seed), detail);
+              if (detail > 0.0) refl = mix(refl, mirrored(reflect(-view, n), seed, 0.0, 0.0), detail);
               glassCol = mix(inside * vec3(0.9, 0.95, 0.94), refl, R * (1.0 - open) * (1.0 - shoji));
               // frames: round the glass, mullions, a transom, the door's own
               float pitch = ow / max(1.0, floor(ow / (1.3 + 1.3 * hs) + 0.5));

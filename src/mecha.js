@@ -587,15 +587,17 @@ export class MechaRig {
     const fast = flying ? smooth(3, 45, this.speed) * 0.88 + smooth(70, 200, this.speed) * 0.12 : 0;
     this.fast = fast;
     // a hard stop: the wings open as air brakes and the body flares up
-    const decel = (was - this.speed) / Math.max(dt, 1e-3);
+    // (the floor is far below a frame: a recording's motion blur steps it in fractions of a millisecond)
+    const decel = (was - this.speed) / Math.max(dt, 1e-5);
     const braking = flying && this.speed > 5 && decel > 18 ? 1 : 0;
     this.brake += (braking - this.brake) * damp(braking ? 9 : 2.2, dt);
-    // the heading: where it goes, or (at rest) where the player looks
+    // the heading: where it goes, or (at rest) where the player looks; s.facing (a film's choreography, never set
+    // by the game) overrides both
     if (this.yaw === null) this.yaw = s.yaw ?? 0;
-    const want = flying ? (hs > 1.5 ? Math.atan2(vx, -vz) : s.yaw ?? this.yaw) : s.heading ?? this.yaw;
+    const want = s.facing ?? (flying ? (hs > 1.5 ? Math.atan2(vx, -vz) : s.yaw ?? this.yaw) : s.heading ?? this.yaw);
     const step = wrap(want - this.yaw) * damp(flying ? 4 + 5 * fast : 8, dt);
     this.yaw = wrap(this.yaw + step);
-    const turn = step / Math.max(dt, 1e-3);
+    const turn = step / Math.max(dt, 1e-5);
     // pitch: level with the path when fast (it climbs and dives with it), upright at a hover
     const e = Math.atan2(vy, Math.max(hs, 0.5));
     const lean = -0.28 * smooth(0.5, 9, hs) + clamp(-vy * 0.02, -0.15, 0.15);
@@ -625,6 +627,7 @@ export class MechaRig {
     this.seatAt.set(sx, sy + this.lift, sz);
     this.body.copy(this.seatMatrix).multiply(_m.makeScale(this.scale, this.scale, this.scale)).multiply(_n.makeTranslation(-SEAT[0], -SEAT[1], -SEAT[2]));
     this.centre.set(0, 2.4, 0.2).applyMatrix4(this.body);
+    this.reach = s.reach || 0; // (a film's pose only: the game never sets it)
     this.pose(k);
     this.effects(dt, k);
   }
@@ -659,7 +662,9 @@ export class MechaRig {
     for (const [idx, s] of [[P.al, -1], [P.ar, 1]]) {
       const rx = lerp(0.3 + (s > 0 ? 0.12 : -0.04) + 0.07 * Math.sin(t * 1.3 + s), -0.45, f) + b * 0.6; // (a little forward, not the same)
       const rz = s * lerp(0.23 + 0.035 * Math.sin(t * 1.1 + s), 0.04, f) + s * b * 0.25; // (held out from the body)
-      part(idx, [s * 0.86, 2.96, 0.08], [lerp(0.9, rx, kArm), 0, lerp(-s * 0.1, rz, kArm)]);
+      // (a film's reach: the right arm stretched on along the line of flight, the left swept further back)
+      const re = this.reach || 0, rxR = lerp(rx, s > 0 ? 2.75 : -0.75, re), rzR = lerp(rz, s > 0 ? 0.12 : -0.18, re);
+      part(idx, [s * 0.86, 2.96, 0.08], [lerp(0.9, rxR, kArm), 0, lerp(-s * 0.1, rzR, kArm)]);
     }
     // legs: dangling at a hover (one a little ahead), straight back when fast, forward under braking; tucked up folded
     for (const [idx, shin, s] of [[P.ll, P.sl, -1], [P.lr, P.sr, 1]]) {
@@ -667,9 +672,10 @@ export class MechaRig {
       const rx = lerp((s > 0 ? 0.55 : -0.02) + 0.08 * sw, -0.12, f) + b * 0.6; // (the right leg up and bent, the left trailing)
       const knee = lerp((s > 0 ? -1.0 : -0.22) - 0.1 * sw, -0.06, f) - b * 0.35;
       const rz = s * lerp(s > 0 ? 0.13 : 0.21, 0.02, f);
-      part(idx, [s * 0.3, 1.5, 0.04], [lerp(1.3, rx, kLeg), 0, rz], [0, lerp(0.4, 0, kLeg), 0]);
+      const re = this.reach || 0; // (reaching: the legs trail, the left a little bent, slightly apart)
+      part(idx, [s * 0.3, 1.5, 0.04], [lerp(1.3, rx - re * (s > 0 ? 0.12 : -0.18), kLeg), 0, rz + s * re * 0.05], [0, lerp(0.4, 0, kLeg), 0]);
       // the shin hangs from the knee (in the thigh's frame)
-      _e.set(lerp(-1.6, knee, kLeg), 0, 0, 'YXZ');
+      _e.set(lerp(-1.6, knee - re * (s > 0 ? 0 : 0.55), kLeg), 0, 0, 'YXZ');
       _q.setFromEuler(_e);
       const kp = [s * 0.36, 0.73, 0.04];
       out[shin].copy(out[idx]).multiply(_m.makeTranslation(kp[0], kp[1], kp[2])).multiply(_n.makeRotationFromQuaternion(_q)).multiply(_m.makeTranslation(-kp[0], -kp[1], -kp[2]));

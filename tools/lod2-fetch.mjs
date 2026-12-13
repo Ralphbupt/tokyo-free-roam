@@ -1,14 +1,13 @@
 // Downloads only the PLATEAU LOD2 building files a district needs, straight out of the ward's CityGML zip
 // on the PLATEAU CMS, without fetching the whole archive: the zip's central directory is read with HTTP
 // range requests, and only the entries udx/bldg/<mesh>_bldg_*.gml for the 1 km mesh squares that cover the
-// district (tools/area.mjs) are fetched and inflated (no texture folders). Shibuya ward (13113) is local
-// already (~/tokyo-nights/data/raw/shibuya/udx/bldg) and is not fetched.
+// district (tools/area.mjs) are fetched and inflated (no texture folders).
 //
-// Usage: AREA=shinjuku node tools/lod2-fetch.mjs [--list]
+// Usage: AREA=shinjuku node tools/lod2-fetch.mjs [--list]     (or REGION=aoyama: every ward the region's box reaches)
 // Output: data/raw/lod2/<ward code>/<mesh>_bldg_6697_op.gml
 // 出典：国土交通省 Project PLATEAU (G空間情報センター, dataset plateau-<code>-<ward>-2023)
 
-import { createWriteStream, existsSync, statSync } from 'node:fs';
+import { createWriteStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { mkdir, rename } from 'node:fs/promises';
 import { createInflateRaw } from 'node:zlib';
 import { Readable } from 'node:stream';
@@ -93,7 +92,13 @@ async function extract(url, e, dest) {
 const meshes = new Set(meshesIn(AREA.bbox));
 console.log(`${AREA.key}: mesh squares ${[...meshes].join(' ')}`);
 let total = 0;
-for (const code of AREA_WARDS[AREA.key]) {
+// a REGION (tools/world.mjs): every ward whose PLATEAU footprints reach into its box, as tools/lod2.mjs picks them
+const { south, west, north, east } = AREA.bbox;
+const wardsHere = AREA.region
+  ? Object.entries(JSON.parse(readFileSync('data/plateau-index.json', 'utf8')))
+      .filter(([code, b]) => WARDS[code] && b.north > south && b.south < north && b.east > west && b.west < east).map(([code]) => +code)
+  : AREA_WARDS[AREA.key];
+for (const code of wardsHere) {
   const w = WARDS[code];
   if (!w.url) {
     console.log(`  ${code} ${w.name}: local (${w.dir})`);

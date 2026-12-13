@@ -4,8 +4,9 @@
 // Both maps show the whole playable world (the five districts and the tiles between them, the rest of Tokyo
 // dimly behind), drawn in pieces off the game's thread and kept (map-layer.js, map-engine.js), with every
 // district's and tile's railway and subway lines merged into one network (rail-map.js). The big map pans
-// (drag), zooms (wheel, pinch, + and -), picks out a line from the legend, and sets a destination wherever it
-// is clicked (a station when near one). The search finds the stations of the whole network and the named
+// (drag), zooms (wheel, pinch, + and -), picks out a line from the legend, and a click on it opens a small card
+// for the place there (a station when near one): 导航 sets it as the destination, 传送 puts the player there at
+// once in the mode they are in (main.js teleportTo). A click on the destination's own dot offers 取消导航. The search finds the stations of the whole network and the named
 // places of everything loaded.
 //
 // Coordinates: the game's are the session's metres (datasets.js), and a district's own are those less its
@@ -103,6 +104,16 @@ export class Nav {
       }
       if (!this.mapOpen) return;
       e.stopImmediatePropagation();
+      // the place card: Enter is its first button (导航, as a click on the map always was), Esc closes it;
+      // Tab moves between its buttons; any other key closes it and goes on to the map
+      if (this.card) {
+        if (e.code === 'Tab') return;
+        e.preventDefault();
+        if (e.repeat) return;
+        if (e.code === 'Enter' || e.code === 'NumpadEnter') return this.card.act(0);
+        if (e.code === 'Escape') return this._closeCard();
+        this._closeCard();
+      }
       e.preventDefault();
       const a = this._region(), step = 120;
       if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') return this._zoomAt(a.mx, a.my, 1.4);
@@ -253,6 +264,7 @@ export class Nav {
   }
 
   _mapSearch() {
+    this._closeCard();
     this.mapOpen = false;
     this.mapEl.classList.remove('show');
     this.layer.trim();
@@ -460,6 +472,18 @@ export class Nav {
     if (place) this.beacon.position.set(place.x, 0, place.z);
   }
 
+  // 取消导航 (the HUD's × and the big map's card): the destination, its route, its beam and the HUD's row go
+  // at once, with no "arrived". (The destination is the player's own: nothing of it goes to the room.)
+  cancelDestination() {
+    this.setDestination(null);
+    this.arrived = 0;
+    if (this.hudRow) {
+      this.hudRow.hidden = true;
+      this.hudRow.classList.remove('navigating');
+    }
+    this.onCancel?.();
+  }
+
   // A pin on the map at (x, z), session metres: named after the district or tile region it is in.
   pinAt(x, z) {
     const d = (this.world.districts || []).find((q) => inBox(q.box, x, z));
@@ -470,7 +494,8 @@ export class Nav {
   }
 
   // ?dest=x,z (in the current district's metres): a destination brought over from another district's map
-  // (switchTo, main.js), taken out of the address again
+  // (switchTo, main.js), taken out of the address again. (Its sibling ?tp=x,z,mode,yaw,y is a teleport brought
+  // over the same way: main.js arriveFromUrl puts the player there, in that mode, with no destination.)
   destFromUrl() {
     const u = new URL(location.href), v = u.searchParams.get('dest');
     if (!v) return;
@@ -533,6 +558,7 @@ export class Nav {
   // focus: { x, z } where the player (or their car) is, in the current district's metres. heading: which
   // way "up" on the map should be.
   update(dt, focus, heading, altitude, driving, hudDest) {
+    this.hudRow = hudDest.row;
     if (this.dest) {
       const d = Math.hypot(this.dest.x - focus.x, this.dest.z - focus.z);
       // along the streets while both ends are in this district; else straight there (a dashed line)
@@ -691,6 +717,7 @@ export class Nav {
   // place: in the current district's metres, or null
   closeMap(place) {
     if (!this.mapOpen) return;
+    this._closeCard();
     this.mapOpen = false;
     this.mapEl.classList.remove('show');
     this.layer.trim();
@@ -726,7 +753,10 @@ export class Nav {
     cv.addEventListener('pointerdown', (e) => {
       cv.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 1) g = { x: e.clientX, y: e.clientY, cx: this.view.cx, cz: this.view.cz, moved: false, multi: false };
+      // (a press while the place card is open closes it, and is not a click that opens another)
+      const closing = pts.size === 1 && !!this.card;
+      if (closing) this._closeCard();
+      if (pts.size === 1) g = { x: e.clientX, y: e.clientY, cx: this.view.cx, cz: this.view.cz, moved: false, multi: closing };
       else if (g) {
         g.multi = true;
         const [p, q] = [...pts.values()];
@@ -906,8 +936,14 @@ export class Nav {
     return this.net.stationAt(p.x, p.z, 14 / this.view.k);
   }
 
-  // a click on the map: the station there, else a named sight there, else a pin
+  // a click on the map: the destination's own dot (to stop navigating), else the station there, else a named
+  // sight there, else a pin; a card for it with the choices
   _clickAt(sx, sy) {
+    if (this.dest) {
+      const v = this.view, a = this._region();
+      const dx = a.mx + (this.dest.wx - v.cx) * v.k - sx, dy = a.my + (this.dest.wz - v.cz) * v.k - sy;
+      if (Math.hypot(dx, dy) < 13) return this._openCard({ ...this.dest, x: this.dest.wx, z: this.dest.wz }, sx, sy, true, { x: this.dest.wx, z: this.dest.wz });
+    }
     const st = this._stationAt(sx, sy), p = this._toWorld(sx, sy);
     let place = st ? st.place : null;
     if (!place) {
@@ -920,7 +956,78 @@ export class Nav {
         }
     }
     place ||= this.pinAt(p.x, p.z);
-    this.choose(place).then((ok) => ok && this.closeMap(this._local(place)));
+    this._openCard(place, sx, sy, false, st ? { x: st.sx, z: st.sz } : place);
+  }
+
+  // The place card (a click on the big map): the place's name, and 导航 (or, on the destination itself, 取消导航)
+  // and 传送. place: in session metres; (sx, sy): where on the screen it was clicked. Enter is the first button,
+  // Esc or a press anywhere else on the map closes it.
+  // (mark: where the ring goes on the map, session metres: a station's dot, else the place)
+  _openCard(place, sx, sy, isDest, mark = place) {
+    this._closeCard();
+    if (!this.cardEl) {
+      const el = (this.cardEl = document.createElement('div'));
+      el.id = 'nav-card';
+      el.className = 'panel';
+      el.setAttribute('role', 'dialog');
+      el.innerHTML = '<b></b><small></small><div></div>';
+      for (const ev of ['pointerdown', 'mousedown', 'wheel']) el.addEventListener(ev, (e) => e.stopPropagation());
+      this.mapEl.append(el);
+    }
+    const el = this.cardEl, row = el.querySelector('div');
+    el.querySelector('b').textContent = placeName(place);
+    const sub = isDest ? t('map.card.dest') : placeSub(place);
+    el.querySelector('small').textContent = sub || '';
+    el.querySelector('small').hidden = !sub;
+    el.setAttribute('aria-label', placeName(place));
+    row.replaceChildren();
+    const acts = [
+      isDest ? ['map.card.stop', () => { this._closeCard(); this.cancelDestination(); this._redraw(); }]
+        : ['map.card.nav', () => { this._closeCard(); this.choose(place).then((ok) => ok && this.closeMap(this._local(place))); }],
+      ['map.card.tp', () => { this._closeCard(); this._teleport(place, mark); }],
+    ];
+    acts.forEach(([key, fn], i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = t(key);
+      b.className = i === 0 ? 'go' : 'tp';
+      b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+      row.append(b);
+    });
+    this.card = { place, isDest, mark: { x: mark.x, z: mark.z }, act: (i) => acts[i][1]() };
+    el.classList.add('show');
+    // beside the spot: above it if there is room, kept inside the map's part of the window
+    const a = this._region(), w = el.offsetWidth, h = el.offsetHeight, m = 10;
+    const x = clamp(sx - w / 2, m, Math.max(m, a.w - w - m));
+    const y = sy - h - 18 >= m ? sy - h - 18 : clamp(sy + 18, m, Math.max(m, a.h - h - m));
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    row.firstChild.focus({ preventScroll: true });
+    this._redraw();
+  }
+  _closeCard() {
+    if (!this.card) return;
+    this.card = null;
+    this.cardEl.classList.remove('show');
+    this._redraw();
+  }
+  // 传送: there now (main.js teleportTo), if it can be gone to; another district (where none stream, or
+  // walking or driving into one not drawn) is the page again there, arriving as a teleport (?tp=). Where:
+  // the place's street spot if it has one, else the spot clicked (mark: a station's dot on the map, which a
+  // network station's place, the middle of all its platforms, may be well away from)
+  async _teleport(place, mark = place) {
+    const at = place.go ? { x: place.go.x, z: place.go.z } : { x: mark.x, z: mark.z };
+    const can = this.world.canTeleport ? this.world.canTeleport(at.x, at.z) : this.world.canGo ? this.world.canGo(at.x, at.z) : 'ok';
+    if (can === 'ok') {
+      this.closeMap(null);
+      return this.onTeleport?.({ ...place, x: at.x, z: at.z, go: null });
+    }
+    if (can?.district) {
+      const go = await this._ask(t('map.switch', { name: placeName(place), area: t(`d.${can.district}`) }), ['map.switch.go', 'map.cancel']);
+      if (go === 0) this.world.switchTo(can.district, at.x, at.z, { teleport: true });
+      return;
+    }
+    await this._ask(t(can === 'notile' ? 'map.notile' : 'map.toofar'), ['map.ok']);
   }
 
   _redraw() {
@@ -1019,6 +1126,14 @@ export class Nav {
             break;
           }
       }
+    }
+    // the place the card is open for: a ring
+    if (this.card) {
+      ctx.beginPath();
+      ctx.arc(X(this.card.mark.x), Y(this.card.mark.z), 9, 0, Math.PI * 2);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#98f5ea';
+      ctx.stroke();
     }
     // the destination, and you (an arrow pointing the way you face)
     if (this.dest) {

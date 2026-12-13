@@ -6,6 +6,7 @@ import { TREE_SPECIES, TREE_MODELS, VARIANTS, treeGeometry, IMPOSTOR_HEIGHT, IMP
 import { TREE_KINDS } from './tree-kinds.js';
 import { treeMaterial, CORE_RANGE, DETAIL_RANGE, FAR_RANGE, lodScale } from './tree-material.js';
 import { atlasUrl } from './perf.js';
+import { pauses, whole } from './steps.js';
 
 const SPECIES = TREE_SPECIES, MODELS = TREE_MODELS;
 const CHUNK = 220, CELL = 32, REFRESH_MARGIN = 2;
@@ -153,6 +154,10 @@ export class Trees {
   }
 
   build() {
+    whole(this.buildSteps());
+  }
+  // The same in steps (a generator: a pause every few ms), for a district built between frames (district.js).
+  *buildSteps(due = pauses()) {
     this.root = new THREE.Group();
     this.root.name = 'Trees';
     this.scene.add(this.root);
@@ -168,6 +173,7 @@ export class Trees {
     const d = this.data;
 
     for (let i = 0; i < this.count; i++) {
+      if (due()) yield 'trees';
       const x = d[3 * i], z = d[3 * i + 1], spec = SPECIES[MODELS[this.species[i]].species], r = this.rand[i];
       const scale = Math.max(0, d[3 * i + 2]) * (0.92 + r * 0.2);
       if (!(scale > 0)) continue;
@@ -197,6 +203,7 @@ export class Trees {
     const far = this.impostors ? treeMaterial('impostor', this.impostors) : null;
     this.materials = far ? [far] : [];
     for (const chunk of chunks.values()) {
+      if (due()) yield 'trees';
       const { list, x, z, height } = chunk;
       const caster = new THREE.InstancedMesh(proxy, proxyMaterial, list.length);
       caster.position.set(x, 0, z);
@@ -240,7 +247,9 @@ export class Trees {
     if (this.sprays) {
       const coreMaterial = treeMaterial('core', this.sprays), detailMaterial = treeMaterial('detail', this.sprays);
       this.materials.push(coreMaterial, detailMaterial);
-      this.local = MODELS.map((_, i) => {
+      this.local = [];
+      for (let i = 0; i < MODELS.length; i++) {
+        if (due()) yield 'trees';
         // (copies: the shapes are made once, but each district's trees own their buffers, to free them with it)
         const shapes = treeGeometry(i), core = this.shareShapes ? shapes.core : shapes.core.clone(), detail = this.shareShapes ? shapes.detail : shapes.detail.clone();
         const make = (source, material, name) => {
@@ -251,11 +260,11 @@ export class Trees {
           this.root.add(mesh);
           return { source, mesh, capacity: 0, instances: [] };
         };
-        return {
+        this.local.push({
           core: make(core, coreMaterial, 'Tree core'),
           detail: make(detail, detailMaterial, 'Tree detail'),
-        };
-      });
+        });
+      }
       // The normal update API only has camera position. Cull the local candidates against the
       // actual render camera, before Three creates the draw list and uploads instance attributes.
       this.previousBeforeRender = this.scene.onBeforeRender;

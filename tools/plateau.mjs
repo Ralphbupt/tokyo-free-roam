@@ -1,21 +1,20 @@
 // Reads PLATEAU buildings (surveyed outline + measured height) for any box in Tokyo from the packed
-// per-municipality files of ~/tokyo-nights. Used for the detailed districts (plateau-buildings.mjs) and for
+// per-municipality files in data/raw/plateau-bin (PLATEAU_DIR). Used for the detailed districts (plateau-buildings.mjs) and for
 // the city drawn around them (far-city.mjs).   出典：国土交通省 Project PLATEAU
 
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { PLATEAU_DIR } from './area.mjs';
 import { decodeTNB1 } from './plateau-tnb.mjs';
 
-const dir = PLATEAU_DIR.replace(/^~/, homedir());
+const dir = PLATEAU_DIR;
 const INDEX = 'data/plateau-index.json';
 
 // Which box each municipality file covers, worked out once (reading all 69 files takes a while).
 async function index() {
   if (existsSync(INDEX)) return JSON.parse(await readFile(INDEX, 'utf8'));
-  if (!existsSync(dir)) throw new Error(`PLATEAU folder not found: ${dir} (PLATEAU_DIR in tools/area.mjs)`);
+  if (!existsSync(dir)) throw new Error(`PLATEAU folder not found: ${dir} (rebuild it with tools/fetch-convert-purge.sh, see docs/TILES.md)`);
   const out = {};
   for (const f of (await readdir(dir)).filter((n) => n.endsWith('.bin')).sort()) {
     let s = 90, n = -90, w = 180, e = -180, count = 0;

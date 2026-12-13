@@ -15,6 +15,7 @@ import { env, SHADER_COMMON } from './shaders.js';
 import { Shape, RECTS, PAINT, streetMaterial, streetAtlas } from './street-kit.js';
 import { paintFor } from './cars.js';
 import { planSquares } from './squares.js';
+import { whole } from './steps.js';
 
 const hash2 = (x, z, k = 0) => {
   let h = (Math.imul(Math.round(x * 10) | 0, 73856093) ^ Math.imul(Math.round(z * 10) | 0, 19349663) ^ Math.imul(k + 1, 83492791)) >>> 0;
@@ -552,6 +553,10 @@ function lotMaterial() {
 // ---------------------------------------------------------------- in the game
 // plan: from planStreet (its paint); lots: from planLots. Returns the meshes and their stats.
 export function addStreetGround(scene, city, plan, lots) {
+  return whole(addStreetGroundSteps(scene, city, plan, lots));
+}
+// The same in steps (a generator: a pause between the layers), for a district built between frames (district.js).
+export function* addStreetGroundSteps(scene, city, plan, lots) {
   const meshes = [];
   const add = (geo, material, order, name) => {
     if (!geo.index || !geo.index.count) return null;
@@ -566,10 +571,15 @@ export function addStreetGround(scene, city, plan, lots) {
   // lots lie on the ground, under the parks and everything else; pavements after the roads, before the
   // crossings; paint after the crossings
   add(lotGeometry(lots.lots), lotMaterial(), -49.5, 'Open lots');
+  yield 'lots';
   const bands = planPavements(city);
+  yield 'pavements';
   add(pavementGeometry(bands), pavementMaterial(), -44.5, 'Pavements');
+  yield 'pavements';
   const paint = paintShape(plan.paint);
+  yield 'paint';
   if (paint.n) add(paint.geometry(), paintMaterial(), -43.5, 'Road paint');
+  yield 'paint';
   const solid = new Shape().merge(lots.fences).merge(lots.torii);
   if (solid.n) {
     const m = new THREE.Mesh(solid.geometry(), streetMaterial({ instanced: false, side: THREE.DoubleSide }));

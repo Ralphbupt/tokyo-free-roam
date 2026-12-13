@@ -9,6 +9,7 @@
 // horizontal direction and continues across coplanar faces and round curved façades.
 
 import * as THREE from 'three';
+import { pauses, whole } from './steps.js';
 
 export function decodeLod2(buffer) {
   const dv = new DataView(buffer);
@@ -36,13 +37,15 @@ export function decodeLod2(buffer) {
 }
 
 // The geometry of a list of buildings (entries of head.buildings), with the attributes of src/city.js.
-function geometryOf(d, list, vStart, tStart) {
+// (a generator: it may pause between buildings when due() says so; steps.js)
+function* geometrySteps(d, list, vStart, tStart, due) {
   let nv = 0, nt = 0;
   for (const b of list) for (let p = b.p0; p < b.p0 + b.pn; p++) { nv += d.counts[2 * p]; nt += d.counts[2 * p + 1]; }
   const pos = new Float32Array(nv * 3), nor = new Int8Array(nv * 3), col = new Uint8Array(nv * 3), uv = new Float32Array(nv * 4);
   const info = new Uint8Array(nv * 4), bb = new Float32Array(nv * 2), idx = nv > 65535 ? new Uint32Array(nt * 3) : new Uint16Array(nt * 3);
   let v = 0, t = 0;
   for (const b of list) {
+    if (due()) yield 'lod2';
     for (let p = b.p0; p < b.p0 + b.pn; p++) {
       const n = d.counts[2 * p], m = d.counts[2 * p + 1], f = 8 * p;
       const base = d.fl[f], top = d.fl[f + 1], crown = d.fl[f + 2], bay = d.fl[f + 3], tx = d.fl[f + 4], tz = d.fl[f + 5], u0 = d.fl[f + 6], win = d.fl[f + 7];
@@ -83,6 +86,10 @@ function geometryOf(d, list, vStart, tStart) {
 // `material` (the building material) and casting sun shadows. Returns the number of triangles.
 // keep(x, z): which buildings to draw, by their first corner (district.js), or every one
 export function addLod2(scene, buffer, material, keep = null) {
+  return whole(addLod2Steps(scene, buffer, material, keep));
+}
+// The same in steps (a generator: a pause every few ms), for a district built between frames (city.js).
+export function* addLod2Steps(scene, buffer, material, keep = null, due = pauses()) {
   const d = decodeLod2(buffer);
   const P = d.head.polygons, vStart = new Uint32Array(P), tStart = new Uint32Array(P);
   for (let p = 0, v = 0, t = 0; p < P; p++) {
@@ -93,13 +100,14 @@ export function addLod2(scene, buffer, material, keep = null) {
   }
   const chunks = new Map();
   for (const b of d.head.buildings) {
+    if (due()) yield 'lod2';
     if (keep && b.pn && !keep(d.pos[3 * vStart[b.p0]], d.pos[3 * vStart[b.p0] + 2])) continue;
     if (!chunks.has(b.chunk)) chunks.set(b.chunk, []);
     chunks.get(b.chunk).push(b);
   }
   let triangles = 0;
   for (const list of chunks.values()) {
-    const mesh = new THREE.Mesh(geometryOf(d, list, vStart, tStart), material);
+    const mesh = new THREE.Mesh(yield* geometrySteps(d, list, vStart, tStart, due), material);
     mesh.name = 'LOD2 buildings';
     mesh.layers.enable(1); // casts sun shadows
     mesh.layers.enable(2); // a building: the contact map draws it (shadows.js ContactMap)

@@ -4,12 +4,10 @@
 // touches, so a building can turn up in several files (tools/lod2.mjs keeps the first copy by gml:id).
 // 出典：国土交通省 Project PLATEAU
 
-import { homedir } from 'node:os';
-
 // G空間情報センター datasets plateau-<code>-<name>-2023; the URLs are the CityGML resources of those pages
 // (the newest version of each, v4 where there is one).
 export const WARDS = {
-  13113: { name: 'shibuya-ku', dir: `${homedir()}/tokyo-nights/data/raw/shibuya/udx/bldg` }, // local (read only)
+  13113: { name: 'shibuya-ku', url: 'https://assets.cms.plateau.reearth.io/assets/e5/29b4f5-f0bf-433d-8f98-deb594bfbebd/13113_shibuya-ku_pref_2023_citygml_2_op.zip' },
   13104: { name: 'shinjuku-ku', url: 'https://assets.cms.plateau.reearth.io/assets/b5/dd5300-732c-4585-b4c6-d90415832a11/13104_shinjuku-ku_pref_2023_citygml_2_op.zip' },
   13103: { name: 'minato-ku', url: 'https://assets.cms.plateau.reearth.io/assets/36/598fa9-8acd-44cf-85da-2511783b51dc/13103_minato-ku_pref_2023_citygml_2_op.zip' },
   13101: { name: 'chiyoda-ku', url: 'https://assets.cms.plateau.reearth.io/assets/f0/8694c9-c697-4c07-96fc-720b6f61b06b/13101_chiyoda-ku_pref_2023_citygml_2_op.zip' },

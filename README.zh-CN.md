@@ -41,9 +41,11 @@ npm run dev        # http://localhost:5183/?area=shibuya
 
 常用网址参数：`?area=shinjuku`、`?lang=en`、`?time=13:00`（截图用；游戏本身永远是实时）、`?solo`（不联机）、`?room=ws://localhost:8787/ws`（连自己的房间服务器）。
 
+机甲短片的做法（编排、录制、配乐、合成和检查）见 [docs/FILM.md](docs/FILM.md)（英文）。
+
 ## 重新生成城市数据
 
-只有要改区域范围或生成器时才需要。要用到东京各区的 PLATEAU CityGML（几个 GB，读取位置见 `tools/plateau.mjs`）和 OpenStreetMap 的 Overpass 下载。
+只有要改区域范围或生成器时才需要。要用到 `data/raw/` 里的原始数据（不进 git）：48 个市区町村的 PLATEAU 楼体轮廓和高度（231 MB，用 `tools/fetch-convert-purge.sh` 从 PLATEAU CityGML 重建）、从 Geofabrik 关东整包抽出的全东京 OpenStreetMap 缓存（`tools/osm-caches.py`）、各区的 PLATEAU LOD2（`tools/lod2-fetch.mjs`），以及每个区的 OpenStreetMap Overpass 下载。命令、大小和耗时见 `docs/TILES.md` 的“Rebuilding the source data”。
 
 ```bash
 AREA=shinjuku npm run data     # OSM → PLATEAU 楼体 → public/cities/shinjuku.json
