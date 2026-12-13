@@ -190,7 +190,7 @@ const S = {
   'mecha.off': ['机甲视角：关', 'メカビュー：オフ', 'Mecha view: off'],
   // ---- the flying mount (mecha.js): the start card and Settings → 账号
   'ride.label': ['飞行座驾', '飛行の乗り物', 'Flying mount'],
-  'ride.hint': ['飞行时你站在剑上，还是坐进机甲的胸口。别人也看得到。', '飛ぶときは剣に乗るか、メカの胸に乗り込むか。ほかの人にも見えます。', 'Ride the sword when flying, or sit in the chest of a small mecha. Others see it too.'],
+  'ride.hint': ['飞行时你站在剑上，还是驾驶机甲。别人也看得到。', '飛ぶときは剣に乗るか、メカに乗り込むか。ほかの人にも見えます。', 'Ride the sword when flying, or pilot a mecha. Others see it too.'],
   'ride.sword': ['剑', '剣', 'Sword'],
   'ride.mecha': ['机甲', 'メカ', 'Mecha'],
   // ---- search and navigation

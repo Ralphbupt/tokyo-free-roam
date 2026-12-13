@@ -1,12 +1,4 @@
-// The flying mount the players can pick instead of the sword: a small karakuri mecha (about 4.5 m), built
-// from code like the cast (avatar-cast.js). The player's own avatar sits in its open chest; on landing it
-// folds away and the avatar walks on as before. A machine, never a person: the head is a fox mask.
-//
-// Look: a stout lacquered frame (dark grey, a little gold), armour in the player's colour layered like the
-// plates of a Japanese armour (large shoulder plates, a skirt of tassets, side flaps on the helmet), a pair
-// of folding-fan wings whose blades spread and sweep, two thrusters on the back, a paper lantern on the
-// chest for a navigation light. At night the eyes, the lantern, the thrusters and the wing edges glow.
-//
+// A sealed flight suit, built from bevelled armour plates and a dark inner frame.
 // Animation is procedural, from the flyer's motion: upright and bobbing at a hover, leaning down to level
 // flight with speed (wings swept, flames long), banking into turns, pitching with climbs and dives, the
 // wings thrown open as air brakes when it stops hard. It unfolds round the avatar in about half a second
@@ -14,13 +6,12 @@
 //
 //   const sys = mechaSystem(scene)          shared, made once; sys.begin(camera, night) ... sys.end()
 //   const m = new MechaRig(colour)           one per flyer; m.update(dt, input), sys.draw(m)
-//   m.seatMatrix, SEATS[avatar]              where the avatar sits (avatars.js: input.ride, input.seat)
 //   rideOf(av), avatarOf(av), wireAv(i, r)   the wire's `av`: avatar index + 8 x mount (docs/PROTOCOL.md)
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { env } from './shaders.js';
 import { cityMaterial, writeRows } from './avatars.js';
-import { Builder, M, hex, mix, sstep, sphere, cone, torus, lathe, cyl, patch, onEllipsoid } from './avatar-cast.js';
+import { Builder, M, hex, mix, cyl } from './avatar-cast.js';
 
 // ---------------------------------------------------------------- the mount on the wire
 export const RIDES = ['sword', 'mecha'];
@@ -29,282 +20,191 @@ export const avatarOf = (av) => (Number.isInteger(av) ? av % 8 : av);
 export const wireAv = (index, ride) => index + (ride === 'mecha' ? 8 : 0);
 
 // ---------------------------------------------------------------- the model
-const FRAME = hex(0x41454e), JOINT = hex(0x24272d), GOLD = hex(0xd9aa4c), DARKGOLD = hex(0x8c6a2a), MASK = hex(0xf8f2e6);
-const RED = hex(0xc8322a), INK = hex(0x1f1b1a), PAINT = hex(0xd23a2a), CORD = hex(0x7a2420);
 // (the rounding's steps by size: thin trims are plain boxes, plates one step, the big pieces two)
 const rbox = (w, h, d, r = 0.06, seg = Math.min(w, h, d) < 0.045 ? 0 : Math.min(w, h, d) < 0.14 ? 1 : 2) =>
   seg ? new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3)) : new THREE.BoxGeometry(w, h, d);
 export const SEAT = [0, 2.3, -0.2]; // where the avatar's feet go, in the model (and the point it turns about)
-const P = { body: 0, head: 1, wl0: 2, wl1: 3, wl2: 4, wr0: 5, wr1: 6, wr2: 7, al: 8, ar: 9, ll: 10, lr: 11, sl: 12, sr: 13, lamp: 14, thr: 15 }; // (sl, sr: the shins, below the knees; thr: both thruster bells, on one gimbal)
+const P = { body: 0, head: 1, wl0: 2, wl1: 3, wl2: 4, wr0: 5, wr1: 6, wr2: 7, al: 8, ar: 9, ll: 10, lr: 11, sl: 12, sr: 13, core: 14, thr: 15 }; // (sl, sr: the shins, below the knees; thr: both thruster bells, on one gimbal)
 export const PARTS = 16;
 const HINGE = (s) => [s * 0.5, 3.12, 0.86];
 const NOZZLE = (s) => [s * 0.34, 2.42, 0.98]; // where the bell is fixed; it points down and a little back
 const NOZZLE_AXIS = new THREE.Vector3(0, -0.94, 0.34).normalize();
 const NOZZLE_LEN = 0.5;
-const BOOT = (s) => [s * 0.31, 0.12, 0.42]; // the calf thrusters (on the shins), pointing down and back
+const BOOT = (s) => [s * 0.36, -0.4, 0.42]; // the calf thrusters (on the shins), pointing down and back
 const BOOT_AXIS = new THREE.Vector3(0, -0.85, 0.53).normalize();
-const LAMP = [0.5, 2.5, -0.62]; // the lantern's hook
-const LAMP_C = [0.5, 2.2, -0.66];
-const HEAD_C = [0, 3.86, 0.16];
-const WING_ANG = [16, 44, 72]; // the blades' angles as built (degrees up from level), per part
-const BLADE_LEN = 1.95;
-
-// a blade of the fan: along +x from the hinge, its leading edge up (+y), 4 cm thick
-function bladeGeometry(len, w0, w1) {
-  const s = new THREE.Shape();
-  s.moveTo(0, -w0 * 0.5);
-  s.lineTo(len * 0.88, -w1 * 0.45);
-  s.quadraticCurveTo(len * 1.02, -w1 * 0.1, len * 1.06, w1 * 0.55);
-  s.lineTo(len * 0.86, w1 * 0.6);
-  s.lineTo(0, w0 * 0.5);
-  s.closePath();
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 1, curveSegments: 6 });
-  g.translate(0, 0, -0.0175);
-  g.computeVertexNormals();
-  return g;
-}
-// one plate of a stacked armour piece: w across, h down, a gold rim along its lower edge and the lacing
-function plate(b, part, at, rot, w, h, t, { accent = 1, lace = true } = {}) {
-  const m = M(at, rot);
-  b.add(rbox(w, h, t, 0.03), { part, color: PAINT, accent, accentGlow: 0.04, m });
-  b.add(rbox(w + 0.01, 0.035, t + 0.012, 0.012), { part, color: GOLD, m: m.clone().multiply(M([0, -h / 2 + 0.02, 0])) });
-  if (lace) for (const k of [-1, 1]) b.add(sphere(0.022, 5, 3), { part, color: CORD, m: m.clone().multiply(M([k * w * 0.3, 0.02, -t / 2 - 0.004], [0, 0, 0], [1, 1.6, 0.6])) });
-}
+const WING_ANG = [16, 44, 72]; // the fins' angles as built (degrees up from level), per part
+// The same silhouette and pivots at both distances. Coordinates are metres,
+// forward is -Z. Cut plates are extruded in the XY plane with a hard bevel.
+const shell = hex(0xdce5ed), steel = hex(0x647991), navy = hex(0x253951);
+const frame = hex(0x142033), rubber = hex(0x090f19), copper = hex(0xff8034);
+const enamel = hex(0x447088), ice = hex(0x8afaff);
+const core = [0.12, 2.4, 3.2], strip = [0.04, 1.05, 1.48];
+const CORE = [0, 2.84, -0.842], EYE = [0, 3.81, -0.353];
+const FIN_LENGTH = [1.35, 1.85, 1.62];
 
 function mechaModel(type) {
-  const b = new Builder(type);
-  // ---- body: pelvis, waist, the chest tub with the cockpit, the back, the backpack
-  b.add(rbox(1.18, 0.46, 0.8, 0.18), { part: P.body, color: JOINT, m: M([0, 1.62, 0.04]) });
-  b.add(cyl(0.56, 0.6, 0.36, 18), { part: P.body, color: JOINT, m: M([0, 1.9, 0.06]) });
-  b.add(torus(0.6, 0.035, 6, 24), { part: P.body, color: GOLD, m: M([0, 2.0, 0.06], [Math.PI / 2, 0, 0]) }); // the belt's gold cord
-  b.add(rbox(1.56, 0.5, 1.12, 0.22), { part: P.body, color: FRAME, m: M([0, 2.2, 0.06]) }); // the tub's floor and belly
-  b.add(rbox(1.2, 0.07, 0.6, 0.03), { part: P.body, color: JOINT, m: M([0, 2.3, -0.14]) }); // the cockpit floor
-  // the front plate (the player's colour), a gold rim along its top, a dark crest in the middle
-  // the chest (胴): three curved lames in the player's colour, each gold-edged, the top one rimmed in gold
-  for (let j = 0; j < 3; j++) {
-    const R = 0.92, front = -0.63 + j * 0.03, y = 2.56 - j * 0.17, arc = 1.62;
-    b.add(new THREE.CylinderGeometry(R, R - 0.02, 0.165, 28, 1, false, Math.PI - arc / 2, arc), { part: P.body, color: PAINT, accent: 1, accentGlow: 0.09, m: M([0, y, front + R]) });
-    b.add(new THREE.CylinderGeometry(R + 0.008, R + 0.008, 0.03, 28, 1, false, Math.PI - arc / 2, arc), { part: P.body, color: GOLD, m: M([0, y - 0.07, front + R]) });
-  }
-  b.add(new THREE.CylinderGeometry(0.935, 0.935, 0.045, 28, 1, false, Math.PI - 0.81, 1.62), { part: P.body, color: GOLD, glow: [0.05, 0.035, 0.01], m: M([0, 2.655, -0.63 + 0.92]) });
-  // the cockpit's walls: two shoulder towers and the back, gold-capped
-  for (const s of [-1, 1]) {
-    b.add(rbox(0.38, 0.76, 0.9, 0.14), { part: P.body, color: FRAME, m: M([s * 0.64, 2.62, 0.12]) });
-    b.add(rbox(0.4, 0.05, 0.88, 0.02), { part: P.body, color: GOLD, m: M([s * 0.64, 3.0, 0.12]) });
-    b.add(rbox(0.3, 0.3, 0.05, 0.03), { part: P.body, color: PAINT, accent: 1, m: M([s * 0.64, 2.8, -0.33]) }); // a breast plate (胸板) on the tower's front
-    b.add(rbox(0.32, 0.03, 0.06, 0.01), { part: P.body, color: GOLD, m: M([s * 0.64, 2.64, -0.34]) });
-    // running lights on the towers' fronts (the player's colour, glowing at night)
-    b.add(rbox(0.16, 0.05, 0.04, 0.015), { part: P.body, color: [1, 1, 1], accent: 0.7, glow: [0.25, 0.25, 0.25], accentGlow: 1.6, m: M([s * 0.64, 2.98, -0.3]) });
-  }
-  b.add(rbox(0.96, 0.9, 0.34, 0.14), { part: P.body, color: FRAME, m: M([0, 2.75, 0.46]) });
-  b.add(cyl(0.2, 0.24, 0.3, 14), { part: P.body, color: JOINT, m: M([0, 3.32, 0.26]) }); // the neck
-  // the backpack: a lacquered box with a gold band, the wing hinges on its top corners
-  b.add(rbox(1.08, 0.98, 0.46, 0.16), { part: P.body, color: FRAME, m: M([0, 2.75, 0.78]) });
-  b.add(rbox(1.1, 0.06, 0.48, 0.02), { part: P.body, color: GOLD, m: M([0, 2.55, 0.78]) });
-  b.add(rbox(0.5, 0.5, 0.06, 0.06), { part: P.body, color: JOINT, m: M([0, 2.85, 1.02]) });
-  for (const s of [-1, 1]) {
-    const h = HINGE(s);
-    b.add(cyl(0.13, 0.13, 0.2, 14), { part: P.body, color: JOINT, m: M(h, [Math.PI / 2, 0, 0]) });
-    b.add(cyl(0.145, 0.145, 0.05, 14), { part: P.body, color: GOLD, m: M([h[0], h[1], h[2] + 0.1], [Math.PI / 2, 0, 0]) });
-    // the thruster housings (the bells move: parts tl / tr)
-    const n = NOZZLE(s);
-    b.add(rbox(0.3, 0.42, 0.3, 0.1), { part: P.body, color: JOINT, m: M([n[0], n[1] + 0.2, n[2] - 0.05]) });
-    // shoulder balls
-    b.add(sphere(0.26, 14, 10), { part: P.body, color: JOINT, m: M([s * 0.86, 2.96, 0.08]) });
-  }
+  const b = new Builder(type), near = type === 0;
+  let part = P.body;
+  const add = (geometry, color, matrix, glow) => b.add(geometry, {
+    part, color, m: matrix, glow, accent: color === enamel ? 0.84 : 0,
+    accentGlow: color === enamel ? 0.14 : 0,
+  });
+  const block = (at, size, color, rot, glow) => {
+    const bevel = near && Math.min(...size) > 0.09;
+    add(rbox(...size, 0.04, bevel ? 1 : 0), color, M(at, rot), glow);
+  };
+  // Mirror the outline before triangulation so the normals stay outward.
+  const plate = (side, outline, z, depth, color, bevel = 0.018, glow) => {
+    const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(side * x, y)));
+    const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: near && bevel > 0,
+      bevelSegments: 1, bevelSize: bevel, bevelThickness: bevel });
+    add(geo.translate(0, 0, -depth / 2), color, M([0, 0, z]), glow);
+  };
+  const disc = (at, radius, depth, color, glow, sides = 12) =>
+    add(cyl(radius, radius, depth, sides), color, M(at, [Math.PI / 2, 0, 0]), glow);
+  const ring = (at, radius, width, color, glow) =>
+    add(new THREE.TorusGeometry(radius, width, 5, 24), color, M(at), glow);
 
-  // Rear crest: a recessed enamel sun and concentric gold bezel.
-  b.add(cyl(0.235, 0.235, 0.075, 16), { part: P.body, color: INK, m: M([0, 2.85, 1.07], [Math.PI / 2, 0, 0]) });
-  b.add(new THREE.TorusGeometry(0.205, 0.025, 5, 20), { part: P.body, color: GOLD, m: M([0, 2.85, 1.115]) });
-  b.add(new THREE.CircleGeometry(0.133, 16), { part: P.body, color: MASK, accent: 0.8, accentGlow: 1.45, glow: [0.25, 0.16, 0.06], m: M([0, 2.85, 1.12]) });
+  // Load-bearing centre frame, floating collar and sealed power core.
+  block([0, 2.39, 0.04], [1.06, 1.5, 0.82], frame);
+  block([0, 2.93, 0.06], [1.78, 0.78, 1.02], navy);
+  block([0, 3.33, 0.12], [1.06, 0.19, 0.84], steel);
+  block([0, 1.73, 0], [1.21, 0.4, 0.8], navy);
+  disc([0, 2.84, -0.57], 0.38, 0.33, rubber);
+  disc(CORE, 0.187, 0.025, ice, core, 8);
+  if (near) {
+    disc([0, 2.84, -0.86], 0.141, 0.018, navy, undefined, 8);
+    disc([0, 2.84, -0.875], 0.094, 0.02, ice, core, 8);
+  }
+  if (near) {
+    for (let i = 0; i < 3; i++) {
+      block([0, 2.04 + i * 0.17, -0.39 - i * 0.04], [0.68 + i * 0.09, 0.126, 0.22], steel, [-0.18, 0, 0]);
+    }
+    block([0, 1.74, -0.45], [0.47, 0.28, 0.16], frame);
+    block([0, 1.76, -0.54], [0.29, 0.095, 0.04], enamel);
+    ring([0, 2.84, -0.747], 0.318, 0.041, steel);
+    part = P.core;
+    disc([0, 2.84, -0.777], 0.282, 0.1, navy, undefined, 8);
+    ring([0, 2.84, -0.841], 0.226, 0.014, ice, strip);
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      block([0.322 * Math.sin(a), 2.84 + 0.322 * Math.cos(a), -0.793], [0.09, 0.038, 0.033], i % 2 ? copper : shell, [0, 0, -a]);
+    }
+  }
+  part = P.body;
+  // Spine and dorsal heat exchanger, visible from the chase camera.
+  block([0, 2.76, 0.76], [1.26, 1.22, 0.52], frame);
+  block([0, 2.95, 1.03], [0.62, 0.94, 0.18], navy);
+  if (near) {
+    for (let j = 0; j < 5; j++) {
+      block([0, 2.66 + j * 0.14, 1.14], [0.48, 0.064, 0.07], steel, [-0.28, 0, 0]);
+      block([0, 2.61 + j * 0.14, 1.13], [0.36, 0.028, 0.03], ice, undefined, strip);
+    }
+  }
+  part = P.head;
+  block([0, 3.51, 0.05], [0.38, 0.36, 0.42], rubber);
+  block([0, 3.83, 0.024], [0.65, 0.56, 0.6], navy);
+  block([0, 3.83, -0.29], [0.65, 0.2, 0.115], rubber);
+  block(EYE, [0.51, 0.062, 0.05], ice, undefined, core);
+  if (near) {
+    plate(1, [[-0.26,4.02],[-0.13,4.18],[0.13,4.18],[0.26,4.02],[0.31,3.94],[0,3.88],[-0.31,3.94]], -0.04, 0.64, shell);
+    block([0, 4.1, -0.082], [0.125, 0.22, 0.62], navy);
+    block([0, 4.06, -0.402], [0.067, 0.08, 0.03], ice, undefined, strip);
+    plate(1, [[-0.17,3.73],[0.17,3.73],[0.094,3.52],[-0.094,3.52]], -0.322, 0.13, steel);
+    for (const y of [3.59, 3.65, 3.71]) block([0, y, -0.403], [0.14, 0.024, 0.02], rubber);
+  }
   for (const s of [-1, 1]) {
-    for (let j = 0; j < 3; j++) {
-      b.add(rbox(0.18, 0.032, 0.045), { part: P.body, color: GOLD, m: M([s * 0.388, 2.91 - j * 0.095, 1.018], [0, 0, s * 0.32]) });
+    part = P.head;
+    if (near) {
+      plate(s, [[0.32,3.85],[0.34,3.56],[0.16,3.49],[0.19,3.72]], -0.12, 0.48, shell);
+      block([s * 0.37, 3.88, 0.06], [0.115, 0.44, 0.34], steel);
+      plate(s, [[0.34,3.94],[0.48,4.35],[0.51,4.34],[0.45,3.89]], 0.12, 0.115, frame, 0.009);
+      block([s * 0.36, 3.91, -0.133], [0.061, 0.17, 0.04], enamel);
     }
-  }
-  // ---- skirt: tassets of three stacked plates round the hips (front, sides, back; open between the legs)
-  for (const a of [-0.62, 0.62, -1.57, 1.57, -2.5, 2.5, 3.14]) {
-    const ox = Math.sin(a), oz = -Math.cos(a), r = 0.5;
-    for (let j = 0; j < 3; j++) {
-      const out = r + 0.05 + j * 0.045, y = 1.6 - j * 0.15;
-      plate(b, P.body, [ox * out, y, oz * out * 0.92 + 0.04], [-0.22, -a + Math.PI, 0], Math.abs(a) > 3 ? 0.56 : 0.42, 0.19, 0.05, { lace: j === 0 });
+    part = P.body;
+    plate(s, [[0.06,3.28],[0.68,3.47],[1.01,3.27],[0.87,2.93],[0.41,2.77],[0.32,3.07]], -0.486, 0.42, shell, 0.036);
+    plate(s, [[0.4,2.71],[0.89,2.87],[0.65,2.42],[0.27,2.35]], -0.445, 0.29, navy);
+    if (near) {
+      plate(s, [[0.26,3.21],[0.85,3.38],[0.95,3.27],[0.34,3.09]], -0.726, 0.035, enamel, 0.006);
+      plate(s, [[0.44,3.03],[0.85,3.16],[0.8,2.98],[0.46,2.86]], -0.732, 0.04, rubber, 0.006);
+      for (let j = 0; j < 4; j++) block([s * (0.49 + j * 0.09), 2.963 + j * 0.029, -0.758], [0.039, 0.113, 0.04], steel, [0, 0, -s * 0.2]);
+      for (let j = 0; j < 3; j++) block([s * 0.55, 2.51 + j * 0.073, -0.616], [0.26, 0.034, 0.032], j === 2 ? ice : steel, [0, 0, s * 0.31], j === 2 ? strip : undefined);
+      block([s * 0.49, 2.91, 1.06], [0.23, 0.88, 0.19], shell);
+      block([s * 0.49, 3.12, 1.162], [0.24, 0.15, 0.02], enamel);
+      plate(s, [[0.17,1.86],[0.57,1.89],[0.66,1.37],[0.3,1.29]], -0.462, 0.14, steel);
     }
-  }
 
-  // ---- head: a lacquered helmet bowl with a gold brim, a neck guard of three lames (錣) turned back at the
-  // front into flaps (吹返し), fox ears, and under the brim the fox mask with lit slit eyes
-  const hc = HEAD_C;
-  b.add(sphere(0.44, 20, 14), { part: P.head, color: JOINT, m: M(hc, [0, 0, 0], [1.02, 0.95, 1.0]) });
-  b.add(new THREE.SphereGeometry(0.48, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), { part: P.head, color: FRAME, m: M([hc[0], hc[1] + 0.13, hc[2] + 0.08], [0, 0, 0], [1.06, 0.82, 1.06]) });
-  b.add(sphere(0.07, 10, 8), { part: P.head, color: GOLD, m: M([hc[0], hc[1] + 0.52, hc[2] + 0.08], [0, 0, 0], [1, 0.6, 1]) }); // the bowl's top knob
-  b.add(new THREE.TorusGeometry(0.51, 0.03, 6, 32), { part: P.head, color: GOLD, m: M([hc[0], hc[1] + 0.13, hc[2] + 0.08], [Math.PI / 2, 0, 0], [1.0, 1.0, 1]) });
-  for (let j = 0; j < 3; j++) {
-    const r = 0.52 + j * 0.065, y = hc[1] - 0.02 - j * 0.12, arc = 3.9;
-    b.add(new THREE.CylinderGeometry(r, r + 0.06, 0.12, 26, 1, false, -arc / 2, arc), { part: P.head, color: PAINT, accent: 1, accentGlow: 0.08, m: M([hc[0], y, hc[2] + 0.07]) });
-    b.add(new THREE.CylinderGeometry(r + 0.065, r + 0.065, 0.025, 26, 1, false, -arc / 2, arc), { part: P.head, color: GOLD, m: M([hc[0], y - 0.055, hc[2] + 0.07]) });
-  }
-  for (const s of [-1, 1]) {
-    b.add(rbox(0.06, 0.3, 0.3, 0.03), { part: P.head, color: PAINT, accent: 1, m: M([s * 0.56, hc[1] - 0.06, hc[2] - 0.32], [0, s * 0.75, -s * 0.12]) });
-    b.add(rbox(0.065, 0.32, 0.035, 0.012), { part: P.head, color: GOLD, m: M([s * 0.46, hc[1] - 0.06, hc[2] - 0.43], [0, s * 0.75, -s * 0.12]) });
-  }
-  // Swept gilt crest on the helmet, flanking the brow jewel.
-  for (const s of [-1, 1]) {
-    b.add(cyl(0.018, 0.088, 0.66, 6), { part: P.head, color: GOLD, m: M([s * 0.32, hc[1] + 0.405, hc[2] - 0.435], [0.16, 0, -s * 0.96], [1, 1, 0.55]) });
-  }
-  // the mask
-  const mc = [hc[0], hc[1] - 0.04, hc[2] - 0.1], MS = [1.06, 0.94, 1.0], MR = [0.43 * MS[0] + 0.005, 0.43 * MS[1] + 0.005, 0.43 * MS[2] + 0.005];
-  b.add(new THREE.SphereGeometry(0.43, 24, 14, Math.PI + 0.28, Math.PI - 0.56, 0.42, 1.9), { part: P.head, color: MASK, m: M(mc, [0, 0, 0], MS) });
-  const mk = (lift) => onEllipsoid(mc, MR, lift);
-  for (const s of [-1, 1]) {
-    b.add(patch(mk(0.004), { cx: s * 0.3, cy: 0.4, rx: 0.15, ry: 0.035, rot: -s * 0.5 }), { part: P.head, color: RED });
-    for (const k of [0, 1]) b.add(patch(mk(0.004), { cx: s * 0.6, cy: -0.16 - k * 0.12, rx: 0.15, ry: 0.022, rot: s * (0.14 + k * 0.1) }), { part: P.head, color: RED });
-    // the eyes: slanted slits, lit from inside (amber by day, bright at night), lined in red
-    b.add(patch(mk(0.006), { cx: s * 0.31, cy: 0.1, rx: 0.22, ry: 0.07, rot: s * 0.42 }), { part: P.head, color: RED });
-    b.add(patch(mk(0.008), { cx: s * 0.31, cy: 0.1, rx: 0.19, ry: 0.05, rot: s * 0.42 }), { part: P.head, color: INK });
-    b.add(patch(mk(0.01), { cx: s * 0.31, cy: 0.1, rx: 0.155, ry: 0.024, rot: s * 0.42 }), { part: P.head, color: hex(0xffd27a), glow: [2.6, 1.7, 0.6] });
-  }
-  b.add(patch(mk(0.004), { cx: 0, cy: 0.5, rx: 0.05, ry: 0.08 }), { part: P.head, color: RED });
-  b.add(sphere(0.06, 10, 8), { part: P.head, color: GOLD, glow: [0.4, 0.25, 0.06], m: M([0, hc[1] + 0.24, hc[2] - 0.47], [0, 0, 0], [1, 1.25, 0.6]) }); // the brow jewel
-  b.add(cone(0.13, 0.36, 14), { part: P.head, color: MASK, m: M([0, mc[1] - 0.06, mc[2] - 0.5], [-Math.PI / 2 + 0.12, 0, 0], [1, 1, 0.72]) }); // the muzzle
-  b.add(sphere(0.04, 8, 6), { part: P.head, color: INK, m: M([0, mc[1] - 0.085, mc[2] - 0.67], [0, 0, 0], [1.2, 0.8, 1]) });
-  b.add(rbox(0.16, 0.02, 0.02, 0.008), { part: P.head, color: RED, m: M([0, mc[1] - 0.17, mc[2] - 0.47], [0.3, 0, 0]) }); // the mouth
-  for (const s of [-1, 1]) {
-    b.add(cone(0.13, 0.36, 10), { part: P.head, color: MASK, m: M([s * 0.26, hc[1] + 0.55, hc[2] + 0.02], [-0.08, 0, -s * 0.3], [1, 1, 0.58]) });
-    b.add(cone(0.075, 0.22, 8), { part: P.head, color: RED, m: M([s * 0.256, hc[1] + 0.525, hc[2] - 0.035], [-0.08, 0, -s * 0.3], [1, 1, 0.3]) });
-  }
-
-  // ---- arms: the big layered shoulder plates (大袖), a jointed upper arm, a braced forearm and articulated gauntlet
-  for (const [part, s] of [[P.al, -1], [P.ar, 1]]) {
-    b.add(cyl(0.18, 0.17, 0.5, 12), { part, color: JOINT, m: M([s * 1.0, 2.62, 0.08]) });
-    b.add(sphere(0.2, 12, 8), { part, color: JOINT, m: M([s * 1.0, 2.34, 0.08]) });
-    b.add(rbox(0.46, 0.58, 0.48, 0.14), { part, color: PAINT, accent: 1, accentGlow: 0.08, m: M([s * 1.02, 2.0, 0.06]) });
-    b.add(rbox(0.48, 0.06, 0.5, 0.025), { part, color: GOLD, m: M([s * 1.02, 1.73, 0.06]) });
-    b.add(rbox(0.4, 0.36, 0.39, 0.09, 1), { part, color: JOINT, m: M([s * 1.02, 1.51, 0.06]) });
-    for (let i = -1; i <= 1; i++) {
-      b.add(rbox(0.122, 0.24, 0.16, 0.035, 1), { part, color: FRAME, m: M([s * 1.02 + i * 0.133, 1.49, -0.116], [0.16, 0, 0]) });
-    }
-    b.add(rbox(0.15, 0.22, 0.19, 0.04, 1), { part, color: FRAME, m: M([s * 0.84, 1.57, -0.04], [0.4, 0, -s * 0.32]) });
-    for (const k of [-1, 1]) {
-      b.add(rbox(0.22, 0.035, 0.03), { part, color: GOLD, m: M([s * 1.02 + k * 0.093, 2.03, -0.18], [0, 0, k * 0.52]) });
-    }
-    plate(b, part, [s * 1.08, 3.07, -0.27], [0, -s * 0.3, -s * 0.22], 0.64, 0.31, 0.1);
-    b.add(rbox(0.62, 0.14, 0.76, 0.06), { part, color: FRAME, m: M([s * 1.06, 3.22, 0.08], [0, 0, -s * 0.3]) }); // the shoulder's cap
-    for (let j = 0; j < 4; j++) plate(b, part, [s * (1.25 + j * 0.06), 3.07 - j * 0.2, 0.08], [0, s * Math.PI / 2, -s * 0.36], 0.74, 0.25, 0.065);
-  }
-  // ---- legs: a stout thigh with an armoured apron (佩楯), a big knee, and the shin as an armoured boot with a
-  // small thruster at the calf (its fire: BOOT below) and a heavy round-toed sole, down to a little below the ground line
-  for (let [part, shin, s] of [[P.ll, P.sl, -1], [P.lr, P.sr, 1]]) {
-    b.add(cyl(0.26, 0.23, 0.62, 14), { part, color: JOINT, m: M([s * 0.3, 1.22, 0.04]) });
-    b.add(rbox(0.46, 0.4, 0.09, 0.04), { part, color: PAINT, accent: 1, accentGlow: 0.08, m: M([s * 0.33, 1.2, -0.22], [-0.1, 0, s * 0.05]) });
-    b.add(rbox(0.47, 0.035, 0.1), { part, color: GOLD, m: M([s * 0.33, 1.0, -0.24], [-0.1, 0, s * 0.05]) });
-    b.add(sphere(0.25, 14, 10), { part, color: JOINT, m: M([s * 0.3, 0.95, 0.04]) });
-    part = shin;
-    b.add(rbox(0.26, 0.26, 0.1, 0.05), { part, color: FRAME, m: M([s * 0.3, 0.97, -0.22], [-0.2, 0, 0]) }); // the knee guard
-    b.add(rbox(0.12, 0.12, 0.04, 0.02), { part, color: GOLD, m: M([s * 0.3, 0.99, -0.28], [-0.2, 0, Math.PI / 4]) });
-    b.add(rbox(0.56, 0.74, 0.6, 0.18), { part, color: PAINT, accent: 1, accentGlow: 0.08, m: M([s * 0.31, 0.47, 0.04]) });
-    b.add(rbox(0.145, 0.45, 0.04), { part, color: FRAME, m: M([s * 0.31, 0.49, -0.26]) });
-    b.add(rbox(0.044, 0.32, 0.028), { part, color: MASK, glow: [0.52, 0.33, 0.09], m: M([s * 0.31, 0.49, -0.29]) });
-    b.add(rbox(0.58, 0.04, 0.62), { part, color: GOLD, m: M([s * 0.31, 0.83, 0.04]) });
-    b.add(rbox(0.64, 0.34, 0.74, 0.15), { part, color: FRAME, m: M([s * 0.31, 0.0, 0.0]) }); // the boot's cuff
-    b.add(rbox(0.66, 0.04, 0.76), { part, color: GOLD, m: M([s * 0.31, 0.17, 0.0]) });
-    b.add(rbox(0.58, 0.22, 0.44, 0.1), { part, color: FRAME, m: M([s * 0.31, -0.08, -0.4]) }); // the toe
-    b.add(rbox(0.6, 0.1, 0.12, 0.04), { part, color: GOLD, m: M([s * 0.31, -0.08, -0.6]) });
-    // the calf thruster: a small bell at the back of the boot, pointing down and back
-    const n = BOOT(s), tilt = M(n, [0.56, 0, 0]);
-    b.add(rbox(0.3, 0.3, 0.2, 0.07), { part, color: JOINT, m: M([n[0], n[1] + 0.18, n[2] - 0.12]) });
-    b.add(lathe([[0.09, 0], [0.11, -0.08], [0.14, -0.2], [0.12, -0.21], [0.09, -0.1], [0.07, -0.01]], 12), { part, color: (x, y, z) => mix(JOINT, DARKGOLD, 0.5), m: tilt });
-    b.add(new THREE.CircleGeometry(0.1, 12), { part, color: hex(0xffb55a), glow: [2.4, 1.3, 0.4], m: tilt.clone().multiply(M([0, -0.14, 0], [Math.PI / 2, 0, 0])) });
-  }
-  // ---- wings: three parts a side, two blades each, folding-fan blades from the hinge
-  const blade = (len, w0, w1) => bladeGeometry(len, w0, w1);
-  for (const [s, parts] of [[-1, [P.wl0, P.wl1, P.wl2]], [1, [P.wr0, P.wr1, P.wr2]]]) {
-    const h = HINGE(s);
-    parts.forEach((part, k) => {
-      for (const dk of [-7, 7]) {
-        const th = THREE.MathUtils.degToRad(WING_ANG[k] + dk), len = BLADE_LEN * (0.82 + 0.12 * k + (dk > 0 ? 0.04 : 0));
-        // (the left side's blades turned over, so their leading edge still faces up and out: no mirroring)
-        const base = M(h, s > 0 ? [0, 0, th] : [Math.PI, 0, Math.PI + th]);
-        const z = new THREE.Matrix4().makeTranslation(0, 0, 0.06 * (k - 1) + (dk > 0 ? 0.02 : -0.02));
-        const at = new THREE.Matrix4().multiplyMatrices(z, base);
-        b.add(blade(len, 0.2, 0.3), { part, color: (x, y, zz) => mix(PAINT, FRAME, sstep(0.55, 0.25, Math.hypot(x - h[0], y - h[1]))), accent: (x, y) => sstep(0.25, 0.55, Math.hypot(x - h[0], y - h[1])), accentGlow: 0.05, m: at });
-        // Lacquer inlays on both faces, with a brass rib and diamond at the tip.
-        const detail = (x, y, angle) => at.clone().multiply(M([x, y, 0], [0, 0, angle]));
-        b.add(rbox(len * 0.64, 0.078, 0.064), { part, color: FRAME, m: detail(len * 0.51, -0.026, -0.022) });
-        b.add(rbox(len * 0.65, 0.022, 0.07), { part, color: GOLD, m: detail(len * 0.51, -0.025, -0.022) });
-        b.add(rbox(0.105, 0.105, 0.067), { part, color: GOLD, m: detail(len * 0.91, 0.04, Math.PI / 4) });
-        // the glowing edge along the blade's leading edge, out toward the tip
-        const edge = new THREE.Matrix4().multiplyMatrices(at, M([len * 0.6, 0.155, 0], [0, 0, 0.055]));
-        b.add(rbox(len * 0.62, 0.035, 0.06, 0.015), { part, color: [1, 1, 1], accent: 0.6, glow: [0.35, 0.35, 0.35], accentGlow: 1.8, m: edge });
-        b.add(cyl(0.05, 0.05, 0.08, 10), { part, color: GOLD, m: new THREE.Matrix4().multiplyMatrices(at, M([0.12, 0, 0], [Math.PI / 2, 0, 0])) });
+    // Independent shoulder shells, elbow hubs and layered gauntlets.
+    part = s < 0 ? P.al : P.ar;
+    block([s * 1.08, 2.51, 0.07], [0.43, 1.08, 0.53], frame);
+    plate(s, [[0.79,3.04],[0.92,3.5],[1.39,3.55],[1.8,3.03],[1.69,2.79],[1.01,2.84]], 0.08, 0.99, navy, 0.04);
+    plate(s, [[0.87,3.29],[1.03,3.55],[1.39,3.58],[1.78,3.15],[1.5,3.08],[1.14,3.21]], 0.04, 1.09, shell);
+    plate(s, [[0.91,2.16],[1.36,2.31],[1.5,1.99],[1.37,1.47],[0.92,1.52]], 0.015, 0.65, navy, 0.04);
+    block([s * 1.15, 1.3, -0.02], [0.48, 0.39, 0.51], rubber);
+    if (near) {
+      block([s * 1.33, 3.42, 0.04], [0.135, 0.223, 1.146], enamel, [0, 0, s * 0.12]);
+      for (const face of [-1, 1]) {
+        const z = 0.08 + face * 0.515;
+        block([s * 1.38, 2.981, z], [0.48, 0.162, 0.047], rubber);
+        for (let i = 0; i < 3; i++) block([s * (1.24 + i * 0.135), 2.98, z + face * 0.03], [0.076, 0.104, 0.02], copper, [0, 0, -s * 0.27]);
       }
-    });
-  }
-  // ---- thrusters: a bell, a gold lip, the fire inside
-  for (const s of [-1, 1]) {
-    const n = NOZZLE(s), part = P.thr;
-    const tilt = M(n, [-0.35, 0, 0]);
-    const bell = lathe([[0.13, 0], [0.15, -0.12], [0.19, -0.3], [0.235, -0.48], [0.2, -0.5], [0.16, -0.34], [0.12, -0.12], [0.1, -0.02]], 16);
-    b.add(bell, { part, color: (x, y, z, nx, ny, nz) => mix(JOINT, DARKGOLD, sstep(-0.3, -0.5, y - n[1])), m: tilt });
-    b.add(new THREE.TorusGeometry(0.22, 0.025, 6, 18), { part, color: GOLD, m: tilt.clone().multiply(M([0, -0.49, 0], [Math.PI / 2, 0, 0])) });
-    b.add(new THREE.CircleGeometry(0.16, 16), { part, color: hex(0xffb55a), glow: [3, 1.6, 0.5], m: tilt.clone().multiply(M([0, -0.34, 0], [Math.PI / 2, 0, 0])) });
-  }
-  // ---- the lantern: on a bracket at the chest's right, red-capped washi lit from inside
-  b.add(cyl(0.025, 0.025, 0.2, 6), { part: P.body, color: JOINT, m: M([LAMP[0], LAMP[1], LAMP[2] + 0.07], [Math.PI / 2, 0, 0]) });
-  const lp = [];
-  for (let i = 0; i <= 14; i++) { const v = i / 14; lp.push([0.07 + 0.055 * Math.sin(v * Math.PI), v * 0.3 - 0.15]); }
-  const paper = (x, y) => { const v = (y - LAMP_C[1]) / 0.3 + 0.5, rib = 0.5 + 0.5 * Math.cos(v * Math.PI * 2 * 7); return 0.75 + 0.25 * Math.sin(v * Math.PI) - 0.18 * rib ** 6; };
-  b.add(lathe(lp, 16), { part: P.lamp, color: (x, y) => [1, 0.93 * paper(x, y), 0.78 * paper(x, y)], accent: 0.3, glow: (x, y) => [1.7 * paper(x, y), 1.05 * paper(x, y), 0.45 * paper(x, y)], accentGlow: 0.5, m: M(LAMP_C) });
-  for (const d of [1, -1]) b.add(cyl(0.065, 0.075, 0.04, 14), { part: P.lamp, color: hex(0x2a1d1a), m: M([LAMP_C[0], LAMP_C[1] + d * 0.16, LAMP_C[2]], [d > 0 ? 0 : Math.PI, 0, 0]) });
-  b.add(cyl(0.006, 0.006, 0.16, 4), { part: P.lamp, color: INK, m: M([LAMP_C[0], LAMP_C[1] + 0.24, LAMP_C[2]]) });
-  litTrims(b);
-  growHead(b);
-  return b;
-}
-// the gold trims: a faint glow of their own at night (the outline reads against the dark; never the whole machine)
-function litTrims(b) {
-  for (let i = 0; i < b.col.length / 3; i++) {
-    if (b.glw[3 * i] + b.glw[3 * i + 1] + b.glw[3 * i + 2] > 0) continue;
-    const r = b.col[3 * i], g = b.col[3 * i + 1], bl = b.col[3 * i + 2];
-    if (Math.abs(r - GOLD[0]) + Math.abs(g - GOLD[1]) + Math.abs(bl - GOLD[2]) < 0.02) { b.glw[3 * i] = 0.3; b.glw[3 * i + 1] = 0.2; b.glw[3 * i + 2] = 0.07; }
-  }
-}
-// the head a size larger than built (a mascot's proportions), about the neck
-function growHead(b, k = 1.16) {
-  const c = [0, 3.4, 0.22];
-  for (let i = 0; i < b.av.length / 4; i++) {
-    if (b.av[4 * i] !== P.head) continue;
-    for (let a = 0; a < 3; a++) b.pos[3 * i + a] = c[a] + (b.pos[3 * i + a] - c[a]) * k;
-  }
-}
+      disc([s * 1.11, 2.39, -0.21], 0.184, 0.12, steel);
+      disc([s * 1.11, 2.39, -0.285], 0.102, 0.035, rubber);
+      plate(s, [[0.99,2.08],[1.34,2.24],[1.45,2.01],[1.33,1.72],[1.05,1.65]], -0.33, 0.14, shell);
+      block([s * 1.24, 1.94, -0.413], [0.067, 0.305, 0.026], enamel, [0, 0, -s * 0.24]);
+      block([s * 1.14, 1.52, 0.01], [0.55, 0.132, 0.67], steel);
+      for (let i = 0; i < 4; i++) block([s * (0.98 + i * 0.115), 1.29, -0.265], [0.103, 0.262, 0.155], steel, [0.23, 0, 0]);
+      block([s * 0.924, 1.35, -0.146], [0.17, 0.19, 0.21], frame);
+    }
 
-// far away: the same parts as plain blocks (a few hundred triangles)
-function farModel(type) {
-  const b = new Builder(type);
-  b.add(rbox(1.5, 1.6, 1.1, 0.3, 1), { part: P.body, color: FRAME, m: M([0, 2.45, 0.15]) });
-  b.add(rbox(1.36, 0.5, 0.2, 0.08, 1), { part: P.body, color: PAINT, accent: 1, m: M([0, 2.36, -0.47]) });
-  b.add(rbox(0.9, 0.8, 0.45, 0.2, 1), { part: P.body, color: FRAME, m: M([0, 2.75, 0.8]) });
-  b.add(sphere(0.48, 10, 7), { part: P.head, color: MASK, m: M(HEAD_C, [0, 0, 0], [1.04, 0.9, 1]) });
-  b.add(sphere(0.12, 6, 4), { part: P.head, color: hex(0xffd27a), glow: [2.6, 1.7, 0.6], m: M([0, HEAD_C[1], HEAD_C[2] - 0.45], [0, 0, 0], [2.2, 0.5, 0.5]) });
-  for (const [s, parts] of [[-1, [P.wl0, P.wl1, P.wl2]], [1, [P.wr0, P.wr1, P.wr2]]]) {
-    const h = HINGE(s);
-    parts.forEach((part, k) => {
-      const th = THREE.MathUtils.degToRad(WING_ANG[k]);
-      b.add(rbox(BLADE_LEN, 0.4, 0.06, 0.03, 1), { part, color: PAINT, accent: 1, accentGlow: 0.6, m: M(h, s > 0 ? [0, 0, th] : [Math.PI, 0, Math.PI + th]).multiply(M([BLADE_LEN / 2, 0, 0])) });
-    });
+    part = s < 0 ? P.ll : P.lr;
+    block([s * 0.36, 1.16, 0.04], [0.54, 0.94, 0.61], frame);
+    block([s * 0.42, 1.15, -0.19], [0.46, 0.73, 0.35], shell);
+    part = s < 0 ? P.sl : P.sr;
+    block([s * 0.36, 0.1, 0.09], [0.56, 1.24, 0.67], navy);
+    plate(s, [[0.08,0.54],[0.62,0.64],[0.69,0.36],[0.53,-0.4],[0.19,-0.44]], -0.19, 0.4, shell);
+    plate(s, [[0.1,0.81],[0.34,0.98],[0.62,0.8],[0.53,0.54],[0.28,0.46]], -0.36, 0.24, steel);
+    block([s * 0.36, -0.536, -0.12], [0.65, 0.3, 1.04], frame);
+    if (near) {
+      block([s * 0.36, 0.731, -0.502], [0.29, 0.082, 0.035], enamel);
+      block([s * 0.36, 0.09, -0.405], [0.12, 0.64, 0.044], frame);
+      block([s * 0.36, 0.14, -0.434], [0.043, 0.43, 0.02], ice, undefined, strip);
+      block([s * 0.36, -0.47, -0.54], [0.59, 0.19, 0.43], steel, [0.25, 0, 0]);
+      block([s * 0.36, -0.623, -0.2], [0.66, 0.115, 1.16], rubber);
+      block([s * 0.36, 0.02, 0.4], [0.45, 0.83, 0.26], steel);
+      for (let j = 0; j < 4; j++) block([s * 0.36, -0.16 + j * 0.12, 0.544], [0.34, 0.056, 0.035], rubber);
+      block([s * 0.36, 0.34, 0.54], [0.32, 0.043, 0.028], ice, undefined, strip);
+    }
+
+    // Segmented stabilisers. Each tip shares its pivot with the flight trail.
+    for (let i = 0; i < 3; i++) {
+      part = (s < 0 ? P.wl0 : P.wr0) + i;
+      const length = FIN_LENGTH[i], angle = s * WING_ANG[i] * Math.PI / 180;
+      const hinge = M(HINGE(s), [0, 0, angle]);
+      const fin = (outline, z, depth, color, glow) => {
+        const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(s * x * length, y)));
+        const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
+        add(geo, color, hinge.clone().multiply(M([0, 0, z - depth / 2])), glow);
+      };
+      fin([[0,-0.13],[0.67,-0.19],[1,0.04],[0.97,0.18],[0.23,0.2],[0,0.1]], 0, 0.21, navy);
+      if (near) {
+        fin([[0.31,0.05],[0.69,-0.09],[0.94,0.07],[0.96,0.18],[0.29,0.2]], 0, 0.238, i === 1 ? shell : steel);
+        fin([[0.38,-0.035],[0.69,-0.133],[0.76,-0.095],[0.36,0.03]], 0, 0.25, ice, strip);
+        fin([[0.8,0.15],[0.96,0.02],[1,0.04],[0.97,0.18]], 0, 0.255, enamel);
+      }
+    }
+    part = P.thr;
+    const mount = M(NOZZLE(s), [-0.35, 0, 0]);
+    add(cyl(0.156, 0.254, 0.5, 12), steel, mount.clone().multiply(M([0,-0.25,0])));
+    add(cyl(0.191, 0.191, 0.04, 12), ice, mount.clone().multiply(M([0,-0.5,0])), core);
+    if (near) add(cyl(0.225, 0.241, 0.09, 12), frame, mount.clone().multiply(M([0,-0.399,0])));
   }
-  for (const [part, s] of [[P.al, -1], [P.ar, 1]]) b.add(rbox(0.5, 1.4, 0.6, 0.18, 1), { part, color: PAINT, accent: 1, m: M([s * 1.05, 2.4, 0.08]) });
-  for (const [part, shin, s] of [[P.ll, P.sl, -1], [P.lr, P.sr, 1]]) {
-    b.add(rbox(0.5, 0.6, 0.52, 0.16, 1), { part, color: JOINT, m: M([s * 0.31, 1.2, 0.0]) });
-    b.add(rbox(0.56, 1.1, 0.66, 0.16, 1), { part: shin, color: PAINT, accent: 1, m: M([s * 0.31, 0.38, -0.02]) });
-  }
-  for (const s of [-1, 1]) b.add(cyl(0.2, 0.2, 0.4, 8), { part: P.thr, color: hex(0xffb55a), glow: [3, 1.6, 0.5], m: M([NOZZLE(s)[0], NOZZLE(s)[1] - 0.25, NOZZLE(s)[2] + 0.08], [-0.35, 0, 0]) });
-  growHead(b);
   return b;
 }
 
 function buildGeometry() {
   const pos = [], nor = [], col = [], glw = [], av = [], idx = [];
-  for (const b of [mechaModel(0), farModel(1)]) {
+  for (const b of [mechaModel(0), mechaModel(1)]) {
     const base = pos.length / 3;
     for (const [to, from] of [[pos, b.pos], [nor, b.nor], [col, b.col], [glw, b.glw], [av, b.av]]) for (const v of from) to.push(v); // (too many for push(...))
     for (const i of b.idx) idx.push(base + i);
@@ -318,9 +218,6 @@ function buildGeometry() {
   g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
   return g;
 }
-
-// where each avatar sits in the cockpit: [x, y, z, scale] from SEAT (its head and shoulders above the rim)
-export const SEATS = { shiba: [0, 0.02, 0.02, 1.25], cat: [0, -0.1, 0.0, 1.15], daruma: [0, -0.06, 0.02, 1.15], fox: [0, -0.1, 0.04, 1.0], lantern: [0, -0.3, 0.02, 0.5] }; // (the lantern: its lower half down in the cockpit, the upper half and its cap above the rim)
 
 // ---------------------------------------------------------------- materials for the fire and the glows
 // the thrusters' flames: a lathe along +y (0 at the nozzle, 1 at the tip), one instance per flame layer
@@ -373,7 +270,7 @@ function flameGeometry() {
   q.setAttribute('normal', g.attributes.normal);
   return q;
 }
-// soft round glows that face the camera (the lantern's halo, the nozzles, the eyes, the unfolding flash)
+// soft round glows that face the camera (the core's halo, the nozzles, the eyes, the unfolding flash)
 function glowMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true,
@@ -493,31 +390,31 @@ export class MechaSystem {
       const f = rig.flame;
       if (f.len < 0.05) continue;
       const at = rig.nozzleAt[k], dir = rig.nozzleDir[k];
-      // the mantle: warm, tinted with the player's colour; the core: white-gold, shorter
-      this.flame(at, dir, f.len, 0.21 * rig.scale, f.bright * 0.9, mix([1.0, 0.55, 0.22], [col.r, col.g, col.b], 0.45), k * 1.7 + rig.seed);
-      this.flame(at, dir, f.len * 0.55, 0.11 * rig.scale, f.bright * 1.6, [1.0, 0.86, 0.58], k * 2.3 + rig.seed + 5);
+      // the mantle: cool, tinted with the player's colour; the core: white-blue, shorter
+      this.flame(at, dir, f.len, 0.21 * rig.scale, f.bright * 0.9, mix([0.14, 0.69, 1.0], [col.r, col.g, col.b], 0.18), k * 1.7 + rig.seed);
+      this.flame(at, dir, f.len * 0.55, 0.11 * rig.scale, f.bright * 1.6, [0.72, 0.98, 1.0], k * 2.3 + rig.seed + 5);
       // the glow round the nozzle
       const g = (0.5 + 0.5 * night) * f.bright;
-      this.glow(at.x + dir.x * 0.35, at.y + dir.y * 0.35, at.z + dir.z * 0.35, (0.4 + 0.12 * f.len) * rig.scale, 0.42 * g, 0.2 * g, 0.07 * g, 0);
+      this.glow(at.x + dir.x * 0.35, at.y + dir.y * 0.35, at.z + dir.z * 0.35, (0.4 + 0.12 * f.len) * rig.scale, 0.07 * g, 0.28 * g, 0.48 * g, 0);
     }
     // the calf thrusters: small, steady at a hover, a little longer at speed
     if (!far && rig.flame.len > 0.05) for (const k of [0, 1]) {
       const at = rig.bootAt[k], dir = rig.bootDir[k], bl = (0.3 + 0.25 * rig.fast) * rig.scale * Math.min(1, rig.flame.len * 2);
-      this.flame(at, dir, bl, 0.1 * rig.scale, rig.flame.bright * 0.8, mix([1.0, 0.55, 0.22], [col.r, col.g, col.b], 0.45), k * 3.1 + rig.seed + 2);
+      this.flame(at, dir, bl, 0.1 * rig.scale, rig.flame.bright * 0.8, mix([0.14, 0.69, 1.0], [col.r, col.g, col.b], 0.18), k * 3.1 + rig.seed + 2);
     }
-    // the fire's light on its own back and legs, and the lantern's on the chest (soft washes, at night)
+    // the fire's light on its own back and legs, and the core's on the chest (soft washes, at night)
     if (!far && night > 0.05) {
       const g = night * rig.flame.bright * 0.24, S = rig.spillAt;
-      this.glow(S.x, S.y, S.z, 1.9 * rig.scale, g * 1.0, g * 0.52, g * 0.2, 0);
-      const L = rig.lampAt, gl = night * 0.1;
-      this.glow(L.x, L.y + 0.15, L.z, 1.5 * rig.scale, gl, gl * 0.66, gl * 0.32, 0);
+      this.glow(S.x, S.y, S.z, 1.9 * rig.scale, g * 0.16, g * 0.68, g, 0);
+      const L = rig.coreAt, gl = night * 0.1;
+      this.glow(L.x, L.y + 0.15, L.z, 1.5 * rig.scale, gl * 0.14, gl * 0.81, gl, 0);
     }
     if (!far || night > 0.2) {
-      // the lantern's halo and the eyes, mostly at night
-      const L = rig.lampAt, k = 0.08 + 0.42 * night;
-      this.glow(L.x, L.y, L.z, 0.9 * rig.scale, 0.95 * k, 0.62 * k, 0.3 * k, 0);
+      // the core's halo and the eyes, mostly at night
+      const L = rig.coreAt, k = 0.08 + 0.42 * night;
+      this.glow(L.x, L.y, L.z, 0.9 * rig.scale, 0.08 * k, 0.78 * k, k, 0);
       const E = rig.eyeAt, ke = 0.05 + 0.3 * night;
-      this.glow(E.x, E.y, E.z, 0.75 * rig.scale, ke, 0.7 * ke, 0.35 * ke, 0);
+      this.glow(E.x, E.y, E.z, 0.75 * rig.scale, 0.1 * ke, 0.81 * ke, ke, 0);
     }
     // the unfolding flash: a ring in the player's colour round the avatar
     if (rig.flash > 0.01) {
@@ -574,11 +471,11 @@ const backOut = (x) => { const c = 1.6; x = clamp(x, 0, 1) - 1; return 1 + (c + 
 const D2R = Math.PI / 180;
 const TRAIL = 26, TRAIL_LEN = 6.5; // points (0.5 m apart or more), and the streak's length off each wing tip (m)
 const UNFOLD = 0.55, FOLD = 0.45; // seconds
-// wing poses: each part's blade angle (degrees up from level, as built: WING_ANG) and the sweep back (rad)
+// wing poses: each part's fin angle (degrees up from level, as built: WING_ANG) and the sweep back (rad)
 const WINGS = {
-  hover: { th: [8, 40, 74], sweep: 0.12 },
-  fast: { th: [-58, -44, -30], sweep: 0.5 },
-  brake: { th: [-16, 44, 104], sweep: -0.35 },
+  hover: { th: [-39, 24, 62], sweep: 0.12 },
+  fast: { th: [-66, -38, -11], sweep: 0.5 },
+  brake: { th: [-25, 19, 76], sweep: -0.35 },
   folded: { th: [-84, -86, -88], sweep: 0.95 },
 };
 
@@ -590,7 +487,7 @@ export class MechaRig {
     this.seatMatrix = new THREE.Matrix4();
     this.centre = new THREE.Vector3();
     this.seatAt = new THREE.Vector3();
-    this.lampAt = new THREE.Vector3();
+    this.coreAt = new THREE.Vector3();
     this.eyeAt = new THREE.Vector3();
     this.nozzleAt = [new THREE.Vector3(), new THREE.Vector3()];
     this.nozzleDir = [new THREE.Vector3(), new THREE.Vector3()];
@@ -610,7 +507,7 @@ export class MechaRig {
     this.speed = 0;
     this.brake = 0;
     this.fast = 0;
-    this.lamp = [0, 0]; // swing angle, rate
+
     this.lift = 0;
     this.flash = 0;
     this.scale = 1;
@@ -690,7 +587,7 @@ export class MechaRig {
     _q2.setFromAxisAngle(_u, this.roll * k);
     _q.multiply(_q2);
     // keep the feet off the street (the eye can fly down to 1.2 m)
-    _v.set(0, (-SEAT[1] - 0.18) * this.scale, 0).applyQuaternion(_q); // (the soles, roughly)
+    _v.set(0, (-SEAT[1] - 0.71) * this.scale, 0).applyQuaternion(_q); // (the soles, roughly)
     const low = sy + _v.y;
     this.lift += (Math.max(0, 0.15 - low) - this.lift) * damp(10, dt);
     this.seatMatrix.makeRotationFromQuaternion(_q).setPosition(sx, sy + this.lift, sz);
@@ -716,19 +613,19 @@ export class MechaRig {
     // wings
     for (const [s, parts] of [[-1, [P.wl0, P.wl1, P.wl2]], [1, [P.wr0, P.wr1, P.wr2]]]) {
       parts.forEach((idx, j) => {
-        let th = lerp(WINGS.hover.th[j], WINGS.fast.th[j], f) + (Math.sin(t * 1.25 - j * 0.45) * 7 + Math.sin(t * 2.9 + j) * 1.5) * still; // (a slow beat at a hover)
+        let th = lerp(WINGS.hover.th[j], WINGS.fast.th[j], f) + (Math.sin(t * 1.25 - j * 0.45) * 1.7 + Math.sin(t * 2.9 + j) * 1.5) * still; // (a slow beat at a hover)
         th = lerp(th, WINGS.brake.th[j], b);
         th = lerp(WINGS.folded.th[j], th, kWing);
         let sw = lerp(lerp(WINGS.hover.sweep + 0.06 * Math.sin(t * 1.25 + 0.8) * still, WINGS.fast.sweep, f), WINGS.brake.sweep, b);
         sw = lerp(WINGS.folded.sweep, sw, kWing);
         const spread = (th - WING_ANG[j]) * D2R;
-        part(idx, HINGE(s), [0, -s * sw, s * spread]); // (spread in the fan's plane, then swept back about the hinge)
+        part(idx, HINGE(s), [0, -s * sw, s * spread]); // (spread in the hinge plane, then swept back about the hinge)
       });
     }
     // arms: out a little at a hover, back along the body when fast, forward to brace when braking; tucked folded
     for (const [idx, s] of [[P.al, -1], [P.ar, 1]]) {
       const rx = lerp(0.3 + (s > 0 ? 0.12 : -0.04) + 0.07 * Math.sin(t * 1.3 + s), -0.45, f) + b * 0.6; // (a little forward, not the same)
-      const rz = s * lerp(0.46 + 0.06 * Math.sin(t * 1.1 + s), 0.04, f) + s * b * 0.25; // (held out from the body)
+      const rz = s * lerp(0.23 + 0.035 * Math.sin(t * 1.1 + s), 0.04, f) + s * b * 0.25; // (held out from the body)
       part(idx, [s * 0.86, 2.96, 0.08], [lerp(0.9, rx, kArm), 0, lerp(-s * 0.1, rz, kArm)]);
     }
     // legs: dangling at a hover (one a little ahead), straight back when fast, forward under braking; tucked up folded
@@ -736,30 +633,25 @@ export class MechaRig {
       const sw = Math.sin(t * 1.4 + (s > 0 ? 1.4 : 0)) * still;
       const rx = lerp((s > 0 ? 0.55 : -0.02) + 0.08 * sw, -0.12, f) + b * 0.6; // (the right leg up and bent, the left trailing)
       const knee = lerp((s > 0 ? -1.0 : -0.22) - 0.1 * sw, -0.06, f) - b * 0.35;
-      const rz = s * lerp(s > 0 ? 0.06 : 0.14, 0.02, f);
+      const rz = s * lerp(s > 0 ? 0.13 : 0.21, 0.02, f);
       part(idx, [s * 0.3, 1.5, 0.04], [lerp(1.3, rx, kLeg), 0, rz], [0, lerp(0.4, 0, kLeg), 0]);
       // the shin hangs from the knee (in the thigh's frame)
       _e.set(lerp(-1.6, knee, kLeg), 0, 0, 'YXZ');
       _q.setFromEuler(_e);
-      const kp = [s * 0.3, 0.95, 0.04];
+      const kp = [s * 0.36, 0.73, 0.04];
       out[shin].copy(out[idx]).multiply(_m.makeTranslation(kp[0], kp[1], kp[2])).multiply(_n.makeRotationFromQuaternion(_q)).multiply(_m.makeTranslation(-kp[0], -kp[1], -kp[2]));
     }
     // the head looks where it flies (up from the body when level), and pops up as it unfolds
     part(P.head, [0, 3.35, 0.24], [lerp(-0.5, 0.95 * f - 0.25 * b + 0.04 * Math.sin(t * 0.9), kHead), 0.05 * Math.sin(t * 0.6) * still, 0], [0, lerp(-0.35, 0, kHead), 0]);
-    // the lantern hangs (it swings with the body's motion); the thrusters tilt so that when it flies level
-    // the fire streams back and a little down (seen from the chase camera: a streak, not a disc)
-    part(P.lamp, LAMP, [this.lamp[0], 0, 0]);
+    // Tilt the engines with the flight path.
+    part(P.core, CORE, [0, 0, t * 0.35 + 1.2 * f]);
     part(P.thr, NOZZLE(1), [0.56 * f * (1 - b) - 0.2 * b, 0, 0]);
   }
 
   effects(dt, k) {
     const f = this.fast, b = this.brake, M_ = this.mats;
-    // the lantern: a pendulum hanging toward the ground whatever the body's pitch
-    const L = this.lamp, target = clamp(-this.pitch, -1.2, 1.2);
-    L[1] += (-(L[0] - target) * 40 - L[1] * 3.5) * dt;
-    L[0] += L[1] * dt;
-    this.lampAt.set(...LAMP_C).applyMatrix4(M_[P.lamp]);
-    this.eyeAt.set(HEAD_C[0], HEAD_C[1] + 0.17, HEAD_C[2] - 0.48).applyMatrix4(M_[P.head]);
+    this.coreAt.set(...CORE).applyMatrix4(M_[P.body]);
+    this.eyeAt.set(...EYE).applyMatrix4(M_[P.head]);
     // the nozzles: where the fire comes out, and which way
     for (const [i, idx, s] of [[0, P.thr, -1], [1, P.thr, 1]]) {
       const n = NOZZLE(s);
@@ -780,7 +672,7 @@ export class MechaRig {
     this.flame.bright = on * (0.75 + 1.1 * f) * flick;
     // the wing tips' light trails
     for (const [i, idx, s] of [[0, P.wl2, -1], [1, P.wr2, 1]]) {
-      const h = HINGE(s), th = (WING_ANG[2] + 7) * D2R, len = BLADE_LEN * (0.82 + 0.24 + 0.04) * 1.04;
+      const h = HINGE(s), th = WING_ANG[2] * D2R, len = FIN_LENGTH[2];
       this.tipAt[i].set(h[0] + s * Math.cos(th) * len, h[1] + Math.sin(th) * len, h[2] + 0.02).applyMatrix4(M_[idx]);
     }
     this.trail.visible = false; // (until drawn)

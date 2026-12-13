@@ -343,7 +343,7 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   // It trails a little (a spring, so speed shows) and banks gently into turns; first person stays level.
   const chasePos = new THREE.Vector3(), want = new THREE.Vector3();
   let chaseFresh = true, lastYaw = 0, bank = 0, lensAdded = 0, arm = 0;
-  // the mecha's camera: off to the right and above at a hover (three-quarters: the mask, a shoulder, a wing),
+  // the mecha's camera: off to the right and above at a hover (three-quarters: the visor, a shoulder, a wing),
   // straight behind at speed; on taking off it swings round to the face for a moment (reveal), and after a
   // few seconds hovering untouched it drifts half round (idle); any input brings it straight back
   let side = 0, reveal = 0, revealT = 1, idle = 0, idleT = 0, lastPitch = 0, wasDeployed = 1, angS = 0;
@@ -378,10 +378,10 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       if (player.mode !== 'fly' || axes.f || axes.r || axes.u) setInspecting(false);
       else {
         lens(0);
-        // Fit both the fan span and the feet even on a portrait screen.
+        // Fit both the wing span and the feet even on a portrait screen.
         const radius = 1.45 + 3.52 / (Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect));
         target.copy(player.pos);
-        target.y += (sword.mecha?.lift || 0) - 0.96;
+        target.y += (sword.mecha?.lift || 0) - 1.35;
         camera.position.setFromSphericalCoords(radius, Math.PI / 2 - elevation, azimuth).add(target);
         camera.position.y = Math.max(0.5, camera.position.y);
         camera.lookAt(target);
@@ -406,7 +406,7 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     up.set(0, 1, 0).applyQuaternion(camera.quaternion);
     let aim = 0; // (how far the camera turns to look at the mecha rather than where the player looks)
     if (ride === 'mecha') {
-      // a 4.5 m machine: the camera stands further back and higher, so it never fills the picture; it trails
+      // a 5 m machine: the camera stands further back and higher, so it never fills the picture; it trails
       // less at speed (the spring stiffens), so the mecha stays readable; the lens a few degrees wider
       const fast = Math.min(1, Math.max(0, (player.speed - 20) / 120));
       arm += (fast - arm) * (1 - Math.exp(-dt * 2));

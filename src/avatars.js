@@ -90,7 +90,7 @@ export function cityMaterial(tex) {
         float avRim = pow(1.0 - clamp(dot(n, avV), 0.0, 1.0), 2.5);
         vec3 col = base * (lambert(n, vWorld) + vec3(0.55, 0.6, 0.75) * uNight * 0.22 + avRim * mix(vec3(0.15, 0.14, 0.13), vec3(0.32, 0.36, 0.5), uNight)) + vGlow * (0.12 + 0.88 * uNight);
         #ifdef MECHA_ARMOUR
-          // A broad camera-side fill keeps the porcelain mask legible against the sun.
+          // A broad camera-side fill keeps the helmet legible against the sun.
           float facing = max(dot(avV, n), 0.0);
           float shade = 1.0 - smoothstep(0.0, 0.65, dot(n, uSunDir));
           col += base * (0.12 + 0.22 * shade) * facing * (1.0 - 0.55 * uNight);

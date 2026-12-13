@@ -3,7 +3,7 @@
 //    old paper lantern), with the player's colour as its accent, walking, running and emoting
 //  - flying: a slender glowing sword flying point first (御剑), banking into turns, trailing a ribbon of
 //    light in the player's colour, the avatar riding on it; or, for those who picked it, a small mecha
-//    (mecha.js) with the avatar in its open chest
+//    (mecha.js) with a sealed cockpit
 //  - driving: one of the city's own cars, painted in the player's colour, lights on at night (main.js
 //    draws these with the traffic: see `cars`)
 // Over each one floats the player's nickname (plain text), fading with distance.
@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { COLOURS, EMOTES, FLAG_TELEPORT, FLAG_REST, FLAG_BRAKE, FLAG_LIGHTS } from './net-protocol.js';
 import { AvatarRig, avatarSystem, avatarKey, carBump } from './avatars.js';
-import { MechaRig, mechaSystem, rideOf, avatarOf, SEATS } from './mecha.js';
+import { MechaRig, mechaSystem, rideOf, avatarOf } from './mecha.js';
 
 const DELAY = 130;
 const EXTRAPOLATE = 300;
@@ -164,10 +164,7 @@ class Avatar {
     mi.flying = flying; mi.x = p.x; mi.y = p.y; mi.z = p.z; mi.vx = p.vx; mi.vy = p.vy; mi.vz = p.vz; mi.yaw = p.yaw;
     if (flying) {
       m.update(dt, mi);
-      s.ride = m.seatMatrix;
-      s.seat = SEATS[this.rig.key] || SEATS.shiba;
-      this.rig.update(dt, s);
-      this.sys.draw(this.rig);
+      this.rig.visible = false; // The pilot is inside the sealed cockpit.
       this.mechaSys.draw(m);
       return;
     }
