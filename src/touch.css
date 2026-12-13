@@ -8,7 +8,7 @@ html.touch-device #overlay, html.touch-device #search, html.touch-device #bigmap
 html.touch-device .ss-lang { top: calc(10px + env(safe-area-inset-top)); }
 
 /* ---- the HUD on a touch device (flying, the start card, Auto tour): only what helps (the title, the district,
-   Tokyo's time, the destination, the fireworks' 去看), with the desktop's look: no panels, type on the picture */
+   Tokyo's time, the destination, the fireworks' 去看), with the desktop HUD colours */
 html.touch-device #help, html.touch-device #keys, html.touch-device #prompt, html.touch-device #drive, html.touch-device .look-hint, html.touch-device #counts, html.touch-device #minimap,
 html.touch-device #speedo, html.touch-device #alt, html.touch-device #compass .cp-band, html.touch-device #compass .cp-read, html.touch-device #row-near { display: none !important; }
 html.touch-device #brand { top: calc(12px + env(safe-area-inset-top)); left: calc(14px + env(safe-area-inset-left)); max-width: calc(100vw - 96px - env(safe-area-inset-left) - env(safe-area-inset-right)); }
@@ -45,12 +45,12 @@ html.touch-device .look-toast { bottom: calc(190px + env(safe-area-inset-bottom)
 .touch-btn {
   pointer-events: auto; position: relative; display: grid; place-items: center; align-content: center; gap: 1px;
   width: 56px; height: 56px; padding: 0; border-radius: 14px; color: #eef3fa; font: inherit; cursor: pointer;
-  background: rgba(12, 18, 28, 0.55); border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #0b1732c9; border: 1px solid #deefff42;
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); touch-action: manipulation; -webkit-touch-callout: none;
 }
 .touch-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .touch-btn span { font-size: 10px; line-height: 1.1; opacity: 0.9; white-space: nowrap; max-width: 54px; overflow: hidden; text-overflow: ellipsis; }
-.touch-btn:active, .touch-btn.on { background: rgba(255, 215, 106, 0.32); border-color: #ffd76a; }
+.touch-btn:active, .touch-btn.on { background: #17545a; border-color: #98f5ea; }
 /* menu, search, map, Auto tour: a column top right (a row in a short landscape window) */
 .touch-top { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); display: flex; flex-direction: column; gap: 8px; }
 .touch-top .t-tour { color: #ffd76a; }

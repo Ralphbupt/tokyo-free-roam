@@ -22,10 +22,10 @@ const DAY = {
 const NIGHT = {
   sunDir: V(0.42, 0.55, -0.72).normalize(),
   sun: V(0.07, 0.09, 0.15),
-  sky: V(0.05, 0.06, 0.1),
+  sky: V(0.075, 0.099, 0.16),
   gnd: V(0.11, 0.085, 0.06),
-  fog: V(0.082, 0.07, 0.088),
-  zenith: V(0.012, 0.018, 0.05),
+  fog: V(0.135, 0.145, 0.225),
+  zenith: V(0.018, 0.032, 0.082),
 };
 
 export const env = {
@@ -158,9 +158,9 @@ export const DUSK_SUN = { bearing: 242, elevation: 6 };
 const DUSK = {
   sunDir: sunAt(DUSK_SUN.bearing, DUSK_SUN.elevation),
   sun: V(0.78, 0.46, 0.28),
-  sky: V(0.3, 0.27, 0.38),
+  sky: V(0.33, 0.29, 0.43),
   gnd: V(0.2, 0.15, 0.14),
-  fog: V(0.56, 0.44, 0.54),
+  fog: V(0.65, 0.45, 0.54),
   zenith: V(0.09, 0.14, 0.36),
 };
 const ease = (x) => x * x * (3 - 2 * x);
@@ -278,15 +278,22 @@ vec3 hazeAt(vec3 d) {
   float clear = 1.0 - uWeather.z;
   return mix(uFogCol, dayHorizon(h, s, clear) + aureole(h, s, clear) * 1.2, k);
 }
+// Thin urban haze between city blocks. Fade it out in dense weather and
+// retain the original extinction at the far horizon.
+float cityHaze(float f) {
+  float clearAir = 1.0 - smoothstep(0.00022, 0.00055, uFogDensity);
+  float air = f * (1.0 - smoothstep(0.35, 1.45, f));
+  return 1.0 - exp(-f * f - air * clearAir * mix(0.39, 0.65, uNight));
+}
 vec3 applyFog(vec3 col, vec3 wp) {
   vec3 to = wp - cameraPosition;
   float dist = length(to), f = dist * uFogDensity;
-  return mix(col, hazeAt(to / max(dist, 1e-3)), 1.0 - exp(-f * f));
+  return mix(col, hazeAt(to / max(dist, 1e-3)), cityHaze(f));
 }
 // (for shaders that know the distance only: the haze of the direction the camera looks)
 vec3 applyFog(vec3 col, float dist) {
   float f = dist * uFogDensity;
-  return mix(col, hazeAt(-vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])), 1.0 - exp(-f * f));
+  return mix(col, hazeAt(-vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])), cityHaze(f));
 }
 // 1 where the sun reaches this point, 0 where a building or tree is in the way (see shadows.js)
 float sunShadow(vec3 wp, vec3 n) {
@@ -927,7 +934,9 @@ export function buildingMaterial() {
         vec2 g = vec2(az * 9.0, elev * 60.0);
         float pane = step(0.35, fract(g.x)) * step(0.4, fract(g.y));
         wall *= 1.0 - 0.28 * pane * (1.0 - uNight);
-        wall += vec3(1.0, 0.8, 0.5) * pane * step(0.72, hash21(floor(g) + blockId)) * uNight * 0.55;
+        // Reflected offices share a floor's colour temperature.
+        float cool = smoothstep(0.45, 0.85, hash21(vec2(blockId, floor(g.y))));
+        wall += mix(vec3(1.0, 0.74, 0.46), vec3(0.52, 0.81, 1.0), cool) * pane * step(0.72, hash21(floor(g) + blockId)) * uNight * 0.55;
         wall *= smoothstep(-1.2, 0.05, elev) * 0.5 + 0.5; // darker towards the street
         return mix(sky, wall, there);
       }
@@ -1325,7 +1334,7 @@ export function buildingMaterial() {
           vec3 gn = normalize(n + (T * (r1 - 0.5) + vec3(0.0, r3 - 0.5, 0.0)) * (0.02 + 0.03 * glass) * near);
           vec3 refl = mirrored(reflect(-view, gn), seed);
           float fres = pow(1.0 - max(dot(gn, view), 0.0), 5.0);
-          float mirror = clamp(mix(0.13, 0.4, glass) + 0.9 * fres, 0.0, 1.0);
+          float mirror = clamp(mix(0.15, 0.49, glass) + 0.9 * fres, 0.0, 1.0);
           // rooms: some lit at night, the odd whole floor burning late
           float frac = 0.16 + 0.4 * fract(seed * 13.7);
           float lit = max(step(1.0 - frac, r1), step(0.9, r2));

@@ -163,8 +163,7 @@ kbd {
 .card h1 { margin: 0 0 6px; font-size: 22px; font-weight: 600; letter-spacing: 0.04em; }
 .card p { margin: 0; font-size: 14px; opacity: 0.85; font-variant-numeric: tabular-nums; }
 
-/* The in-game HUD: no panels. Thin type straight on the picture, held readable by a soft shadow and a faint
-   darkening along the top and bottom edges. Temporary things (the guide, notices, buttons) keep a light pill.
+/* The in-game HUD: Local contrast behind the instruments keeps the centre unobstructed. Temporary things (the guide, notices, buttons) keep a light pill.
    Corners: top left the place and Tokyo's time; top centre the compass and where you are heading; top right
    the fireworks line and who is online (only when there is something to say); bottom left the mode and speed
    (and the car's gear and revs); bottom right the minimap and height; bottom centre the keys, and under them,
@@ -173,6 +172,8 @@ kbd {
   --hud-ink: rgba(255, 255, 255, 0.92);
   --hud-dim: #c3cad4; /* (opaque: a see-through grey would vanish over a white wall) */
   --hud-gold: #ffd76a;
+  --hud-accent: #98f5ea;
+  --hud-glass: linear-gradient(115deg, #09142be0, #101a32a8);
   --hud-shadow: 0 0 1px rgba(0, 0, 0, 0.9), 0 1px 2px rgba(0, 0, 0, 0.8), 0 0 4px rgba(0, 0, 0, 0.5), 0 0 12px rgba(0, 0, 0, 0.4);
   --hud-x: 22px; /* the corners' inset */
   --hud-bottom: 34px; /* the corners' lowest line: the credits own the strip below */
@@ -188,7 +189,7 @@ html:lang(en) .hud-label { text-transform: uppercase; letter-spacing: 0.12em; }
 
 /* ---- top left: the title, the district, Tokyo's time and weather */
 #brand { position: absolute; top: 18px; left: var(--hud-x); display: flex; flex-direction: column; max-width: calc(50vw - 200px); }
-#brand-mark { font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-dim); }
+#brand-mark { font-size: 11px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase; color: var(--hud-accent); }
 #brand-sub { font-size: 17px; font-weight: 600; line-height: 1.35; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #brand-sub:empty { display: none; }
 #brand #sky-line { font-size: 12.5px; color: var(--hud-ink); opacity: 0.9; margin-top: 1px; white-space: nowrap; }
@@ -213,7 +214,7 @@ body:has(#overlay:not(.hidden)) #compass { opacity: 0; }
 #compass .cp-deg { font-size: 9.5px; color: var(--hud-dim); line-height: 15px; }
 /* the reading: a small notch at the middle of the strip, the bearing under it */
 #compass .cp-read { display: block; position: relative; margin-top: 3px; font-size: 13px; font-weight: 600; line-height: 16px; letter-spacing: 0.04em; }
-#compass .cp-read::before { content: ''; position: absolute; left: 50%; top: -5px; width: 0; height: 0; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom: 4px solid var(--hud-ink); filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)); }
+#compass .cp-read::before { content: ''; position: absolute; left: 50%; top: -5px; width: 0; height: 0; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom: 5px solid var(--hud-accent); filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.6)); }
 #compass .cp-sub { margin-top: 2px; font-size: 12.5px; line-height: 18px; white-space: nowrap; }
 #compass .cp-sub > div { overflow: hidden; text-overflow: ellipsis; }
 #row-dest[hidden], #row-dest:not([hidden]) ~ #row-near { display: none; }
@@ -237,7 +238,7 @@ body:has(#overlay:not(.hidden)) #compass { opacity: 0; }
 #row-fest .fest-go[hidden] { display: none; }
 
 /* ---- bottom left: the mode, the speed; driving, the gear and revs, the car and the view */
-#speedo { position: absolute; left: var(--hud-x); bottom: var(--hud-bottom); min-width: 150px; }
+#speedo { position: absolute; left: var(--hud-x); bottom: var(--hud-bottom); min-width: 112px; }
 #s-mode { display: block; color: var(--hud-gold); }
 #speedo .sp-speed { display: flex; align-items: baseline; gap: 6px; margin-top: 1px; }
 #s-speed { font-size: 38px; line-height: 1; font-weight: 600; letter-spacing: -0.01em; }
@@ -295,4 +296,28 @@ body:has(#overlay:not(.hidden)) #compass { opacity: 0; }
   #hud { --hud-bottom: 46px; --hud-x: 14px; }
   #keys { bottom: 42px; }
   #compass { width: 240px; }
+}
+
+/* Keep the compass strip's measured width independent of its background. */
+#brand, #speedo, #alt, #keys, #compass::before {
+  background: var(--hud-glass);
+  border: 1px solid #d9ecff36;
+  box-shadow: 0 4px 16px #02091926;
+  border-radius: 12px;
+}
+#brand { padding: 9px 14px; border-left: 3px solid var(--hud-accent); }
+#brand #sky-line { overflow: hidden; text-overflow: ellipsis; }
+#compass::before { content: ''; position: absolute; inset: -5px 0; z-index: -1; }
+#compass .cp-read, #s-alt::before { color: var(--hud-accent); }
+#compass .cp-sub { padding: 0 12px; }
+#speedo, #alt { padding: 9px 13px; }
+#s-alt[data-trend=up]::before { content: '↑ '; }
+#s-alt[data-trend=down]::before { content: '↓ '; }
+#minimap { box-shadow: 0 0 0 2px #bcfff4ae, 0 0 0 6px #07132c99, 0 6px 24px #02091a55; }
+#keys { padding: 6px 12px; }
+#help kbd { color: var(--hud-accent); background: #98f5ea12; border-color: #98f5ea66; }
+#keys:has(#help.open) { background: #08142be6; }
+@media (max-width: 900px) {
+  #brand, #speedo, #alt { padding: 6px 9px; }
+  #keys { padding: 4px 6px; }
 }

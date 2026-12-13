@@ -105,7 +105,12 @@ function profileRow() {
   input.maxLength = NAME_MAX * 2;
   input.value = p.name;
   tx(input, () => t('start.nick'), 'placeholder');
+  tx(input, () => t('start.nick'), 'aria-label');
   input.spellcheck = false;
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) input.blur();
+  });
+  input.addEventListener('blur', () => { input.value = tidyName(input.value) || profile().name; });
   input.addEventListener('input', () => {
     const name = tidyName(input.value);
     if (name && !online.signedIn) saveProfile({ ...profile(), name }); // (a signed-in name is the account's: on change, below)
@@ -129,10 +134,11 @@ function profileRow() {
     b.type = 'button';
     b.style.background = c;
     tx(b, () => t('start.colour'), 'title');
-    b.classList.toggle('on', i === p.colour);
+    tx(b, () => t('start.colour') + ' ' + (i + 1), 'aria-label');
+    b.setAttribute('aria-pressed', String(i === p.colour));
     b.addEventListener('click', () => {
       saveProfile({ ...profile(), colour: i });
-      for (const o of dots.children) o.classList.toggle('on', o === b);
+      for (const o of dots.querySelectorAll('button')) o.setAttribute('aria-pressed', String(o === b));
       announce();
     });
     dots.append(b);
@@ -156,7 +162,10 @@ function profileRow() {
   rideBox.className = 'ss-ride';
   rideBox.style.cssText = 'display:inline-flex;align-items:center';
   rideBox.append(rideLabel, rides);
-  row.append(label, input, dots, avatars, rideBox, links);
+  const identity = document.createElement('label');
+  identity.className = 'ss-name';
+  identity.append(label, input);
+  row.append(identity, dots, avatars, rideBox, links);
   drawLinks();
   // typing a name must not start the game (a click on the overlay does)
   for (const ev of ['click', 'mousedown', 'keydown']) row.addEventListener(ev, (e) => e.stopPropagation());
@@ -176,7 +185,9 @@ export function chooseArea() {
   const asked = new URLSearchParams(location.search).get('area');
   const known = DISTRICTS.find((d) => d.key === asked);
   const c = card();
+  const setBackdrop = (key) => document.getElementById('overlay').style.setProperty('--district', `url("/districts/${key}.webp")`);
   if (known) {
+    setBackdrop(known.key);
     loading.total = bytesFor(known.key, false);
     c.append(attribution());
     readyRow = profileRow();
@@ -195,6 +206,7 @@ export function chooseArea() {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'ss-area';
+      b.style.setProperty('--district', `url("/districts/${d.key}.webp")`);
       const name = document.createElement('b'), sub = document.createElement('span'), size = document.createElement('small');
       tx(name, () => t(`d.${d.key}`));
       tx(sub, () => t(`d.${d.key}.sub`));
@@ -205,6 +217,7 @@ export function chooseArea() {
         const url = new URL(location.href);
         url.searchParams.set('area', d.key);
         history.replaceState(null, '', url);
+        setBackdrop(d.key);
         grid.remove();
         row.remove();
         if (warn) warn.remove();

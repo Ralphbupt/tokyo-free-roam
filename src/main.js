@@ -630,6 +630,7 @@ function nearestPlace(x, z) {
   }
   return best;
 }
+let lastHeight;
 function updateHud(fps) {
   const { lat, lon } = latLonOf(wframe, player.pos.x, player.pos.z);
   hud.mode.textContent = t(player.mode === 'drive' ? 'mode.drive' : player.mode === 'fly' ? 'mode.fly' : player.onGround ? 'mode.walk' : 'mode.fall');
@@ -637,7 +638,14 @@ function updateHud(fps) {
   prompt.textContent = tip;
   prompt.classList.toggle('show', !!tip);
   hud.pos.textContent = `${lat.toFixed(4)}°N ${lon.toFixed(4)}°E`;
-  hud.alt.replaceChildren(`${player.mode === 'drive' ? 0 : Math.max(0, player.pos.y - (player.mode === 'walk' ? 1.7 : 0)).toFixed(0)}`, Object.assign(document.createElement('small'), { textContent: 'm' }));
+  const height = Math.max(0, player.pos.y);
+  const climbing = player.mode === 'fly' && lastHeight != null ? height - lastHeight : 0;
+  const altitude = player.mode === 'walk' ? Math.max(0, player.pos.y - 1.7).toFixed(0) : player.mode === 'drive' ? '0' : height.toFixed(0);
+  if (hud.alt.firstChild?.textContent !== altitude) {
+    hud.alt.replaceChildren(altitude, Object.assign(document.createElement('small'), { textContent: 'm' }));
+  }
+  hud.alt.dataset.trend = climbing > 0.01 ? 'up' : climbing < -0.01 ? 'down' : '';
+  lastHeight = player.mode === 'fly' ? height : null;
   if (player.mode !== 'drive') showSpeed(player.speed);
   const place = nearestPlace(player.pos.x, player.pos.z);
   hud.place.textContent = place ? placeName(place) : '—';
