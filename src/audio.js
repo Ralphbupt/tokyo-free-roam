@@ -126,6 +126,14 @@ function makeGraph(context) {
   const airFilter = filterTo(context, airGain, 'bandpass', 980, 0.58);
   noise.connect(airFilter);
 
+  // the mecha's thrusters (flying in it): a low, soft roar of filtered noise over a faint hum, both rising
+  // with the speed; kept under the city and the wind
+  const thrustGain = gainTo(context, master);
+  const thrustFilter = filterTo(context, thrustGain, 'lowpass', 260, 0.8);
+  noiseChannels.connect(thrustFilter, 1);
+  const thrustHumGain = gainTo(context, thrustFilter);
+  const thrustHum = oscillatorTo(context, thrustHumGain, 'triangle', 58);
+
   // Reusable voices let update trigger footsteps and distant traffic without creating nodes.
   const stepGain = gainTo(context, master);
   const stepNoise = filterTo(context, stepGain, 'lowpass', 760);
@@ -143,7 +151,9 @@ function makeGraph(context) {
   engineNoise.gain.setTargetAtTime(0.13, now, 0.02);
   tyreToneGain.gain.setTargetAtTime(0.22, now, 0.02);
   distantOvertoneGain.gain.setTargetAtTime(0.29, now, 0.02);
+  thrustHumGain.gain.setTargetAtTime(0.32, now, 0.02);
   noise.start(now);
+  thrustHum.start(now);
   engineBody.start(now);
   engineRasp.start(now);
   tyreTone.start(now);
@@ -155,7 +165,7 @@ function makeGraph(context) {
     master, noiseBuffer,
     engineGain, engineFilter, engineBody, engineRasp,
     roadGain, roadFilter, tyreGain, tyreFilter, tyreTone,
-    windGain, windLowpass, windHighpass, cityGain, airGain,
+    windGain, windLowpass, windHighpass, cityGain, airGain, thrustGain, thrustFilter, thrustHum,
     stepGain, stepNoise, stepBody, distantGain, distantFilter, distantBody, distantOvertone,
   };
 }
@@ -299,6 +309,12 @@ export class GameAudio {
     graph.windLowpass.frequency.setTargetAtTime(520 + 2850 * airspeed, now, 0.12);
     graph.cityGain.gain.setTargetAtTime(0.22 * street * (1 - 0.28 * night), now, 0.25);
     graph.airGain.gain.setTargetAtTime(0.047 * (1 - street) * (1 - 0.15 * night), now, 0.25);
+    // the mecha's thrusters: a murmur at a hover, a deeper roar at speed
+    const thrust = flying ? clamp(state.mecha, 0, 1) : 0;
+    const pace = clamp(speed / 250, 0, 1) ** 0.7;
+    graph.thrustGain.gain.setTargetAtTime(thrust * (0.025 + 0.08 * pace ** 1.3), now, 0.18); // (about 9 dB under the city at a hover, 5-8 under the wind at speed)
+    graph.thrustFilter.frequency.setTargetAtTime(200 + 700 * pace, now, 0.2);
+    graph.thrustHum.frequency.setTargetAtTime(52 + 46 * pace, now, 0.25);
   }
 
   #drive(now, state, speed) {
@@ -428,6 +444,14 @@ export class GameAudio {
     filter.frequency.exponentialRampToValueAtTime(to, start + duration * 0.8);
     const offset = Math.random() * (source.buffer.duration - duration - 0.03);
     this.#voice(source, start, peak, attack, duration, filter, offset);
+  }
+
+  // the mecha unfolding round the player: a rising whoosh, then a soft clunk as it locks
+  mechaUnfold() {
+    if (!this.#canPlay()) return;
+    const start = this.#context.currentTime + 0.01;
+    this.#noiseHit(start, 'bandpass', 260, 1900, 0.07, 0.14, 0.48);
+    this.#tone(start + 0.4, 'triangle', 150, 70, 0.12, 0.06, 0.006, 0.2, 500);
   }
 
   impact(strength) {

@@ -31,7 +31,9 @@ export const wireAv = (index, ride) => index + (ride === 'mecha' ? 8 : 0);
 // ---------------------------------------------------------------- the model
 const FRAME = hex(0x41454e), JOINT = hex(0x24272d), GOLD = hex(0xd9aa4c), DARKGOLD = hex(0x8c6a2a), MASK = hex(0xf8f2e6);
 const RED = hex(0xc8322a), INK = hex(0x1f1b1a), PAINT = hex(0xd23a2a), CORD = hex(0x7a2420);
-const rbox = (w, h, d, r = 0.06, seg = 2) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3));
+// (the rounding's steps by size: thin trims are plain boxes, plates one step, the big pieces two)
+const rbox = (w, h, d, r = 0.06, seg = Math.min(w, h, d) < 0.045 ? 0 : Math.min(w, h, d) < 0.14 ? 1 : 2) =>
+  seg ? new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 1e-3, h / 2 - 1e-3, d / 2 - 1e-3)) : new THREE.BoxGeometry(w, h, d);
 export const SEAT = [0, 2.3, -0.2]; // where the avatar's feet go, in the model (and the point it turns about)
 const P = { body: 0, head: 1, wl0: 2, wl1: 3, wl2: 4, wr0: 5, wr1: 6, wr2: 7, al: 8, ar: 9, ll: 10, lr: 11, sl: 12, sr: 13, lamp: 14, thr: 15 }; // (sl, sr: the shins, below the knees; thr: both thruster bells, on one gimbal)
 export const PARTS = 16;
@@ -39,6 +41,8 @@ const HINGE = (s) => [s * 0.5, 3.12, 0.86];
 const NOZZLE = (s) => [s * 0.34, 2.42, 0.98]; // where the bell is fixed; it points down and a little back
 const NOZZLE_AXIS = new THREE.Vector3(0, -0.94, 0.34).normalize();
 const NOZZLE_LEN = 0.5;
+const BOOT = (s) => [s * 0.31, 0.12, 0.42]; // the calf thrusters (on the shins), pointing down and back
+const BOOT_AXIS = new THREE.Vector3(0, -0.85, 0.53).normalize();
 const LAMP = [0.5, 2.5, -0.62]; // the lantern's hook
 const LAMP_C = [0.5, 2.2, -0.66];
 const HEAD_C = [0, 3.86, 0.16];
@@ -64,7 +68,7 @@ function plate(b, part, at, rot, w, h, t, { accent = 1, lace = true } = {}) {
   const m = M(at, rot);
   b.add(rbox(w, h, t, 0.03), { part, color: PAINT, accent, accentGlow: 0.04, m });
   b.add(rbox(w + 0.01, 0.035, t + 0.012, 0.012), { part, color: GOLD, m: m.clone().multiply(M([0, -h / 2 + 0.02, 0])) });
-  if (lace) for (const k of [-1, 0, 1]) b.add(sphere(0.022, 6, 4), { part, color: CORD, m: m.clone().multiply(M([k * w * 0.3, 0.02, -t / 2 - 0.004], [0, 0, 0], [1, 1.6, 0.6])) });
+  if (lace) for (const k of [-1, 1]) b.add(sphere(0.022, 5, 3), { part, color: CORD, m: m.clone().multiply(M([k * w * 0.3, 0.02, -t / 2 - 0.004], [0, 0, 0], [1, 1.6, 0.6])) });
 }
 
 function mechaModel(type) {
@@ -166,16 +170,27 @@ function mechaModel(type) {
     b.add(rbox(0.62, 0.14, 0.76, 0.06), { part, color: FRAME, m: M([s * 1.06, 3.22, 0.08], [0, 0, -s * 0.3]) }); // the shoulder's cap
     for (let j = 0; j < 4; j++) plate(b, part, [s * (1.25 + j * 0.06), 3.07 - j * 0.2, 0.08], [0, s * Math.PI / 2, -s * 0.36], 0.74, 0.25, 0.065);
   }
-  // ---- legs: thigh, knee, a chunky shin guard, a big round-toed foot
+  // ---- legs: a stout thigh with an armoured apron (佩楯), a big knee, and the shin as an armoured boot with a
+  // small thruster at the calf (its fire: BOOT below) and a heavy round-toed sole, down to a little below the ground line
   for (let [part, shin, s] of [[P.ll, P.sl, -1], [P.lr, P.sr, 1]]) {
-    b.add(cyl(0.19, 0.17, 0.55, 12), { part, color: JOINT, m: M([s * 0.3, 1.25, 0.04]) });
-    b.add(sphere(0.21, 12, 8), { part, color: JOINT, m: M([s * 0.3, 0.95, 0.04]) });
+    b.add(cyl(0.26, 0.23, 0.62, 14), { part, color: JOINT, m: M([s * 0.3, 1.22, 0.04]) });
+    b.add(rbox(0.46, 0.4, 0.09, 0.04), { part, color: PAINT, accent: 1, accentGlow: 0.08, m: M([s * 0.33, 1.2, -0.22], [-0.1, 0, s * 0.05]) });
+    b.add(rbox(0.47, 0.035, 0.1), { part, color: GOLD, m: M([s * 0.33, 1.0, -0.24], [-0.1, 0, s * 0.05]) });
+    b.add(sphere(0.25, 14, 10), { part, color: JOINT, m: M([s * 0.3, 0.95, 0.04]) });
     part = shin;
-    b.add(rbox(0.22, 0.24, 0.1, 0.05), { part, color: GOLD, m: M([s * 0.3, 0.98, -0.17], [-0.2, 0, 0]) });
-    b.add(rbox(0.46, 0.66, 0.52, 0.16), { part, color: PAINT, accent: 1, accentGlow: 0.08, m: M([s * 0.31, 0.56, 0.04]) });
-    b.add(rbox(0.46, 0.05, 0.52, 0.02), { part, color: GOLD, m: M([s * 0.31, 0.87, 0.04]) });
-    b.add(rbox(0.48, 0.24, 0.76, 0.11), { part, color: FRAME, m: M([s * 0.31, 0.12, -0.08]) });
-    b.add(rbox(0.5, 0.12, 0.18, 0.05), { part, color: GOLD, m: M([s * 0.31, 0.1, -0.43]) });
+    b.add(rbox(0.26, 0.26, 0.1, 0.05), { part, color: FRAME, m: M([s * 0.3, 0.97, -0.22], [-0.2, 0, 0]) }); // the knee guard
+    b.add(rbox(0.12, 0.12, 0.04, 0.02), { part, color: GOLD, m: M([s * 0.3, 0.99, -0.28], [-0.2, 0, Math.PI / 4]) });
+    b.add(rbox(0.56, 0.74, 0.6, 0.18), { part, color: PAINT, accent: 1, accentGlow: 0.08, m: M([s * 0.31, 0.47, 0.04]) });
+    b.add(rbox(0.58, 0.04, 0.62), { part, color: GOLD, m: M([s * 0.31, 0.83, 0.04]) });
+    b.add(rbox(0.64, 0.34, 0.74, 0.15), { part, color: FRAME, m: M([s * 0.31, 0.0, 0.0]) }); // the boot's cuff
+    b.add(rbox(0.66, 0.04, 0.76), { part, color: GOLD, m: M([s * 0.31, 0.17, 0.0]) });
+    b.add(rbox(0.58, 0.22, 0.44, 0.1), { part, color: FRAME, m: M([s * 0.31, -0.08, -0.4]) }); // the toe
+    b.add(rbox(0.6, 0.1, 0.12, 0.04), { part, color: GOLD, m: M([s * 0.31, -0.08, -0.6]) });
+    // the calf thruster: a small bell at the back of the boot, pointing down and back
+    const n = BOOT(s), tilt = M(n, [0.56, 0, 0]);
+    b.add(rbox(0.3, 0.3, 0.2, 0.07), { part, color: JOINT, m: M([n[0], n[1] + 0.18, n[2] - 0.12]) });
+    b.add(lathe([[0.09, 0], [0.11, -0.08], [0.14, -0.2], [0.12, -0.21], [0.09, -0.1], [0.07, -0.01]], 12), { part, color: (x, y, z) => mix(JOINT, DARKGOLD, 0.5), m: tilt });
+    b.add(new THREE.CircleGeometry(0.1, 12), { part, color: hex(0xffb55a), glow: [2.4, 1.3, 0.4], m: tilt.clone().multiply(M([0, -0.14, 0], [Math.PI / 2, 0, 0])) });
   }
   // ---- wings: three parts a side, two blades each, folding-fan blades from the hinge
   const blade = (len, w0, w1) => bladeGeometry(len, w0, w1);
@@ -213,8 +228,17 @@ function mechaModel(type) {
   b.add(lathe(lp, 16), { part: P.lamp, color: (x, y) => [1, 0.93 * paper(x, y), 0.78 * paper(x, y)], accent: 0.3, glow: (x, y) => [1.7 * paper(x, y), 1.05 * paper(x, y), 0.45 * paper(x, y)], accentGlow: 0.5, m: M(LAMP_C) });
   for (const d of [1, -1]) b.add(cyl(0.065, 0.075, 0.04, 14), { part: P.lamp, color: hex(0x2a1d1a), m: M([LAMP_C[0], LAMP_C[1] + d * 0.16, LAMP_C[2]], [d > 0 ? 0 : Math.PI, 0, 0]) });
   b.add(cyl(0.006, 0.006, 0.16, 4), { part: P.lamp, color: INK, m: M([LAMP_C[0], LAMP_C[1] + 0.24, LAMP_C[2]]) });
+  litTrims(b);
   growHead(b);
   return b;
+}
+// the gold trims: a faint glow of their own at night (the outline reads against the dark; never the whole machine)
+function litTrims(b) {
+  for (let i = 0; i < b.col.length / 3; i++) {
+    if (b.glw[3 * i] + b.glw[3 * i + 1] + b.glw[3 * i + 2] > 0) continue;
+    const r = b.col[3 * i], g = b.col[3 * i + 1], bl = b.col[3 * i + 2];
+    if (Math.abs(r - GOLD[0]) + Math.abs(g - GOLD[1]) + Math.abs(bl - GOLD[2]) < 0.02) { b.glw[3 * i] = 0.3; b.glw[3 * i + 1] = 0.2; b.glw[3 * i + 2] = 0.07; }
+  }
 }
 // the head a size larger than built (a mascot's proportions), about the neck
 function growHead(b, k = 1.16) {
@@ -242,8 +266,8 @@ function farModel(type) {
   }
   for (const [part, s] of [[P.al, -1], [P.ar, 1]]) b.add(rbox(0.5, 1.4, 0.6, 0.18, 1), { part, color: PAINT, accent: 1, m: M([s * 1.05, 2.4, 0.08]) });
   for (const [part, shin, s] of [[P.ll, P.sl, -1], [P.lr, P.sr, 1]]) {
-    b.add(rbox(0.4, 0.6, 0.45, 0.16, 1), { part, color: JOINT, m: M([s * 0.31, 1.2, 0.0]) });
-    b.add(rbox(0.46, 0.9, 0.6, 0.16, 1), { part: shin, color: PAINT, accent: 1, m: M([s * 0.31, 0.45, -0.02]) });
+    b.add(rbox(0.5, 0.6, 0.52, 0.16, 1), { part, color: JOINT, m: M([s * 0.31, 1.2, 0.0]) });
+    b.add(rbox(0.56, 1.1, 0.66, 0.16, 1), { part: shin, color: PAINT, accent: 1, m: M([s * 0.31, 0.38, -0.02]) });
   }
   for (const s of [-1, 1]) b.add(cyl(0.2, 0.2, 0.4, 8), { part: P.thr, color: hex(0xffb55a), glow: [3, 1.6, 0.5], m: M([NOZZLE(s)[0], NOZZLE(s)[1] - 0.25, NOZZLE(s)[2] + 0.08], [-0.35, 0, 0]) });
   growHead(b);
@@ -268,7 +292,7 @@ function buildGeometry() {
 }
 
 // where each avatar sits in the cockpit: [x, y, z, scale] from SEAT (its head and shoulders above the rim)
-export const SEATS = { shiba: [0, 0.02, 0.02, 1.25], cat: [0, -0.1, 0.0, 1.15], daruma: [0, -0.06, 0.02, 1.15], fox: [0, -0.1, 0.04, 1.0], lantern: [0, 0.68 - 1.9 * 0.5, 0.02, 0.5] };
+export const SEATS = { shiba: [0, 0.02, 0.02, 1.25], cat: [0, -0.1, 0.0, 1.15], daruma: [0, -0.06, 0.02, 1.15], fox: [0, -0.1, 0.04, 1.0], lantern: [0, -0.3, 0.02, 0.5] }; // (the lantern: its lower half down in the cockpit, the upper half and its cap above the rim)
 
 // ---------------------------------------------------------------- materials for the fire and the glows
 // the thrusters' flames: a lathe along +y (0 at the nozzle, 1 at the tip), one instance per flame layer
@@ -380,8 +404,8 @@ export class MechaSystem {
     this.mesh = new THREE.Mesh(g, cityMaterial(this.tex));
     this.mesh.frustumCulled = false;
     this.mesh.name = 'mechas';
-    // flames: four per mecha (a core and a mantle on each thruster)
-    const fg = flameGeometry(), nf = MAX * 4;
+    // flames: six per mecha (a core and a mantle on each back thruster, one at each calf)
+    const fg = flameGeometry(), nf = MAX * 6;
     this.fA = new THREE.InstancedBufferAttribute(new Float32Array(nf * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.fB = new THREE.InstancedBufferAttribute(new Float32Array(nf * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.fC = new THREE.InstancedBufferAttribute(new Float32Array(nf * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -393,8 +417,8 @@ export class MechaSystem {
     this.flames.frustumCulled = false;
     this.flames.renderOrder = 3;
     this.flames.name = 'mecha flames';
-    // glows: up to eight per mecha
-    const q = new THREE.InstancedBufferGeometry(), ng = MAX * 8;
+    // glows: up to ten per mecha
+    const q = new THREE.InstancedBufferGeometry(), ng = MAX * 10;
     q.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     q.setIndex([0, 2, 1, 0, 3, 2]);
     this.gAt = new THREE.InstancedBufferAttribute(new Float32Array(ng * 4), 4).setUsage(THREE.DynamicDrawUsage);
@@ -447,6 +471,18 @@ export class MechaSystem {
       const g = (0.5 + 0.5 * night) * f.bright;
       this.glow(at.x + dir.x * 0.35, at.y + dir.y * 0.35, at.z + dir.z * 0.35, (0.4 + 0.12 * f.len) * rig.scale, 0.42 * g, 0.2 * g, 0.07 * g, 0);
     }
+    // the calf thrusters: small, steady at a hover, a little longer at speed
+    if (!far && rig.flame.len > 0.05) for (const k of [0, 1]) {
+      const at = rig.bootAt[k], dir = rig.bootDir[k], bl = (0.3 + 0.25 * rig.fast) * rig.scale * Math.min(1, rig.flame.len * 2);
+      this.flame(at, dir, bl, 0.1 * rig.scale, rig.flame.bright * 0.8, mix([1.0, 0.55, 0.22], [col.r, col.g, col.b], 0.45), k * 3.1 + rig.seed + 2);
+    }
+    // the fire's light on its own back and legs, and the lantern's on the chest (soft washes, at night)
+    if (!far && night > 0.05) {
+      const g = night * rig.flame.bright * 0.24, S = rig.spillAt;
+      this.glow(S.x, S.y, S.z, 1.9 * rig.scale, g * 1.0, g * 0.52, g * 0.2, 0);
+      const L = rig.lampAt, gl = night * 0.1;
+      this.glow(L.x, L.y + 0.15, L.z, 1.5 * rig.scale, gl, gl * 0.66, gl * 0.32, 0);
+    }
     if (!far || night > 0.2) {
       // the lantern's halo and the eyes, mostly at night
       const L = rig.lampAt, k = 0.08 + 0.42 * night;
@@ -465,7 +501,7 @@ export class MechaSystem {
     return true;
   }
   flame(at, dir, len, rad, bright, col, seed) {
-    if (this.nf >= MAX * 4) return;
+    if (this.nf >= MAX * 6) return;
     const i = this.nf++;
     // a frame with +y along the jet
     _u.copy(Math.abs(dir.y) < 0.9 ? Y : X);
@@ -478,7 +514,7 @@ export class MechaSystem {
     this.fCol.array.set(col, i * 3);
   }
   glow(x, y, z, size, r, g, b, ring) {
-    if (this.ng >= MAX * 8) return;
+    if (this.ng >= MAX * 10) return;
     const i = this.ng++;
     this.gAt.array.set([x, y, z, size], i * 4);
     this.gCol.array.set([r, g, b, ring], i * 4);
@@ -529,6 +565,9 @@ export class MechaRig {
     this.eyeAt = new THREE.Vector3();
     this.nozzleAt = [new THREE.Vector3(), new THREE.Vector3()];
     this.nozzleDir = [new THREE.Vector3(), new THREE.Vector3()];
+    this.bootAt = [new THREE.Vector3(), new THREE.Vector3()];
+    this.bootDir = [new THREE.Vector3(), new THREE.Vector3()];
+    this.spillAt = new THREE.Vector3(); // (where the fire lights the back and the legs)
     this.tipAt = [new THREE.Vector3(), new THREE.Vector3()];
     this.flame = { len: 0, bright: 0 };
     this.seed = Math.random() * 10;
@@ -603,7 +642,7 @@ export class MechaRig {
     // pitch: level with the path when fast (it climbs and dives with it), upright at a hover
     const e = Math.atan2(vy, Math.max(hs, 0.5));
     const lean = -0.28 * smooth(0.5, 9, hs) + clamp(-vy * 0.02, -0.15, 0.15);
-    let pitchT = -(Math.PI / 2 - e) * fast * 0.8 + lean * (1 - fast); // (at most 0.8 of the way: it flies leaning, head up, not lying flat)
+    let pitchT = -(Math.PI / 2 - e) * fast * 0.8 + (lean - 0.13) * (1 - fast); // (at most 0.8 of the way: it flies leaning, head up, not lying flat)
     pitchT *= 1 - 0.75 * this.brake;
     if (!flying) pitchT = 0;
     this.pitch += (pitchT - this.pitch) * damp(5, dt);
@@ -622,7 +661,7 @@ export class MechaRig {
     _q2.setFromAxisAngle(_u, this.roll * k);
     _q.multiply(_q2);
     // keep the feet off the street (the eye can fly down to 1.2 m)
-    _v.set(0, -SEAT[1] * this.scale + 0.1, 0).applyQuaternion(_q); // (the feet, roughly)
+    _v.set(0, (-SEAT[1] - 0.18) * this.scale, 0).applyQuaternion(_q); // (the soles, roughly)
     const low = sy + _v.y;
     this.lift += (Math.max(0, 0.15 - low) - this.lift) * damp(10, dt);
     this.seatMatrix.makeRotationFromQuaternion(_q).setPosition(sx, sy + this.lift, sz);
@@ -648,10 +687,10 @@ export class MechaRig {
     // wings
     for (const [s, parts] of [[-1, [P.wl0, P.wl1, P.wl2]], [1, [P.wr0, P.wr1, P.wr2]]]) {
       parts.forEach((idx, j) => {
-        let th = lerp(WINGS.hover.th[j], WINGS.fast.th[j], f) + Math.sin(t * 2.1 + j * 0.6) * 3 * still;
+        let th = lerp(WINGS.hover.th[j], WINGS.fast.th[j], f) + (Math.sin(t * 1.25 - j * 0.45) * 7 + Math.sin(t * 2.9 + j) * 1.5) * still; // (a slow beat at a hover)
         th = lerp(th, WINGS.brake.th[j], b);
         th = lerp(WINGS.folded.th[j], th, kWing);
-        let sw = lerp(lerp(WINGS.hover.sweep, WINGS.fast.sweep, f), WINGS.brake.sweep, b);
+        let sw = lerp(lerp(WINGS.hover.sweep + 0.06 * Math.sin(t * 1.25 + 0.8) * still, WINGS.fast.sweep, f), WINGS.brake.sweep, b);
         sw = lerp(WINGS.folded.sweep, sw, kWing);
         const spread = (th - WING_ANG[j]) * D2R;
         part(idx, HINGE(s), [0, -s * sw, s * spread]); // (spread in the fan's plane, then swept back about the hinge)
@@ -659,16 +698,16 @@ export class MechaRig {
     }
     // arms: out a little at a hover, back along the body when fast, forward to brace when braking; tucked folded
     for (const [idx, s] of [[P.al, -1], [P.ar, 1]]) {
-      const rx = lerp(0.12 + 0.06 * Math.sin(t * 1.3 + s), -0.45, f) + b * 0.6;
-      const rz = s * lerp(0.1 + 0.04 * Math.sin(t * 1.1), 0.04, f) + s * b * 0.25;
+      const rx = lerp(0.3 + (s > 0 ? 0.12 : -0.04) + 0.07 * Math.sin(t * 1.3 + s), -0.45, f) + b * 0.6; // (a little forward, not the same)
+      const rz = s * lerp(0.46 + 0.06 * Math.sin(t * 1.1 + s), 0.04, f) + s * b * 0.25; // (held out from the body)
       part(idx, [s * 0.86, 2.96, 0.08], [lerp(0.9, rx, kArm), 0, lerp(-s * 0.1, rz, kArm)]);
     }
     // legs: dangling at a hover (one a little ahead), straight back when fast, forward under braking; tucked up folded
     for (const [idx, shin, s] of [[P.ll, P.sl, -1], [P.lr, P.sr, 1]]) {
       const sw = Math.sin(t * 1.4 + (s > 0 ? 1.4 : 0)) * still;
-      const rx = lerp(0.22 + 0.1 * sw + (s > 0 ? 0.14 : -0.02), -0.12, f) + b * 0.6;
-      const knee = lerp(-0.42 - 0.1 * sw + (s > 0 ? -0.18 : 0), -0.06, f) - b * 0.35;
-      const rz = s * lerp(0.08, 0.02, f);
+      const rx = lerp((s > 0 ? 0.55 : -0.02) + 0.08 * sw, -0.12, f) + b * 0.6; // (the right leg up and bent, the left trailing)
+      const knee = lerp((s > 0 ? -1.0 : -0.22) - 0.1 * sw, -0.06, f) - b * 0.35;
+      const rz = s * lerp(s > 0 ? 0.06 : 0.14, 0.02, f);
       part(idx, [s * 0.3, 1.5, 0.04], [lerp(1.3, rx, kLeg), 0, rz], [0, lerp(0.4, 0, kLeg), 0]);
       // the shin hangs from the knee (in the thigh's frame)
       _e.set(lerp(-1.6, knee, kLeg), 0, 0, 'YXZ');
@@ -699,6 +738,13 @@ export class MechaRig {
       this.nozzleAt[i].set(n[0] + _v.x, n[1] + _v.y, n[2] + _v.z).applyMatrix4(M_[idx]);
       this.nozzleDir[i].copy(NOZZLE_AXIS).transformDirection(M_[idx]);
     }
+    for (const [i, idx, s] of [[0, P.sl, -1], [1, P.sr, 1]]) {
+      const n = BOOT(s);
+      _v.copy(BOOT_AXIS).multiplyScalar(0.2);
+      this.bootAt[i].set(n[0] + _v.x, n[1] + _v.y, n[2] + _v.z).applyMatrix4(M_[idx]);
+      this.bootDir[i].copy(BOOT_AXIS).transformDirection(M_[idx]);
+    }
+    this.spillAt.set(0, 1.55, 1.05).applyMatrix4(M_[P.body]);
     const on = smooth(0.55, 0.9, k);
     const flick = 0.9 + 0.1 * Math.sin(this.t * 37 + this.seed);
     this.flame.len = on * (0.55 + 0.25 * flick + 3.4 * f + 2.4 * smooth(80, 220, this.speed)) * (1 - 0.65 * b) * this.scale;

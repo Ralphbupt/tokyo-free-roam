@@ -76,6 +76,7 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     remote,
     kit: { mecha, avatars: avatarKit, own: () => sword }, // (for tests and stills: the same modules the game uses, our own mount)
     get net() { return net; },
+    get ride() { return ride; }, // our flying mount: 'sword' | 'mecha'
   };
 
   onSettings((s) => {
@@ -331,6 +332,12 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   // It trails a little (a spring, so speed shows) and banks gently into turns; first person stays level.
   const chasePos = new THREE.Vector3(), want = new THREE.Vector3();
   let chaseFresh = true, lastYaw = 0, bank = 0, lensAdded = 0, arm = 0;
+  // the mecha's camera: off to the right and above at a hover (three-quarters: the mask, a shoulder, a wing),
+  // straight behind at speed; on taking off it swings round to the face for a moment (reveal), and after a
+  // few seconds hovering untouched it drifts half round (idle); any input brings it straight back
+  let side = 0, reveal = 0, revealT = 1, idle = 0, idleT = 0, lastPitch = 0, wasDeployed = 1, angS = 0;
+  const smooth01 = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const lookQ = new THREE.Quaternion(), turnQ = new THREE.Quaternion(), aimM = new THREE.Matrix4(), target = new THREE.Vector3(), Yup = new THREE.Vector3(0, 1, 0);
   // the mecha's lens widens a little at speed (a few degrees, eased: a strong widening makes people queasy)
   const lens = (extra) => {
     if (!extra && !lensAdded) return; // (never touched: the lens is the settings' or a driving camera's)
@@ -343,18 +350,50 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   mp.chase = (dt = 1 / 60) => {
     if (!mp.chaseView || player.mode !== 'fly') {
       chaseFresh = true;
+      reveal = idle = idleT = 0;
+      revealT = 1;
+      angS = side;
+      wasDeployed = 0;
       lens(0);
       return;
     }
     back.set(0, 0, 1).applyQuaternion(camera.quaternion);
     up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+    let aim = 0; // (how far the camera turns to look at the mecha rather than where the player looks)
     if (ride === 'mecha') {
       // a 4.5 m machine: the camera stands further back and higher, so it never fills the picture; it trails
       // less at speed (the spring stiffens), so the mecha stays readable; the lens a few degrees wider
       const fast = Math.min(1, Math.max(0, (player.speed - 20) / 120));
       arm += (fast - arm) * (1 - Math.exp(-dt * 2));
       const narrow = Math.min(2, Math.max(1, 1 / camera.aspect)) ** 0.7; // (a phone held upright: the picture is narrow, stand back more)
-      want.copy(camera.position).addScaledVector(back, (12.5 - 1.5 * arm) * narrow).addScaledVector(up, (2.6 + 1.3 * arm) * narrow);
+      // input: a key, the touch stick and buttons (player._axes), or the view turning (mouse, finger, pad)
+      const ax = player._axes ? player._axes() : null;
+      let key = false;
+      for (const k of player.keys) if (k !== 'KeyV') key = true; // (V itself, still held from taking off, is not input)
+      const input = key || (ax && (ax.f || ax.r || ax.u)) || Math.abs(player.yaw - lastYaw) > 1e-4 || Math.abs(player.pitch - lastPitch) > 1e-4;
+      lastPitch = player.pitch;
+      const m = sword.mecha, deployed = m ? m.deploy : 1;
+      if (m && m.flying && wasDeployed < 0.05 && deployed > 0) revealT = 0; // (it has just begun to unfold)
+      wasDeployed = deployed;
+      if (input && revealT < 1 && revealT > 0.05) revealT = 1; // (cancelled at once by anything the player does)
+      revealT = Math.min(1, revealT + dt);
+      reveal = revealT < 0.4 ? smooth01(revealT / 0.25) : 1 - smooth01((revealT - 0.4) / 0.45); // (round in 0.25 s, a look, back by 0.85 s)
+      idleT = input ? 0 : idleT + dt;
+      const idleWant = idleT > 4 ? Math.min(Math.PI, (idleT - 4) * 0.22) : 0;
+      idle += (idleWant - idle) * (1 - Math.exp(-dt * (input ? 6 : 2)));
+      side += ((1 - arm) * 0.7 / narrow ** 2 - side) * (1 - Math.exp(-dt * 3));
+      // (radians round to the right from straight behind; eased, and the camera kept on the circle, so it swings
+      // round the mecha rather than cutting through it)
+      angS += (side + idle + reveal * 2.75 - angS) * (1 - Math.exp(-dt * 12));
+      const ang = angS, round = Math.min(1, Math.max(0, (ang - side) / 0.9));
+      const dist = (12.5 - 1.5 * arm) * narrow * (1 - 0.38 * round), h = (2.6 + 1.3 * arm) * narrow * (1 - 0.7 * round) + 0.6 * round;
+      target.copy(camera.position).addScaledVector(Yup, -0.5);
+      want.copy(back).multiplyScalar(dist).applyAxisAngle(Yup, ang).add(camera.position).addScaledVector(up, h);
+      // the view turns a little toward the mecha at the side (less off to the side on a narrow screen), and looks
+      // right at it when swung round
+      turnQ.setFromAxisAngle(Yup, side * 0.6);
+      camera.quaternion.premultiply(turnQ);
+      aim = round; // (swung round: it looks at the mecha)
       lens(chaseFresh ? 0 : 7 * arm * arm * (3 - 2 * arm));
     } else {
       lens(0);
@@ -367,10 +406,15 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       bank = 0;
       chaseFresh = false;
     } else {
-      chasePos.lerp(want, 1 - Math.exp(-dt * (ride === 'mecha' ? Math.min(40, 9 + 0.15 * player.speed) : 9)));
+      chasePos.lerp(want, 1 - Math.exp(-dt * (ride === 'mecha' ? Math.min(40, 9 + 0.15 * player.speed + 30 * Math.min(1, Math.abs(angS - side))) : 9)));
       bank += (Math.max(-0.2, Math.min(0.2, -turn * 0.06)) - bank) * (1 - Math.exp(-dt * 4));
     }
     camera.position.copy(chasePos);
+    if (aim > 0.001) {
+      aimM.lookAt(camera.position, target, Yup);
+      lookQ.setFromRotationMatrix(aimM);
+      camera.quaternion.slerp(lookQ, aim);
+    }
     camera.rotation.z = bank;
     if (ride === 'mecha' && arm > 0.01) camera.rotateX(-0.1 * arm); // (and looks down on its back a little at speed)
     camera.updateMatrixWorld();

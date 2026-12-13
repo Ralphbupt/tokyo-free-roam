@@ -134,6 +134,7 @@ const movers = [], yieldTo = [];
 const myCar = { x: 0, y: 0, z: 0, h: 0, v: 0 }, myFeet = { x: 0, y: 0, z: 0 }, pedFocus = { x: 0, y: 0, z: 0 };
 const audio = new GameAudio(); // silent until the first click (browsers require a gesture)
 let lastThud = 0;
+let mechaWas = false; // (flying in the mecha last frame: main.js plays its unfolding)
 let lightShow = null;
 let mp = null; // other players and what the room shares (multiplayer.js); offline without a server
 let looker = null; // mouse capture, look, wheel zoom, arrow-key and right-stick look (look.js)
@@ -902,6 +903,12 @@ function tick(dt, pose, fine = false) {
       lastThud = env.uTime.value;
       audio.impact(v.impact);
     }
+    // the mecha: unfolding as we take off in it (a sound), its thrusters while we fly
+    const mechaOn = !!mp && mp.ride === 'mecha' && player.mode === 'fly' && !pose;
+    if (!pose) { // (a shot's camera neither plays it nor arms it again)
+      if (mechaOn && !mechaWas && player.active) audio.mechaUnfold();
+      mechaWas = mechaOn;
+    }
     if (!fine) {
       audio.update(dt, {
         mode: player.mode,
@@ -915,6 +922,7 @@ function tick(dt, pose, fine = false) {
         rpm: v ? v.rpm : 0,
         gear: v ? v.gear : 0,
         night: env.uNight.value,
+        mecha: mechaOn ? 1 : 0, // (flying in the mecha: its thrusters)
       });
       // (overcast: no hard shadows; env.uWeather.z is 0 whenever the sky is the old one)
       shadow.update(eye || player.vehicle || player.pos, eye ? eye.y : player.mode === 'fly' ? player.pos.y : 0, env.uWeather.value.z > 0 ? 1 - (1 - env.uNight.value) * (1 - env.uWeather.value.z) : env.uNight.value);
