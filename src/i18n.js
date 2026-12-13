@@ -184,6 +184,8 @@ const S = {
   'world.edge': ['街道到此为止。按 V 起飞，可以飞到别的街区', '道はここまでです。V で飛び立てば別の街区へ行けます', 'The streets end here. Press V to fly on to another district'],
   'sword.on': ['御剑视角：开（飞行时）', '御剣ビュー：オン（飛行中）', 'Sword view: on (while flying)'],
   'sword.off': ['御剑视角：关', '御剣ビュー：オフ', 'Sword view: off'],
+  'mecha.inspect': ['看机甲', 'メカを見る', 'Inspect'],
+  'mecha.orbit': ['转动视角查看机甲 · 移动返回飞行', '視点を回してメカを見る · 移動で飛行に戻る', 'Look around to orbit · Move to resume flight'],
   'mecha.on': ['机甲视角：开（飞行时）', 'メカビュー：オン（飛行中）', 'Mecha view: on (while flying)'],
   'mecha.off': ['机甲视角：关', 'メカビュー：オフ', 'Mecha view: off'],
   // ---- the flying mount (mecha.js): the start card and Settings → 账号

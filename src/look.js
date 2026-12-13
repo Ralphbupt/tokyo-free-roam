@@ -21,7 +21,7 @@ const BASE = 0.0022;
 const SPIKE = 1500; // counts in one event: more is a glitch (some browsers send one huge jump after locking)
 const TAN35 = Math.tan((35 * Math.PI) / 180);
 
-export function createLook({ canvas, player, camera, isBusy = () => false }) {
+export function createLook({ canvas, player, camera, orbit, isBusy = () => false }) {
   let pending = { x: 0, y: 0 }; // counts not yet applied
   let smoothed = { x: 0, y: 0 };
   let skipNext = false;
@@ -139,7 +139,7 @@ export function createLook({ canvas, player, camera, isBusy = () => false }) {
     const rate = 2.2 * lens; // rad/s at full deflection
     yaw += (kx * c.sensX + (pad ? pad.x * c.padSens : 0)) * rate * dt;
     pitch += (ky * c.sensY * (c.invertY ? -1 : 1) - (pad ? pad.y * c.padSens * (c.invertY ? -1 : 1) : 0)) * rate * dt;
-    if (yaw || pitch) player.lookBy(yaw, pitch, c.driveSens);
+    if ((yaw || pitch) && !orbit?.(yaw, pitch)) player.lookBy(yaw, pitch, c.driveSens);
   }
 
   return { lock, update, feed, locked, get trackpad() { return trackpad; } };

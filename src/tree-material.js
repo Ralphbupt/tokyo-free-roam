@@ -37,6 +37,13 @@ const lighting = /* glsl */ `
   vec3 foliage(vec3 base, vec3 n, float shadow, vec3 wp) {
     float incidence = dot(n, uSunDir);
     vec3 ambient = mix(uGndCol, uSkyCol, 0.5 + 0.5 * n.y);
+    // Warm tips, cool undersides and sunlight passing through the outer crown.
+    float tips = smoothstep(-0.35, 0.9, n.y);
+    base *= mix(vec3(0.83, 0.95, 1.04), vec3(1.16, 1.06, 0.86), tips);
+    vec3 eye = normalize(cameraPosition - wp);
+    float through = max(0.0, dot(-eye, uSunDir));
+    float rim = 1.0 - abs(dot(n, eye));
+    ambient += vec3(0.94, 1.0, 0.42) * uSunCol * (through * through * rim * shadow * 0.55);
     // Thin leaves transmit some sunlight at grazing and back-facing angles.
     vec3 transmission = uSunCol * vec3(0.64, 0.77, 0.36) * (0.12 + 0.26 * max(0.0, -incidence));
     // (street lamps at night reach the leaves from below and beside, whichever way they face)

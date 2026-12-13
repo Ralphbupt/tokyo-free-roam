@@ -222,6 +222,16 @@ function vendingShape() {
   const s = new Shape(), body = [1, 1, 1];
   s.box(-0.5, 0, -0.75, 0.5, 1.83, 0, body, '-y+z');
   s.quad([-0.5, 0, 0], [0.5, 0, 0], [0.5, 1.83, 0], [-0.5, 1.83, 0], [1, 1, 1], RECTS.vending(0), [0.95, 0.95, 1.0, 0.3], 7);
+  // Side door seam, recessed cooling slots and a rubber plinth.
+  const sideStrip = (bottom, top, rear, front, tone) => {
+    for (const x of [-0.503, 0.503]) {
+      const [a, b] = x > 0 ? [front, rear] : [rear, front];
+      s.quad([x, bottom, a], [x, bottom, b], [x, top, b], [x, top, a], [tone, tone, tone]);
+    }
+  };
+  sideStrip(0, 0.085, -0.75, 0, 0.16);
+  sideStrip(0.085, 1.83, -0.096, -0.08, 0.48);
+  for (let i = 0; i < 5; i++) sideStrip(0.18 + i * 0.045, 0.205 + i * 0.045, -0.61, -0.23, 0.25);
   s.box(-0.52, 1.83, -0.77, 0.52, 1.9, 0.04, body, '-y');
   return s;
 }

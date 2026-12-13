@@ -103,3 +103,4 @@ html.touch-device body:has(#overlay:not(.hidden)) #brand { visibility: hidden; }
 }
 /* the map's zoom buttons: big enough for a finger */
 html.touch-device #bigmap .map-ctl button { width: 44px; height: 44px; }
+.touch-top .t-inspect[hidden] { display: none; }

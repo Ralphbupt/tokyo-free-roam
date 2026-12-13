@@ -170,8 +170,13 @@ export function wheelGeometry(kind) {
   } else {
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
-      parts.push(paint(new THREE.BoxGeometry(0.06, 0.48, 0.16).translate(f - 0.03, 0.32, 0).rotateX(a), rimC));
+      // Split spokes with a polished lip and a darker centre cap.
+      for (const side of [-1, 1]) {
+        const spoke = new THREE.BoxGeometry(0.055, 0.5, 0.066).translate(f - 0.03, 0.34, 0);
+        parts.push(paint(spoke.rotateX(a + side * 0.127), side > 0 ? rimC : [0.46, 0.5, 0.56]));
+      }
     }
+    parts.push(paint(new THREE.CircleGeometry(0.087, 10).rotateY(Math.PI / 2).translate(f + 0.024, 0, 0), dark));
     parts.push(paint(new THREE.CylinderGeometry(0.14, 0.14, 0.1, 10).rotateZ(Math.PI / 2).translate(f - 0.03, 0, 0), [0.55, 0.56, 0.6]));
   }
   return mergeGeometries(parts);
@@ -262,7 +267,12 @@ export function carBodyMaterial(map) {
           street = l / (1.0 + 0.5 * max(l.r, max(l.g, l.b))) * uNight * (1.0 - smoothstep(0.2, 0.7, r.y)) * 1.5 * smoothstep(-0.5, 0.2, n.y);
         }
         float shine = (paint * 0.5 + glass * 0.9 + 0.08) * (1.0 - plate);
-        col += (skyC * mix(1.0, 0.25, uNight) + street) * fres * shine;
+        // The clear coat picks up a bright sky above a darker reflected street.
+        float skyline = smoothstep(-0.09, 0.19, r.y);
+        float horizon = 1.0 - smoothstep(0.0, 0.34, abs(r.y - 0.17));
+        skyC *= mix(0.32, 1.0, skyline);
+        col += (skyC * mix(1.0, 0.36, uNight) + street) * (fres + 0.11 * glass + 0.065 * paint) * shine;
+        col += vec3(0.15, 0.19, 0.23) * horizon * shine * (1.0 - 0.74 * uNight);
         float spec = pow(max(dot(reflect(-uSunDir, n), v), 0.0), 80.0);
         col += uSunCol * spec * (paint + glass) * 0.8 * (1.0 - uNight) * (1.0 - plate);
         // the lamp lenses keep their colour by day, and the red ones glow at night

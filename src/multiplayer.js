@@ -84,6 +84,7 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     remote.nameReach = s.game.nameReach;
     // another mount: ours at once, and a fresh hello so the others see it too (the hello is where `av` goes)
     if (rideNow() !== ride) {
+      setInspecting(false);
       ride = rideNow();
       mp.chaseView = ride === 'mecha';
       window.dispatchEvent(new Event('tokyo:profile'));
@@ -315,7 +316,17 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       if (mp.online) net.event('horn', {});
       return true;
     }
+    if (code === 'KeyG' && player.mode === 'fly' && ride === 'mecha') {
+      setInspecting(!inspecting);
+      mp.chaseView = true;
+      chaseFresh = true;
+      azimuth = Math.PI - 0.28 - player.yaw;
+      elevation = 0.08;
+      ui.toast(t(inspecting ? 'mecha.orbit' : 'mecha.on'));
+      return true;
+    }
     if (code === 'KeyX') {
+      setInspecting(false);
       mp.chaseView = !mp.chaseView;
       ui.toast(t(ride === 'mecha' ? (mp.chaseView ? 'mecha.on' : 'mecha.off') : mp.chaseView ? 'sword.on' : 'sword.off'));
       return true;
@@ -347,7 +358,41 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
     camera.fov = fov;
     camera.updateProjectionMatrix();
   };
+  // Orbit independently of the pilot's heading, including in multiplayer.
+  let inspecting = false, azimuth = 0, elevation = 0;
+  const setInspecting = (active) => {
+    inspecting = active;
+    hud.classList.toggle('inspecting', active);
+  };
+  mp.endInspection = () => setInspecting(false);
+  mp.isInspecting = () => inspecting;
+  mp.orbit = (dx, dy) => {
+    if (!inspecting) return false;
+    azimuth -= dx;
+    elevation = Math.max(-0.65, Math.min(1.1, elevation - dy));
+    return true;
+  };
   mp.chase = (dt = 1 / 60) => {
+    if (inspecting) {
+      const axes = player._axes();
+      if (player.mode !== 'fly' || axes.f || axes.r || axes.u) setInspecting(false);
+      else {
+        lens(0);
+        // Fit both the fan span and the feet even on a portrait screen.
+        const radius = 1.45 + 3.52 / (Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect));
+        target.copy(player.pos);
+        target.y += (sword.mecha?.lift || 0) - 0.96;
+        camera.position.setFromSphericalCoords(radius, Math.PI / 2 - elevation, azimuth).add(target);
+        camera.position.y = Math.max(0.5, camera.position.y);
+        camera.lookAt(target);
+        camera.updateMatrixWorld();
+        chaseFresh = true;
+        idleT = idle = reveal = arm = 0;
+        revealT = wasDeployed = 1;
+        angS = side;
+        return;
+      }
+    }
     if (!mp.chaseView || player.mode !== 'fly') {
       chaseFresh = true;
       reveal = idle = idleT = 0;

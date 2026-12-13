@@ -321,3 +321,7 @@ body:has(#overlay:not(.hidden)) #compass { opacity: 0; }
   #brand, #speedo, #alt { padding: 6px 9px; }
   #keys { padding: 4px 6px; }
 }
+
+/* Keep the orbit view clear down to the tips of the fan. */
+#hud.inspecting :is(#guide, #compass, #keys, .look-hint, .touch-hints) { visibility: hidden; }
+#hud.inspecting .mp-toasts { top: 12%; transform: translate(-50%, -50%); width: max-content; max-width: 74vw; }

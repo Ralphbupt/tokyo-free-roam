@@ -1225,6 +1225,11 @@ export function buildingMaterial() {
           float stain = vnoise(vWorld.xz * 0.11 + seed * 20.0);
           float grain = hash21(floor(vWorld.xz * 2.0)) - 0.5;
           col = vColor * tone * (0.9 + 0.16 * stain + 0.07 * grain * clamp(1.0 - dist / 200.0, 0.0, 1.0)) * light;
+          // Membrane seams on low-slope roofs, filtered to disappear at altitude.
+          vec2 sheet = (vWorld.xz + seed * 32.0) / vec2(1.2, 4.8);
+          vec2 footprint = fwidth(sheet);
+          vec2 seam = 1.0 - smoothstep(vec2(0.002), footprint + 0.012, abs(fract(sheet + 0.5) - 0.5));
+          col *= 1.0 - 0.16 * max(seam.x, seam.y) * (1.0 - smoothstep(0.05, 0.32, max(footprint.x, footprint.y)));
           col += vec3(0.45, 0.8, 1.0) * showAt(vWorld.xz).x * 0.45;
         } else {
           float u = vUv4.x, y = vUv4.y, base = vUv4.z, top = vUv4.w, crownY = vB.x, bayM = max(vB.y, 0.5);
@@ -1258,6 +1263,11 @@ export function buildingMaterial() {
             joint *= clamp(1.0 - max(fwidth(bc.x), fwidth(bc.y)) * 1.6, 0.0, 1.0);
             wallCol *= 1.0 - fine * (0.16 * joint - 0.07 * (hash21(floor(bc) + seed * 3.0) - 0.5));
           }
+          // Recessed joints and sun-facing sill caps between masonry floors.
+          float sill = line(f.y, 0.105, 0.028, aa.y);
+          float recessShade = line(f.y, 0.052, 0.045, aa.y);
+          wallCol *= 1.0 + masonry * near * smoothstep(gf, gf + 0.4, y)
+            * (sill * (0.09 + 0.16 * sunFace * lit0) - 0.19 * recessShade);
           // rain streaks under the top of masonry walls
           wallCol *= 1.0 - 0.1 * masonry * vnoise(vec2(u * bayM * 1.3, y * 0.05) + seed * 5.0) * smoothstep(top - 14.0, top, y);
 
@@ -1357,6 +1367,8 @@ export function buildingMaterial() {
             behind = mix(behind, blindCol, blind * (1.0 - glass * 0.6));
           }
           vec3 tint = mix(vec3(1.0), mix(vec3(0.62, 0.74, 0.8), vColor * 1.25, 0.5), glass);
+          // Curtain wall panels get a consistent tint across each building.
+          tint *= mix(vec3(1.0), mix(vec3(0.81, 0.98, 1.09), vec3(1.09, 0.96, 0.84), seed), glass);
           vec3 glassCol = mix(behind * tint, refl * mix(vec3(1.0), tint, 0.5), mirror * mix(1.0, 0.75, uNight));
           // spandrel glass on curtain walls: the opaque band at each floor
           if (style > 2.5 && style < 3.5) {

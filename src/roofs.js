@@ -38,7 +38,10 @@ function towerGeometry() {
   tank.translate(0, 3.95, 0);
   const lid = new THREE.ConeGeometry(1.95, 1.1, 10, 1, true);
   lid.translate(0, 6.05, 0);
-  return mergeGeometries([coloured(stand, [58, 54, 50]), coloured(tank, [212, 207, 190]), coloured(lid, [188, 184, 170])]);
+  // Galvanised retaining bands, sharing the tank's facets and draw call.
+  const bands = [2.62, 5.28].map(y => coloured(
+    new THREE.CylinderGeometry(1.79, 1.79, 0.13, 10, 1, true).translate(0, y, 0), [104, 112, 123]));
+  return mergeGeometries([...bands, coloured(stand, [58, 54, 50]), coloured(tank, [212, 207, 190]), coloured(lid, [188, 184, 170])]);
 }
 
 // skip: landmark numbers drawn as models (no clutter on those). signs: city.signs (tools/signage.mjs): no

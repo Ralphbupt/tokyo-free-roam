@@ -113,6 +113,15 @@ function mechaModel(type) {
     b.add(sphere(0.26, 14, 10), { part: P.body, color: JOINT, m: M([s * 0.86, 2.96, 0.08]) });
   }
 
+  // Rear crest: a recessed enamel sun and concentric gold bezel.
+  b.add(cyl(0.235, 0.235, 0.075, 16), { part: P.body, color: INK, m: M([0, 2.85, 1.07], [Math.PI / 2, 0, 0]) });
+  b.add(new THREE.TorusGeometry(0.205, 0.025, 5, 20), { part: P.body, color: GOLD, m: M([0, 2.85, 1.115]) });
+  b.add(new THREE.CircleGeometry(0.133, 16), { part: P.body, color: MASK, accent: 0.8, accentGlow: 1.45, glow: [0.25, 0.16, 0.06], m: M([0, 2.85, 1.12]) });
+  for (const s of [-1, 1]) {
+    for (let j = 0; j < 3; j++) {
+      b.add(rbox(0.18, 0.032, 0.045), { part: P.body, color: GOLD, m: M([s * 0.388, 2.91 - j * 0.095, 1.018], [0, 0, s * 0.32]) });
+    }
+  }
   // ---- skirt: tassets of three stacked plates round the hips (front, sides, back; open between the legs)
   for (const a of [-0.62, 0.62, -1.57, 1.57, -2.5, 2.5, 3.14]) {
     const ox = Math.sin(a), oz = -Math.cos(a), r = 0.5;
@@ -138,6 +147,10 @@ function mechaModel(type) {
     b.add(rbox(0.06, 0.3, 0.3, 0.03), { part: P.head, color: PAINT, accent: 1, m: M([s * 0.56, hc[1] - 0.06, hc[2] - 0.32], [0, s * 0.75, -s * 0.12]) });
     b.add(rbox(0.065, 0.32, 0.035, 0.012), { part: P.head, color: GOLD, m: M([s * 0.46, hc[1] - 0.06, hc[2] - 0.43], [0, s * 0.75, -s * 0.12]) });
   }
+  // Swept gilt crest on the helmet, flanking the brow jewel.
+  for (const s of [-1, 1]) {
+    b.add(cyl(0.018, 0.088, 0.66, 6), { part: P.head, color: GOLD, m: M([s * 0.32, hc[1] + 0.405, hc[2] - 0.435], [0.16, 0, -s * 0.96], [1, 1, 0.55]) });
+  }
   // the mask
   const mc = [hc[0], hc[1] - 0.04, hc[2] - 0.1], MS = [1.06, 0.94, 1.0], MR = [0.43 * MS[0] + 0.005, 0.43 * MS[1] + 0.005, 0.43 * MS[2] + 0.005];
   b.add(new THREE.SphereGeometry(0.43, 24, 14, Math.PI + 0.28, Math.PI - 0.56, 0.42, 1.9), { part: P.head, color: MASK, m: M(mc, [0, 0, 0], MS) });
@@ -160,13 +173,21 @@ function mechaModel(type) {
     b.add(cone(0.075, 0.22, 8), { part: P.head, color: RED, m: M([s * 0.256, hc[1] + 0.525, hc[2] - 0.035], [-0.08, 0, -s * 0.3], [1, 1, 0.3]) });
   }
 
-  // ---- arms: the big layered shoulder plates (大袖), a jointed upper arm, an armoured forearm, a round fist
+  // ---- arms: the big layered shoulder plates (大袖), a jointed upper arm, a braced forearm and articulated gauntlet
   for (const [part, s] of [[P.al, -1], [P.ar, 1]]) {
     b.add(cyl(0.18, 0.17, 0.5, 12), { part, color: JOINT, m: M([s * 1.0, 2.62, 0.08]) });
     b.add(sphere(0.2, 12, 8), { part, color: JOINT, m: M([s * 1.0, 2.34, 0.08]) });
     b.add(rbox(0.46, 0.58, 0.48, 0.14), { part, color: PAINT, accent: 1, accentGlow: 0.08, m: M([s * 1.02, 2.0, 0.06]) });
     b.add(rbox(0.48, 0.06, 0.5, 0.025), { part, color: GOLD, m: M([s * 1.02, 1.73, 0.06]) });
-    b.add(sphere(0.25, 12, 9), { part, color: FRAME, m: M([s * 1.02, 1.52, 0.04], [0, 0, 0], [1, 0.95, 1.05]) });
+    b.add(rbox(0.4, 0.36, 0.39, 0.09, 1), { part, color: JOINT, m: M([s * 1.02, 1.51, 0.06]) });
+    for (let i = -1; i <= 1; i++) {
+      b.add(rbox(0.122, 0.24, 0.16, 0.035, 1), { part, color: FRAME, m: M([s * 1.02 + i * 0.133, 1.49, -0.116], [0.16, 0, 0]) });
+    }
+    b.add(rbox(0.15, 0.22, 0.19, 0.04, 1), { part, color: FRAME, m: M([s * 0.84, 1.57, -0.04], [0.4, 0, -s * 0.32]) });
+    for (const k of [-1, 1]) {
+      b.add(rbox(0.22, 0.035, 0.03), { part, color: GOLD, m: M([s * 1.02 + k * 0.093, 2.03, -0.18], [0, 0, k * 0.52]) });
+    }
+    plate(b, part, [s * 1.08, 3.07, -0.27], [0, -s * 0.3, -s * 0.22], 0.64, 0.31, 0.1);
     b.add(rbox(0.62, 0.14, 0.76, 0.06), { part, color: FRAME, m: M([s * 1.06, 3.22, 0.08], [0, 0, -s * 0.3]) }); // the shoulder's cap
     for (let j = 0; j < 4; j++) plate(b, part, [s * (1.25 + j * 0.06), 3.07 - j * 0.2, 0.08], [0, s * Math.PI / 2, -s * 0.36], 0.74, 0.25, 0.065);
   }
@@ -181,6 +202,8 @@ function mechaModel(type) {
     b.add(rbox(0.26, 0.26, 0.1, 0.05), { part, color: FRAME, m: M([s * 0.3, 0.97, -0.22], [-0.2, 0, 0]) }); // the knee guard
     b.add(rbox(0.12, 0.12, 0.04, 0.02), { part, color: GOLD, m: M([s * 0.3, 0.99, -0.28], [-0.2, 0, Math.PI / 4]) });
     b.add(rbox(0.56, 0.74, 0.6, 0.18), { part, color: PAINT, accent: 1, accentGlow: 0.08, m: M([s * 0.31, 0.47, 0.04]) });
+    b.add(rbox(0.145, 0.45, 0.04), { part, color: FRAME, m: M([s * 0.31, 0.49, -0.26]) });
+    b.add(rbox(0.044, 0.32, 0.028), { part, color: MASK, glow: [0.52, 0.33, 0.09], m: M([s * 0.31, 0.49, -0.29]) });
     b.add(rbox(0.58, 0.04, 0.62), { part, color: GOLD, m: M([s * 0.31, 0.83, 0.04]) });
     b.add(rbox(0.64, 0.34, 0.74, 0.15), { part, color: FRAME, m: M([s * 0.31, 0.0, 0.0]) }); // the boot's cuff
     b.add(rbox(0.66, 0.04, 0.76), { part, color: GOLD, m: M([s * 0.31, 0.17, 0.0]) });
@@ -204,6 +227,11 @@ function mechaModel(type) {
         const z = new THREE.Matrix4().makeTranslation(0, 0, 0.06 * (k - 1) + (dk > 0 ? 0.02 : -0.02));
         const at = new THREE.Matrix4().multiplyMatrices(z, base);
         b.add(blade(len, 0.2, 0.3), { part, color: (x, y, zz) => mix(PAINT, FRAME, sstep(0.55, 0.25, Math.hypot(x - h[0], y - h[1]))), accent: (x, y) => sstep(0.25, 0.55, Math.hypot(x - h[0], y - h[1])), accentGlow: 0.05, m: at });
+        // Lacquer inlays on both faces, with a brass rib and diamond at the tip.
+        const detail = (x, y, angle) => at.clone().multiply(M([x, y, 0], [0, 0, angle]));
+        b.add(rbox(len * 0.64, 0.078, 0.064), { part, color: FRAME, m: detail(len * 0.51, -0.026, -0.022) });
+        b.add(rbox(len * 0.65, 0.022, 0.07), { part, color: GOLD, m: detail(len * 0.51, -0.025, -0.022) });
+        b.add(rbox(0.105, 0.105, 0.067), { part, color: GOLD, m: detail(len * 0.91, 0.04, Math.PI / 4) });
         // the glowing edge along the blade's leading edge, out toward the tip
         const edge = new THREE.Matrix4().multiplyMatrices(at, M([len * 0.6, 0.155, 0], [0, 0, 0.055]));
         b.add(rbox(len * 0.62, 0.035, 0.06, 0.015), { part, color: [1, 1, 1], accent: 0.6, glow: [0.35, 0.35, 0.35], accentGlow: 1.8, m: edge });
@@ -402,6 +430,7 @@ export class MechaSystem {
     g.instanceCount = 0;
     this.triangles = geo.index.count / 3;
     this.mesh = new THREE.Mesh(g, cityMaterial(this.tex));
+    this.mesh.material.defines.MECHA_ARMOUR = 1;
     this.mesh.frustumCulled = false;
     this.mesh.name = 'mechas';
     // flames: six per mecha (a core and a mantle on each back thruster, one at each calf)

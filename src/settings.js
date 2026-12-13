@@ -71,6 +71,7 @@ const ACTIONS = [
   { g: 'gMove', code: 'Space', def: ['Space', ''], label: ['上升 · 步行时跳 · 开车时手刹', '上昇・ジャンプ・サイドブレーキ', 'Up · Jump · Handbrake'] },
   { g: 'gFly', code: 'KeyQ', def: ['KeyQ', ''], label: ['下降 · 开车时按住向后看', '下降・後方確認（運転中）', 'Down · Hold to look behind (driving)'] },
   { g: 'gFly', code: 'KeyV', def: ['KeyV', ''], label: ['飞行 / 落地步行', '飛行／徒歩', 'Fly / Walk'] },
+  { g: 'gFly', code: 'KeyG', def: ['KeyG', ''], short: true, label: ['看机甲', 'メカを見る', 'Inspect mecha'] },
   { g: 'gFly', code: 'KeyX', def: ['KeyX', ''], label: ['飞行时第三人称（剑或机甲）', '飛行時の三人称（剣またはメカ）', 'Chase view while flying (sword or mecha)'] },
   { g: 'gWalk', code: 'KeyE', def: ['KeyE', ''], label: ['上车 / 下车 · 飞行时上升', '乗車・降車・上昇', 'Enter / exit car · Up (flying)'], short: 1 },
   { g: 'gWalk', code: 'KeyC', def: ['KeyC', ''], label: ['视角：步行切人称 · 开车切追车/车头/保险杠/环绕 · 飞行时下降', '視点切替・下降（飛行）', 'View: walking 1st/3rd person · driving chase/hood/bumper/orbit · Down (flying)'] },

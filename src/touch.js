@@ -6,7 +6,7 @@
 // rail map (as T), and Auto tour (tour.js: the self-driving car, for watching). Choosing a place in the
 // search or a station on the map flies there by itself (any touch on the controls takes over again).
 //
-//   const touch = createTouch({ player, camera, looker, nav, tour, pause, toWorld, colliders })   (main.js)
+//   const touch = createTouch({ player, camera, looker, nav, tour, pause, mp, toWorld, colliders })   (main.js)
 //   touch.begin()       the first tap on the start card, and every resume: the controls show (flight)
 //   touch.update(dt)    after player.update: an automatic flight to a place moves the camera
 //   touch.touring       true while Auto tour drives
@@ -28,6 +28,7 @@ const R = 52; // px: the joystick's reach
 const HINT_KEY = 'tokyo-roam.touchHint';
 
 const ICON = {
+  inspect: '<circle cx="12" cy="13" r="4"/><path d="M3 7h4l2-3h6l2 3h4v13H3z"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
   map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
@@ -38,7 +39,7 @@ const ICON = {
 };
 const svg = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[name]}</svg>`;
 
-export function createTouch({ player, camera, looker, nav, tour, pause, toWorld, colliders }) {
+export function createTouch({ player, camera, looker, nav, tour, pause, mp, toWorld, colliders }) {
   const canvas = document.getElementById('scene');
   const hud = document.getElementById('hud');
   let started = false, touring = false;
@@ -72,6 +73,8 @@ export function createTouch({ player, camera, looker, nav, tour, pause, toWorld,
     button('t-map', 'map', 'touch.map', () => openMap()),
     button('t-tour', 'tour', 'touch.tour', () => startTour()),
   );
+  const inspect = button('t-inspect', 'inspect', 'mecha.inspect', () => { takeOver(); mp.key('KeyG'); });
+  top.append(inspect);
   // climb and sink: held down
   const updown = document.createElement('div');
   updown.className = 'touch-updown';
@@ -197,6 +200,7 @@ export function createTouch({ player, camera, looker, nav, tour, pause, toWorld,
     ui.hidden = false;
   };
   function startTour() {
+    mp.endInspection();
     if (!tour || touring) return;
     cancelAuto();
     touring = true;
@@ -278,6 +282,7 @@ export function createTouch({ player, camera, looker, nav, tour, pause, toWorld,
     return hi;
   }
   touch.flyTo = (place) => {
+    mp.endInspection();
     const tgt = toWorld(place.x, place.z), p0 = player.pos.clone();
     const dx = tgt.x - p0.x, dz = tgt.z - p0.z, dist = Math.hypot(dx, dz);
     const th = place.h || 0; // the place's own height (a tower), or the street
@@ -310,6 +315,8 @@ export function createTouch({ player, camera, looker, nav, tour, pause, toWorld,
   touch.flying = () => !!auto;
   const wrap = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
   touch.update = (dt) => {
+    inspect.hidden = mp.ride !== 'mecha' || player.mode !== 'fly';
+    inspect.classList.toggle('on', mp.isInspecting());
     if (!auto || touring) return;
     if (!player.active) return; // (paused: the flight waits)
     const a = auto;

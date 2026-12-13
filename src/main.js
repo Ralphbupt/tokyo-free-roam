@@ -1494,7 +1494,7 @@ async function boot() {
   });
   player = p;
   resize();
-  looker = createLook({ canvas, player: p, camera, isBusy: () => recorder.busy });
+  looker = createLook({ canvas, player: p, camera, orbit: (x, y) => mp?.orbit(x, y), isBusy: () => recorder.busy });
   onSettings((s) => {
     const c = s.controls;
     p.prefs = { flyPitchMove: c.flyPitchMove, autoCentre: c.autoCentre, centreDelay: c.centreDelay };
@@ -1548,7 +1548,7 @@ async function boot() {
   });
   // Tour mode (phones and tablets, or ?tour=1): the self-driving car starts on the first tap
   if (device.tour || device.touch) tour = createTour({ player: p, camera, canvas, looker, city, graph, traffic, placeCar: (x, z) => driveNow({ x, z }), resetCar, scaleLights, ...(device.touch && { fly: () => touch.endTour(), menu: pause }) });
-  if (device.touch) touch = createTouch({ player: p, camera, looker, nav, tour, pause, toWorld: (x, z) => ({ x: x + current.offset.x, z: z + current.offset.z }), colliders: solids3d });
+  if (device.touch) touch = createTouch({ player: p, camera, looker, nav, tour, pause, mp, toWorld: (x, z) => ({ x: x + current.offset.x, z: z + current.offset.z }), colliders: solids3d });
   createGuide({ player: p, nav, paused }); // the first-visit guide (guide.js: once, keyboard and mouse only)
   // what the feedback dialog attaches (feedback.js shows it to the player before sending)
   setFeedbackContext(() => ({
