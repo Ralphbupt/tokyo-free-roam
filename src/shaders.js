@@ -1370,6 +1370,9 @@ export function buildingMaterial() {
           // Curtain wall panels get a consistent tint across each building.
           tint *= mix(vec3(1.0), mix(vec3(0.81, 0.98, 1.09), vec3(1.09, 0.96, 0.84), seed), glass);
           vec3 glassCol = mix(behind * tint, refl * mix(vec3(1.0), tint, 0.5), mirror * mix(1.0, 0.75, uNight));
+          // Silvery sky along the top edge of the recessed glazing.
+          float edgeLight = line(inPane.y, 0.962, 0.016, aa.y * 1.6) * near;
+          glassCol += edgeLight * (uSkyCol * 0.28 + uSunCol * sunFace * lit0 * 0.14);
           // spandrel glass on curtain walls: the opaque band at each floor
           if (style > 2.5 && style < 3.5) {
             float band = 1.0 - smoothstep(0.24, 0.27, fr.y);
@@ -1397,6 +1400,12 @@ export function buildingMaterial() {
             col = mix(vec3(0.32, 0.34, 0.36), vColor * 0.5, 0.4) * (0.62 + 0.38 * mix(slat, 0.55, clamp(fwidth(y * 2.6), 0.0, 1.0))) * light;
           }
 
+          // Selected high-rise rooflines have a continuous architectural light strip.
+          float parapet = line(y, top - 0.64, 0.16, max(fwidth(y), 0.025));
+          if (top > 52.0 && seed > 0.62 && plant < 0.5) {
+            vec3 trim = mix(vec3(1.0, 0.65, 0.32), vec3(0.29, 0.78, 1.0), step(0.82, seed));
+            col += trim * parapet * (0.15 + 1.32 * uNight) * (1.0 - smoothstep(450.0, 1800.0, dist));
+          }
           // ---- Times Square: the lower floors are covered in giant screens, each playing its own loop
           if (screens > 0.5 && y > gf && y < gf + 20.0 + 34.0 * hash21(vec2(seed * 13.0, 6.0)) && plant < 0.5) {
             float pw = 3.0 + floor(hash21(vec2(seed * 11.0, 1.0)) * 4.0), ph = 8.0 + 10.0 * hash21(vec2(seed * 17.0, 2.0));
@@ -1872,7 +1881,11 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
             vec2 c = g / cellSize, cf = fract(c), cw = fwidth(c);
             float joint = max(1.0 - smoothstep(0.0, cw.x * 1.5 + 0.012, min(cf.x, 1.0 - cf.x)), 1.0 - smoothstep(0.0, cw.y * 1.5 + 0.012, min(cf.y, 1.0 - cf.y)));
             float sharp = clamp(1.0 - max(cw.x, cw.y) * 2.2, 0.0, 1.0);
-            base *= 1.0 - level * sharp * (0.15 * joint - 0.07 * (hash21(floor(c)) - 0.5));
+            // Exposed aggregate, expansion joints and small differences between slabs.
+            float stone = hash21(floor(c));
+            float aggregate = (hash21(floor(g * 48.0)) - 0.5) * (1.0 - smoothstep(3.0, 15.0, eye));
+            base *= 1.0 - level * sharp * (0.24 * joint - 0.115 * (stone - 0.5) - 0.12 * aggregate);
+            base *= mix(vec3(0.91, 0.945, 0.985), vec3(1.02, 1.0, 0.97), stone * sharp);
             base *= 0.95 + 0.1 * vnoise(vWorld.xz * 0.08);                    // stains and wear, at any distance
             #if SURFACE == 1
             {
@@ -1933,6 +1946,11 @@ export function flatMaterial({ emissive = [0, 0, 0], decal = false, doubleSide =
           float across = vMarkA.x, along = vMarkA.y, lw = max(vMarkA.w, 2.0), edgeAt = vMarkB.z, seed = fract(vMarkA.z * 0.6180339);
           float pa = fwidth(along) + 1e-3, pc = fwidth(across) + 1e-3;
           float cellR = floor(along / 23.0), u = across / lw;
+          // Paired tyre paths and dust near the kerb, fading into a single tone at altitude.
+          float trackDist = abs(abs(fract(u) - 0.5) * lw - 0.73);
+          float track = 1.0 - smoothstep(0.07, 0.37 + pc, trackDist);
+          float dust = smoothstep(edgeAt - 0.38, edgeAt + 0.2, abs(across));
+          base *= 1.0 + (0.12 * dust - 0.095 * track) * (1.0 - smoothstep(0.08, 0.65, pc));
           float hR = hash21(vec2(cellR, floor(u + 8.0)) + seed * 91.0), hL = hash21(vec2(cellR + 0.5, seed * 37.0));
           float r0 = cellR * 23.0 + hL * 9.0, r1 = r0 + 3.0 + hL * 7.0;
           float inR = clamp((min(along - r0, r1 - along)) / pa + 0.5, 0.0, 1.0) * clamp((0.5 - abs(fract(u) - 0.5)) * lw / pc, 0.0, 1.0);

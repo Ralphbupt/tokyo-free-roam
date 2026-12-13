@@ -16,7 +16,7 @@ import { openSettings, settingsOpen } from './settings.js';
 import { openFeedback, feedbackOpen, feedbackAvailable } from './feedback.js';
 import { online, onOnline } from './online.js';
 
-export function createPauseMenu({ resume, fireworks = null }) {
+export function createPauseMenu({ resume, route, fireworks = null }) {
   const overlay = document.getElementById('overlay');
   const box = document.createElement('div');
   box.className = 'pm';
@@ -37,6 +37,12 @@ export function createPauseMenu({ resume, fireworks = null }) {
     return b;
   };
   const resumeBtn = item('pause.resume', () => resume(), 'pm-primary');
+  const stopRoute = item('pause.stopRoute', () => {
+    route.stop();
+    drawEntries();
+    focusAt(resumeBtn);
+  }, 'pm-route');
+  const destination = document.createElement('small');
   // 去看花火 and the festival's line under it; greyed (only saying when) until it is on or about to be
   const fwBtn = document.createElement('button');
   fwBtn.type = 'button';
@@ -80,11 +86,15 @@ export function createPauseMenu({ resume, fireworks = null }) {
   for (const ev of ['click', 'mousedown', 'mouseup']) box.addEventListener(ev, (e) => e.stopPropagation());
 
   const drawEntries = () => {
+    destination.textContent = route?.name() || '';
+    stopRoute.hidden = !destination.textContent;
+    stopRoute.append(destination);
     accountBtn.hidden = !(online.server && (online.signin || online.signedIn));
     accountBtn.textContent = accountLabel();
     fbBtn.hidden = !feedbackAvailable();
     drawFireworks();
   };
+  onLang(drawEntries);
   onOnline(drawEntries);
   const buttons = () => [...list.children].filter((b) => !b.hidden && !b.disabled);
   function focusAt(b) {

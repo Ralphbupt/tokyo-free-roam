@@ -31,8 +31,8 @@ export const ppmOf = (n) => 2 ** n / 16;
 export const spanOf = (n) => PX / ppmOf(n); // metres across a piece
 
 // ---------------------------------------------------------------- the look
-const OUT = { bg: '#1b1f26', water: '#162a3c', green: '#1c3024', road: '#363d48', bld: '#272c34' };
-const IN = { bg: '#2a2f37', water: '#1b3c58', pier: '#3d434c', plaza: '#363c45', green: '#2b5236', bld: '#434b58', street: '#a3adbd', foot: 'rgba(170, 178, 190, 0.25)', farBld: '#3a414c', farRoad: '#6f7888' };
+const OUT = { bg: '#1b1f26', water: '#162a3c', green: '#193a36', road: '#363d48', bld: '#272c34' };
+const IN = { bg: '#1e2a40', water: '#124966', pier: '#374b60', plaza: '#32435a', green: '#275c50', bld: '#3b506b', street: '#a6c1d4', foot: 'rgba(170, 178, 190, 0.25)', farBld: '#31455c', farRoad: '#758fa7' };
 
 // ---------------------------------------------------------------- shapes, packed
 // Many rings (outlines or lines) as one Float32Array of x, z; features are runs of rings with a box.

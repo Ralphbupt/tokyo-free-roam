@@ -500,6 +500,10 @@ function pause() {
 }
 overlay.addEventListener('click', start); // (a click outside the menu; the menu's own clicks stop at the menu)
 canvas.addEventListener('click', () => {
+  if (mp?.isInspecting()) {
+    if (locked() && player.active) mp.nextInspection();
+    return;
+  }
   if (player && !locked() && !tour && !touch) start();
 });
 document.addEventListener('pointerlockchange', () => {
@@ -1494,7 +1498,7 @@ async function boot() {
   });
   player = p;
   resize();
-  looker = createLook({ canvas, player: p, camera, orbit: (x, y) => mp?.orbit(x, y), isBusy: () => recorder.busy });
+  looker = createLook({ canvas, player: p, camera, orbit: (x, y) => mp?.orbit(x, y), zoomOrbit: steps => mp?.zoomOrbit(steps), isBusy: () => recorder.busy });
   onSettings((s) => {
     const c = s.controls;
     p.prefs = { flyPitchMove: c.flyPitchMove, autoCentre: c.autoCentre, centreDelay: c.centreDelay };
@@ -1534,6 +1538,13 @@ async function boot() {
   autoTune({ quality, settings, setPreset, onSettings, busy: () => recorder.busy });
   pauseMenu = createPauseMenu({
     resume: start,
+    route: {
+      name: () => nav.dest ? placeName(nav.dest) : '',
+      stop() {
+        touch?.cancelFlight();
+        nav.setDestination(null);
+      },
+    },
     // 去看花火: the festival on or soon, else (greyed) when the next one is
     fireworks: {
       line: () => (settings().game.festival === false ? '' : festState().line),

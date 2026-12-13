@@ -3,7 +3,7 @@
 #overlay.paused .card, #overlay.paused > .ss-lang { display: none; }
 .pm {
   width: min(300px, calc(100vw - 32px)); padding: 22px 20px 14px; border-radius: 16px; text-align: center;
-  background: rgba(12, 18, 28, 0.78); border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #0c182dec; border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); cursor: default;
 }
 .pm[hidden] { display: none; }
@@ -17,9 +17,9 @@ html:lang(en) .pm h2 { letter-spacing: 0.14em; text-indent: 0.14em; text-transfo
 }
 .pm-items button[hidden] { display: none; }
 .pm-items button:hover, .pm-items button:focus-visible { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.32); outline: none; }
-.pm-items button:focus-visible { box-shadow: 0 0 0 2px #ffd76a; }
-.pm-items .pm-primary { background: #ffd76a; border-color: #ffd76a; color: #1a1f27; font-weight: 600; }
-.pm-items .pm-primary:hover, .pm-items .pm-primary:focus-visible { background: #ffe08a; border-color: #ffe08a; }
+.pm-items button:focus-visible { box-shadow: 0 0 0 2px #98f5ea; }
+.pm-items .pm-primary { background: #98f5ea; border-color: #98f5ea; color: #1a1f27; font-weight: 600; }
+.pm-items .pm-primary:hover, .pm-items .pm-primary:focus-visible { background: #bdfff6; border-color: #bdfff6; }
 .pm-hint { margin: 12px 0 0; font-size: 11px; opacity: 0.5; }
 .pm footer { margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.1); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .pm-lang button { font-size: 11px; padding: 3px 9px; }
@@ -28,3 +28,12 @@ html:lang(en) .pm h2 { letter-spacing: 0.14em; text-indent: 0.14em; text-transfo
 /* 去看花火: the festival's line small under it; greyed while it only says when the next one is */
 .pm-items .pm-fw small { display: block; margin-top: 2px; font-size: 11px; letter-spacing: 0; opacity: 0.7; }
 .pm-items .pm-fw:disabled { cursor: default; opacity: 0.55; background: rgba(255, 255, 255, 0.03); border-color: rgba(255, 255, 255, 0.08); }
+.pm { width: min(344px, calc(100vw - 32px)); overflow-y: auto; max-height: calc(100dvh - 32px); }
+#overlay.paused { padding: 16px; }
+.pm h2 { letter-spacing: .1em; opacity: .95; font-size: 16px; }
+.pm .pm-route { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pm-route small { color: #ffdb81; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52%; }
+.pm-items .pm-primary::before { content: ''; display: inline-block; border: 6px solid transparent; border-right: none; border-left: 9px solid currentColor; margin-right: 9px; vertical-align: -1px; }
+.pm-items button:active { transform: translateY(1px); }
+.pm-hint, .pm-attr { opacity: .74; }
+.pm-lang button { min-height: 32px; }

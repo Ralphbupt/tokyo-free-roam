@@ -24,7 +24,7 @@ import * as THREE from 'three';
 import { Net, roomUrl } from './net.js';
 import { RemotePlayers, SelfSword } from './remote-players.js';
 import { COLOURS, EMOTES, FLAG_LIGHTS, FLAG_BOOST, FLAG_BRAKE, FLAG_REST, FLAG_TELEPORT, FX_FIREWORKS, TIME_MODES } from './net-protocol.js';
-import { profile, saveProfile } from './start-screen.js';
+import { profile, saveProfile, device } from './start-screen.js';
 import { NetHud } from './net-hud.js';
 import { settings, onSettings } from './settings.js';
 import { session } from './auth.js';
@@ -32,7 +32,7 @@ import { avatarSystem, avatarKey, avatarIndex, avatarInfo, carBump } from './ava
 import * as mecha from './mecha.js';
 import { mechaSystem, wireAv } from './mecha.js';
 import * as avatarKit from './avatars.js';
-import { t } from './i18n.js';
+import { t, tx } from './i18n.js';
 import { worldMap } from './world-frame.js';
 import { datasetOf } from './datasets.js';
 
@@ -320,9 +320,8 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       setInspecting(!inspecting);
       mp.chaseView = true;
       chaseFresh = true;
-      azimuth = Math.PI - 0.28 - player.yaw;
-      elevation = 0.08;
-      ui.toast(t(inspecting ? 'mecha.orbit' : 'mecha.on'));
+      if (inspecting) selectView(0, true);
+      else ui.toast(t('mecha.on'));
       return true;
     }
     if (code === 'KeyX') {
@@ -360,6 +359,50 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   };
   // Orbit independently of the pilot's heading, including in multiplayer.
   let inspecting = false, azimuth = 0, elevation = 0;
+  let zoom = 1, zoomTarget = 1, focusY = -1.35, preset = 0, turning = false;
+  const views = [
+    { key: 'mecha.full', angle: Math.PI - 0.28, y: -1.35, zoom: 1 },
+    { key: 'mecha.chest', angle: Math.PI + 0.24, y: -0.42, zoom: 1.92 },
+    { key: 'mecha.engines', angle: 0.32, y: -0.96, zoom: 1.77 },
+  ];
+  const dock = document.createElement('div');
+  dock.className = 'inspect-dock';
+  const buttons = views.map(({ key }, index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    tx(button, () => t(key));
+    button.addEventListener('click', () => selectView(index));
+    dock.append(button);
+    return button;
+  });
+  const hint = document.createElement('small');
+  const updateHint = () => {
+    dock.classList.toggle('locked', !!document.pointerLockElement);
+    hint.textContent = t(device.touch ? 'mecha.pinch' : document.pointerLockElement ? 'mecha.locked' : 'mecha.wheel');
+  };
+  document.addEventListener('pointerlockchange', updateHint);
+  dock.append(hint);
+  hud.append(dock);
+  function selectView(index, snap = false) {
+    preset = index;
+    const view = views[index];
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)));
+    turning = !snap;
+    zoomTarget = view.zoom;
+    if (snap) {
+      azimuth = view.angle - player.yaw;
+      elevation = 0.08;
+      zoom = view.zoom;
+      focusY = view.y;
+      updateHint();
+    }
+  }
+  mp.nextInspection = () => selectView((preset + 1) % views.length);
+  mp.zoomOrbit = (steps) => {
+    if (!inspecting) return false;
+    zoomTarget = Math.max(0.8, Math.min(2.4, zoomTarget * Math.exp(-steps * 0.15)));
+    return true;
+  };
   const setInspecting = (active) => {
     inspecting = active;
     hud.classList.toggle('inspecting', active);
@@ -368,6 +411,7 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
   mp.isInspecting = () => inspecting;
   mp.orbit = (dx, dy) => {
     if (!inspecting) return false;
+    turning = false;
     azimuth -= dx;
     elevation = Math.max(-0.65, Math.min(1.1, elevation - dy));
     return true;
@@ -379,9 +423,18 @@ export function createMultiplayer({ scene, camera, player, area, hud, env, rig =
       else {
         lens(0);
         // Fit both the wing span and the feet even on a portrait screen.
-        const radius = 1.45 + 3.52 / (Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect));
+        const view = views[preset], ease = 1 - Math.exp(-dt * 9);
+        if (turning) {
+          const delta = view.angle - player.yaw - azimuth;
+          azimuth += Math.atan2(Math.sin(delta), Math.cos(delta)) * ease;
+          elevation += (0.08 - elevation) * ease;
+        }
+        zoom += (zoomTarget - zoom) * ease;
+        focusY += (view.y - focusY) * ease;
+        const full = 1.45 + 3.52 / (Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect));
+        const radius = Math.max(2.95, full / zoom);
         target.copy(player.pos);
-        target.y += (sword.mecha?.lift || 0) - 1.35;
+        target.y += (sword.mecha?.lift || 0) + focusY;
         camera.position.setFromSphericalCoords(radius, Math.PI / 2 - elevation, azimuth).add(target);
         camera.position.y = Math.max(0.5, camera.position.y);
         camera.lookAt(target);

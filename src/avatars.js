@@ -56,11 +56,18 @@ const damp = (k, dt) => 1 - Math.exp(-k * dt);
 // The skinning: each vertex is moved by its part's matrix from the instance's row of uAvData.
 const SKIN_HEAD = /* glsl */ `
   uniform highp sampler2D uAvData;
+  #ifdef MECHA_ARMOUR
+    attribute float aFinish;
+    varying float vFinish;
+  #endif
   attribute vec4 aAv;
   attribute vec3 aGlow;
   varying vec3 vGlow;
   float avHidden;
   void avSkin(out vec3 p, out vec3 n, out vec3 c) {
+    #ifdef MECHA_ARMOUR
+      vFinish = aFinish;
+    #endif
     int inst = gl_InstanceID;
     vec4 head = texelFetch(uAvData, ivec2(0, inst), 0); // model, -, glow level, -
     vec4 acc = texelFetch(uAvData, ivec2(1, inst), 0);  // the player's colour
@@ -84,7 +91,11 @@ export function cityMaterial(tex) {
       .replace('gl_Position = projectionMatrix * viewMatrix * wp;', 'gl_Position = projectionMatrix * viewMatrix * wp; if (avHidden > 0.5) gl_Position = vec4(0.0, 0.0, -2.0, 1.0);');
     // the city's light, plus: a soft rim (a cartoon's outline of light, stronger at night so the shape
     // reads against dark streets), a little fill at night, and the glow of lanterns, bells and accents
-    shader.fragmentShader = 'varying vec3 vGlow;\n' + fs0.replace(
+    shader.fragmentShader = `varying vec3 vGlow;
+      #ifdef MECHA_ARMOUR
+        varying float vFinish;
+      #endif
+    ` + fs0.replace(
       'vec3 col = base * lambert(n, vWorld) + uEmissive * uNight;',
       `vec3 avV = normalize(cameraPosition - vWorld);
         float avRim = pow(1.0 - clamp(dot(n, avV), 0.0, 1.0), 2.5);
@@ -94,7 +105,16 @@ export function cityMaterial(tex) {
           float facing = max(dot(avV, n), 0.0);
           float shade = 1.0 - smoothstep(0.0, 0.65, dot(n, uSunDir));
           col += base * (0.12 + 0.22 * shade) * facing * (1.0 - 0.55 * uNight);
-          col += vec3(0.12, 0.17, 0.22) * avRim + vGlow * 0.24 * (1.0 - uNight);
+          // Clear coat on painted panels, broader sky reflections on exposed metal.
+          vec3 reflected = reflect(-avV, n);
+          float horizon = 1.0 - smoothstep(0.0, 0.32, abs(reflected.y - 0.16));
+          vec3 sky = mix(uFogCol, uZenith, smoothstep(0.15, 0.85, reflected.y));
+          vec3 studio = mix(vec3(0.055, 0.064, 0.09), sky, smoothstep(-0.2, 0.25, reflected.y));
+          studio += vec3(0.24, 0.33, 0.41) * horizon;
+          float glint = pow(clamp(dot(reflected, uSunDir), 0.0, 1.0), mix(112.0, 36.0, vFinish));
+          col = mix(col, studio, vFinish * (0.22 + 0.38 * avRim));
+          col += uSunCol * glint * vFinish * 0.85;
+          col += vec3(0.09, 0.16, 0.22) * avRim + vGlow * 0.24 * (1.0 - uNight);
         #endif
         `,
     );

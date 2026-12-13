@@ -21,7 +21,7 @@ const BASE = 0.0022;
 const SPIKE = 1500; // counts in one event: more is a glitch (some browsers send one huge jump after locking)
 const TAN35 = Math.tan((35 * Math.PI) / 180);
 
-export function createLook({ canvas, player, camera, orbit, isBusy = () => false }) {
+export function createLook({ canvas, player, camera, orbit, zoomOrbit, isBusy = () => false }) {
   let pending = { x: 0, y: 0 }; // counts not yet applied
   let smoothed = { x: 0, y: 0 };
   let skipNext = false;
@@ -104,6 +104,7 @@ export function createLook({ canvas, player, camera, orbit, isBusy = () => false
     if (!player.active || isBusy()) return;
     if (e.deltaX !== 0 || (e.deltaMode === 0 && Math.abs(e.deltaY) < 40 && e.deltaY % 1 !== 0)) trackpad = true;
     const steps = Math.max(-3, Math.min(3, (e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY) / 100)); // + = away / slower
+    if (zoomOrbit?.(steps)) return;
     const msg = player.zoom(steps);
     if (msg) say(msg);
   }, { passive: false });

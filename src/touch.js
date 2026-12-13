@@ -114,7 +114,8 @@ export function createTouch({ player, camera, looker, nav, tour, pause, mp, toWo
 
   // ---------------------------------------------------------------- fingers on the view
   // left part of the screen, lower two thirds: the joystick; anywhere else (or a second finger there): looking
-  let joyFinger = null, lookFinger = null;
+  let joyFinger = null, lookFinger = null, pinch = null;
+  const separation = () => Math.max(12, Math.hypot(lookFinger.x - pinch.x, lookFinger.y - pinch.y));
   const restAt = () => {
     const r = joy.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -124,9 +125,12 @@ export function createTouch({ player, camera, looker, nav, tour, pause, mp, toWo
     if (!started || touring || e.pointerType === 'mouse' || !player.active) return;
     e.preventDefault();
     canvas.setPointerCapture?.(e.pointerId);
-    if (!joyFinger && inJoyZone(e.clientX, e.clientY)) {
+    const rest = restAt();
+    const inspecting = mp.isInspecting();
+    if (inspecting && lookFinger && !pinch) {
+      pinch = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    } else if (!joyFinger && (inspecting ? Math.hypot(e.clientX - rest.x, e.clientY - rest.y) < R : inJoyZone(e.clientX, e.clientY))) {
       joyFinger = { id: e.pointerId, x0: e.clientX, y0: e.clientY };
-      const rest = restAt();
       joy.style.transform = `translate(${e.clientX - rest.x}px, ${e.clientY - rest.y}px)`;
       joy.classList.add('on');
       setKnob(0, 0);
@@ -138,6 +142,15 @@ export function createTouch({ player, camera, looker, nav, tour, pause, mp, toWo
     }
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (pinch && lookFinger && mp.isInspecting()) {
+      const finger = e.pointerId === pinch.id ? pinch : e.pointerId === lookFinger.id ? lookFinger : null;
+      if (!finger) return;
+      const before = separation();
+      finger.x = e.clientX;
+      finger.y = e.clientY;
+      mp.zoomOrbit(Math.log(before / separation()) / 0.15);
+      return;
+    }
     if (joyFinger && e.pointerId === joyFinger.id) setKnob(e.clientX - joyFinger.x0, e.clientY - joyFinger.y0);
     else if (lookFinger && e.pointerId === lookFinger.id) {
       const dx = e.clientX - lookFinger.x, dy = e.clientY - lookFinger.y;
@@ -154,7 +167,11 @@ export function createTouch({ player, camera, looker, nav, tour, pause, mp, toWo
       joy.classList.remove('on', 'boost');
       setKnob(0, 0);
     }
-    if (lookFinger && e.pointerId === lookFinger.id) lookFinger = null;
+    if (pinch?.id === e.pointerId) pinch = null;
+    if (lookFinger?.id === e.pointerId) {
+      lookFinger = pinch;
+      pinch = null;
+    }
   };
   canvas.addEventListener('pointerup', lift);
   canvas.addEventListener('pointercancel', lift);
@@ -220,7 +237,7 @@ export function createTouch({ player, camera, looker, nav, tour, pause, mp, toWo
     touch.begin();
   };
   function releaseAll() {
-    joyFinger = lookFinger = null;
+    joyFinger = lookFinger = pinch = null;
     joy.style.transform = '';
     joy.classList.remove('on', 'boost');
     setKnob(0, 0);
@@ -312,6 +329,7 @@ export function createTouch({ player, camera, looker, nav, tour, pause, mp, toWo
     player.vel.set(0, 0, 0);
   }
   function takeOver() { cancelAuto(); }
+  touch.cancelFlight = cancelAuto;
   touch.flying = () => !!auto;
   const wrap = (a) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
   touch.update = (dt) => {

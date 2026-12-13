@@ -114,6 +114,8 @@ function roadLampShape(arm) {
 function pathLampShape() {
   const s = new Shape();
   s.post(0, 0, 0, 3.6, 0.07, 0.055, [0.24, 0.27, 0.26], 6);
+  s.post(0, 0, 0, 0.24, 0.16, 0.115, DARK, 8);
+  s.post(0, 0, 3.46, 3.63, 0.065, 0.19, DARK, 8);
   const g = [1.7, 1.35, 0.85, 0];
   for (const [a, b, c, d] of [
     [[-0.15, 3.62, 0.15], [0.15, 3.62, 0.15], [0.15, 4.0, 0.15], [-0.15, 4.0, 0.15]],
@@ -121,6 +123,9 @@ function pathLampShape() {
     [[0.15, 3.62, 0.15], [0.15, 3.62, -0.15], [0.15, 4.0, -0.15], [0.15, 4.0, 0.15]],
     [[-0.15, 3.62, -0.15], [-0.15, 3.62, 0.15], [-0.15, 4.0, 0.15], [-0.15, 4.0, -0.15]],
   ]) s.quad(a, b, c, d, [0.92, 0.9, 0.82], null, g);
+  for (const x of [-0.15, 0.15]) for (const z of [-0.15, 0.15]) {
+    s.box(x - 0.013, 3.6, z - 0.013, x + 0.013, 4.0, z + 0.013, DARK, '-y+y');
+  }
   s.box(-0.2, 4.0, -0.2, 0.2, 4.08, 0.2, [0.22, 0.24, 0.23], '');
   return s;
 }
@@ -274,13 +279,24 @@ function busStopShape(shelter) {
     for (let k = 0; k < 16; k++) side > 0 ? s.idx.push(c0, f + k, f + ((k + 1) % 16)) : s.idx.push(c0, f + ((k + 1) % 16), f + k);
   }
   s.box(-0.22, 1.0, -0.06, 0.22, 1.6, 0.06, [0.92, 0.92, 0.9], ''); // timetable
+  // Recessed timetable, turquoise route header and alternating service rows.
+  s.box(-0.22, 1.49, -0.065, 0.22, 1.6, 0.07, [0.05, 0.41, 0.43], '');
+  for (let j = 0; j < 6; j++) {
+    const y = 1.06 + 0.068 * j;
+    s.quad([-0.17,y,0.063],[0.15,y,0.063],[0.15,y+0.023,0.063],[-0.17,y+0.023,0.063], j % 2 ? STEEL : DARK);
+  }
   if (shelter) {
     // a glass-backed shelter behind the stop (towards -z, away from the road), roof lit at night
     s.box(-1.9, 2.45, -1.7, 1.9, 2.55, -0.25, [0.75, 0.77, 0.78], '');
     s.quad([-1.9, 2.44, -0.3], [1.9, 2.44, -0.3], [1.9, 2.44, -1.6], [-1.9, 2.44, -1.6], [0.9, 0.9, 0.9], null, [1.1, 1.05, 0.95, 0]);
     for (const x of [-1.85, 1.85]) s.box(x - 0.04, 0, -1.65, x + 0.04, 2.45, -1.55, [0.6, 0.62, 0.63], '');
     s.box(-1.85, 0.25, -1.62, 1.85, 2.3, -1.58, [0.55, 0.62, 0.66], ''); // the back panel (glass, seen as grey)
-    s.box(-1.4, 0.42, -1.5, 1.4, 0.47, -1.2, [0.5, 0.45, 0.4], ''); // bench
+    s.box(-1.9, 2.45, -0.25, 1.9, 2.52, -0.226, [0.03, 0.48, 0.46]);
+    for (const x of [-1.15, 1.15]) s.box(x - 0.05, 0, -1.49, x + 0.05, 0.45, -1.19, DARK);
+    for (let j = 0; j < 3; j++) {
+      const z = -1.52 + j * 0.126;
+      s.box(-1.4, 0.42, z, 1.4, 0.48, z + 0.115, [0.59, 0.4, 0.25], '');
+    }
   }
   return s;
 }
@@ -296,14 +312,23 @@ function bollardShape() {
 function benchShape() {
   const s = new Shape();
   s.box(-0.9, 0, -0.22, 0.9, 0.38, 0.22, [0.6, 0.6, 0.58]); // granite block
-  s.box(-0.88, 0.38, -0.2, 0.88, 0.44, 0.2, [0.46, 0.33, 0.21], ''); // wooden seat
+  for (let i = 0; i < 4; i++) {
+    const z = -0.21 + i * 0.11;
+    s.box(-0.88, 0.38, z, 0.88, 0.44, z + 0.097, i % 2 ? [0.53, 0.36, 0.22] : [0.46, 0.31, 0.19]);
+  }
   return s;
 }
 function planterShape() {
   const s = new Shape();
   s.box(-1, 0, -0.5, 1, 0.6, 0.5, [0.56, 0.55, 0.53]);
   s.box(-0.92, 0.6, -0.42, 0.92, 0.66, 0.42, [0.22, 0.2, 0.16], '');
-  for (const x of [-0.6, 0, 0.6]) s.box(x - 0.27, 0.62, -0.3, x + 0.27, 1.0 + (x === 0 ? 0.15 : 0), 0.3, [0.16, 0.32, 0.14]);
+  // Clipped shrubs, with alternating warm new growth and shaded lower foliage.
+  for (let j = 0; j < 5; j++) {
+    const x = (j - 2) * 0.36, z = j % 2 ? -0.09 : 0.09, h = j % 2 ? 1.09 : 0.97;
+    s.post(x, z, 0.64, h - 0.1, 0.18, 0.29, [0.13, 0.32, 0.19], 7, false);
+    s.post(x, z, h - 0.1, h, 0.29, 0.17, j % 2 ? [0.33, 0.52, 0.21] : [0.22, 0.45, 0.24], 7);
+    for (const dx of [-0.08, 0.075]) s.post(x + dx, z - dx, h, h + 0.045, 0.025, 0.052, j % 2 ? [1, 0.73, 0.49] : [0.96, 0.48, 0.58], 5);
+  }
   return s;
 }
 function lampColumnShape() {

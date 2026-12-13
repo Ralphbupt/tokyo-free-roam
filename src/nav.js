@@ -25,12 +25,15 @@ const K_MAX = 3; // the big map's closest: screen pixels per metre
 const WORLD_SPAN = 15000; // m: the most it shows across its shorter side
 const FONT = `-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans', 'Noto Sans CJK JP', sans-serif`;
 const ICON = {
+  search: '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',
   in: '<path d="M12 5v14M5 12h14"/>',
   out: '<path d="M5 12h14"/>',
   me: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4"/><circle cx="12" cy="12" r="7"/>',
 };
 const svg = (d) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">${d}</svg>`;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const distanceLabel = d => d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m';
 
 export class Nav {
   // world (main.js): { init: the map engine's init message (map-engine.js), districts: [{ key, box }] (session
@@ -112,13 +115,7 @@ export class Nav {
       }
       if (e.repeat) return;
       if (e.code === 'Escape' || this.isMapKey?.(e)) this.closeMap(null);
-      else if (e.code === 'KeyF') {
-        // straight over to the search box (the game stays paused in between)
-        this.mapOpen = false;
-        this.mapEl.classList.remove('show');
-        this.layer.trim();
-        this.openSearch();
-      }
+      else if (e.code === 'KeyF') this._mapSearch();
     }, true);
     window.addEventListener('keyup', (e) => (this.mapOpen || this.asking) && e.stopImmediatePropagation(), true);
   }
@@ -143,9 +140,12 @@ export class Nav {
         uniform float uTime;
         varying float vH;
         void main() {
-          float pulse = 0.75 + 0.25 * sin(uTime * 3.0 - vH * 30.0);
-          float a = (0.12 + 0.5 * pow(1.0 - vH, 2.0)) * pulse;
-          gl_FragColor = vec4(vec3(1.0, 0.8, 0.3) * a, 1.0);
+          // A soft amber shaft with one rising band, fading into the skyline.
+          float band = fract(vH * 2.0 - uTime * 0.38);
+          float pulse = 1.0 - smoothstep(0.0, 0.08, abs(band - 0.5));
+          float fade = 1.0 - smoothstep(0.18, 1.0, vH);
+          float a = (0.095 + 0.14 * pulse + 0.17 * exp(-vH * 12.0)) * fade;
+          gl_FragColor = vec4(vec3(1.0, 0.74, 0.22) * a, 1.0);
         }`,
     });
     this.beacon = new THREE.Mesh(geo, mat);
@@ -252,11 +252,33 @@ export class Nav {
     transit.addPlaces(this.city.places);
   }
 
+  _mapSearch() {
+    this.mapOpen = false;
+    this.mapEl.classList.remove('show');
+    this.layer.trim();
+    this.openSearch();
+    this.input.focus(); // Keep the tap gesture for the iOS keyboard.
+  }
+
   _wireSearch() {
     const box = (this.box = document.getElementById('search'));
     const input = (this.input = document.getElementById('search-input'));
     const list = (this.list = document.getElementById('search-results'));
+    const heading = document.createElement('div');
+    heading.className = 'search-heading';
+    list.before(heading);
+    input.setAttribute('role', 'combobox');
+    input.setAttribute('aria-controls', list.id);
+    input.setAttribute('aria-autocomplete', 'list');
+    list.setAttribute('role', 'listbox');
     let results = [], index = 0;
+    const suggestions = () => {
+      const me = this._me();
+      const distance = p => Math.hypot(p.x - me.x, p.z - me.z);
+      return this.city.places.filter(p => p.pin || p.star)
+        .map(p => this._sess(p, this.offset.x, this.offset.z))
+        .sort((a, b) => distance(a) - distance(b)).slice(0, 5);
+    };
     // a few of this district's sights, as examples of what to type
     // (names in the chosen language, src/i18n.js; the search itself matches English, Japanese and Chinese)
     this.famous = this.city.places.filter((p) => p.pin && p.zh).slice(0, 3);
@@ -266,15 +288,32 @@ export class Nav {
       render();
     };
     const render = () => {
-      list.innerHTML = '';
+      const me = this._me();
+      input.setAttribute('aria-label', t('search.ph'));
+      heading.hidden = !results.length;
+      heading.textContent = input.value.trim() ? t('search.pick') : t('search.local');
+      const distance = document.createElement('span');
+      distance.textContent = t('search.distance');
+      heading.append(distance);
+      list.replaceChildren();
+      input.removeAttribute('aria-activedescendant');
       results.forEach((p, i) => {
         const li = document.createElement('li');
-        if (i === index) li.className = 'on';
+        li.id = 'search-option-' + i;
+        li.setAttribute('role', 'option');
+        li.setAttribute('aria-selected', String(i === index));
+        if (i === index) {
+          li.className = 'on';
+          input.setAttribute('aria-activedescendant', li.id);
+        }
         const name = document.createElement('b');
         const sub = placeSub(p);
-        name.textContent = sub ? `${placeName(p)}  ${sub}` : placeName(p);
+        name.textContent = placeName(p);
+        const note = document.createElement('em');
+        note.textContent = [sub, p.h && !p.station ? t('search.height') + ' ' + Math.round(p.h) + ' m' : ''].filter(Boolean).join(' · ');
+        if (note.textContent) name.append(note);
         const info = document.createElement('span');
-        info.textContent = p.h ? `${Math.round(p.h)} m` : '';
+        info.textContent = distanceLabel(Math.hypot(p.x - me.x, p.z - me.z));
         li.append(name, info);
         // a station: the lines that stop there, each a coloured dot and its name
         if (p.station && p.station.lines.length) {
@@ -307,23 +346,26 @@ export class Nav {
     };
     this.relabel();
     input.addEventListener('input', () => {
-      results = this.find(input.value);
+      results = input.value.trim() ? this.find(input.value) : suggestions();
       index = 0;
+      list.scrollTop = 0;
       render();
     });
     input.addEventListener('keydown', (e) => {
       e.stopPropagation();
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') this.closeSearch(null);
       else if (e.key === 'Enter') this.closeSearch(results[index] || null);
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         index = (index + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % Math.max(results.length, 1);
         render();
+        list.children[index]?.scrollIntoView({ block: 'nearest' });
       }
     });
     input.addEventListener('keyup', (e) => e.stopPropagation());
     this._resetSearch = () => {
-      results = [];
+      results = suggestions();
       index = 0;
       input.value = '';
       render();
@@ -337,6 +379,8 @@ export class Nav {
     this.onOpen();
     this._resetSearch();
     this.box.classList.add('show');
+    this.input.setAttribute('aria-expanded', 'true');
+    this.list.scrollTop = 0;
     // focus after the key that opened the box has finished, so its letter is not typed into it
     setTimeout(() => this.input.focus(), 0);
   }
@@ -346,6 +390,7 @@ export class Nav {
     if (!this.searching) return;
     this.searching = false;
     this.box.classList.remove('show');
+    this.input.setAttribute('aria-expanded', 'false');
     this.input.blur();
     if (!place) return this.onClose();
     this.choose(place).then((ok) => {
@@ -500,13 +545,17 @@ export class Nav {
       }
       const name = placeName(this.dest);
       hudDest.row.hidden = false;
-      hudDest.text.textContent = `${name} · ${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'}`;
+      hudDest.text.textContent = `${name} · ${distanceLabel(d)}`;
+      const turn = Math.atan2(this.dest.x - focus.x, focus.z - this.dest.z) - heading;
+      hudDest.row.style.setProperty('--bearing', turn + 'rad');
+      hudDest.row.classList.add('navigating');
       if (d < 45) {
+        this.setDestination(null);
         this.arrived = 4;
         this.arrivedName = name;
-        this.setDestination(null);
       }
     } else if (this.arrived > 0) {
+      hudDest.row.classList.remove('navigating');
       this.arrived -= dt;
       hudDest.row.hidden = false;
       hudDest.text.textContent = t('nav.arrived', { name: this.arrivedName });
@@ -529,6 +578,17 @@ export class Nav {
     ctx.beginPath();
     ctx.moveTo(p[0] + ox, p[1] + oz);
     for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i] + ox, p[i + 1] + oz);
+  }
+
+  _headingCone(ctx, x, y, radius) {
+    const cone = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    cone.addColorStop(0, 'rgba(102, 250, 226, .55)');
+    cone.addColorStop(1, 'rgba(102, 250, 226, 0)');
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, radius, -2.16, -0.98);
+    ctx.fillStyle = cone;
+    ctx.fill();
   }
 
   _drawMinimap(focus, heading, altitude) {
@@ -557,6 +617,11 @@ export class Nav {
       ctx.lineWidth = 3.2 * u;
       ctx.lineJoin = ctx.lineCap = 'round';
       if (this.route.direct) ctx.setLineDash([7 * u, 6 * u]);
+      ctx.save();
+      ctx.strokeStyle = '#101c31';
+      ctx.lineWidth *= 1.85;
+      ctx.stroke();
+      ctx.restore();
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -581,14 +646,19 @@ export class Nav {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ff7a6a';
-    ctx.fillText('N', c + sin * (rim - size * 0.07), c - cos * (rim - size * 0.07));
+    ctx.lineWidth = size * 0.018;
+    ctx.strokeStyle = '#09172b';
+    const nx = c + sin * (rim - size * 0.07), ny = c - cos * (rim - size * 0.07);
+    ctx.strokeText('N', nx, ny);
+    ctx.fillText('N', nx, ny);
+    this._headingCone(ctx, c, c, size * 0.27);
     ctx.beginPath();
     ctx.moveTo(c, c - size * 0.06);
     ctx.lineTo(c + size * 0.04, c + size * 0.045);
     ctx.lineTo(c, c + size * 0.022);
     ctx.lineTo(c - size * 0.04, c + size * 0.045);
     ctx.closePath();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#9bfff0';
     ctx.fill();
     ctx.lineWidth = size * 0.01;
     ctx.strokeStyle = '#1a1f27';
@@ -631,7 +701,7 @@ export class Nav {
   _makeBigMap() {
     const el = (this.mapEl = document.createElement('div'));
     el.id = 'bigmap';
-    el.innerHTML = `<canvas></canvas><div class="map-ctl"><button type="button" data-z="in">${svg(ICON.in)}</button><button type="button" data-z="out">${svg(ICON.out)}</button><button type="button" data-z="me">${svg(ICON.me)}</button></div>` +
+    el.innerHTML = `<canvas></canvas><div class="map-ctl"><button type="button" data-z="in">${svg(ICON.in)}</button><button type="button" data-z="out">${svg(ICON.out)}</button><button type="button" data-z="me">${svg(ICON.me)}</button><button type="button" data-z="search">${svg(ICON.search)}</button></div>` +
       '<aside class="panel"><b></b><h4></h4><div class="groups"></div><label><input type="checkbox"> <span></span></label><p></p></aside>';
     document.body.append(el);
     const cv = (this.mapCanvas = el.querySelector('canvas'));
@@ -640,6 +710,7 @@ export class Nav {
     for (const b of el.querySelectorAll('.map-ctl button'))
       b.addEventListener('click', () => {
         const a = this._region();
+        if (b.dataset.z === 'search') return this._mapSearch();
         if (b.dataset.z === 'me') {
           const me = this._me();
           this.view.cx = me.x;
@@ -793,8 +864,8 @@ export class Nav {
     label.querySelector('input').checked = this.transit?.mode === 'all';
     label.querySelector('span').textContent = t('map.city');
     aside.querySelector('p').textContent = t('map.hint', { key: this.mapKeyName?.() || 'T' });
-    const [zin, zout, me] = this.mapEl.querySelectorAll('.map-ctl button');
-    for (const [b, key] of [[zin, 'map.zoomin'], [zout, 'map.zoomout'], [me, 'map.recenter']]) {
+    const [zin, zout, me, search] = this.mapEl.querySelectorAll('.map-ctl button');
+    for (const [b, key] of [[zin, 'map.zoomin'], [zout, 'map.zoomout'], [me, 'map.recenter'], [search, 'touch.search']]) {
       b.title = t(key);
       b.setAttribute('aria-label', t(key));
     }
@@ -890,6 +961,11 @@ export class Nav {
       ctx.lineWidth = 3 / k;
       ctx.lineJoin = ctx.lineCap = 'round';
       if (this.route.direct) ctx.setLineDash([8 / k, 7 / k]);
+      ctx.save();
+      ctx.strokeStyle = '#101c31';
+      ctx.lineWidth *= 1.85;
+      ctx.stroke();
+      ctx.restore();
       ctx.stroke();
       ctx.setLineDash([]);
     }
@@ -957,13 +1033,14 @@ export class Nav {
     ctx.save();
     ctx.translate(X(me.x), Y(me.z));
     ctx.rotate(this.heading || 0);
+    this._headingCone(ctx, 0, 0, 68);
     ctx.beginPath();
     ctx.moveTo(0, -12);
     ctx.lineTo(8, 9);
     ctx.lineTo(0, 4.5);
     ctx.lineTo(-8, 9);
     ctx.closePath();
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#9bfff0';
     ctx.fill();
     ctx.lineWidth = 2;
     ctx.strokeStyle = '#1a1f27';

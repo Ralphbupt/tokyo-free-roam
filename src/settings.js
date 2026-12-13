@@ -491,7 +491,7 @@ function bindKey(code, slot, key) {
 function draw() {
   if (!menu) return;
   menu.querySelector('h2').textContent = t('title');
-  menu.querySelector('.st-close').textContent = `${t('close')}  Esc`;
+  menu.querySelector('.st-close').textContent = device.touchOnly ? t('close') : `${t('close')}  Esc`;
   menu.querySelector('.st-reset').textContent = t('resetTab');
   const fb = menu.querySelector('.st-feedback');
   fb.textContent = T('pause.feedback');
@@ -501,12 +501,15 @@ function draw() {
     const b = document.createElement('button');
     b.type = 'button';
     b.role = 'tab';
+    b.setAttribute('aria-selected', String(k === tab));
     b.textContent = t(k);
     b.classList.toggle('on', k === tab);
-    b.addEventListener('click', () => { tab = k; draw(); });
+    b.addEventListener('click', () => { tab = k; draw(); menu.querySelector('.st-tabs button.on').focus(); });
     return b;
   }));
   const body = menu.querySelector('.st-body');
+  if (body.dataset.tab !== tab) body.scrollTop = 0;
+  body.dataset.tab = tab;
   body.replaceChildren();
   ({ controls: drawControls, graphics: drawGraphics, audio: drawAudio, game: drawGame, account: drawAccount, language: drawLanguage })[tab](body);
 }
@@ -518,6 +521,7 @@ function row(body, label, desc, control) {
   r.dataset.desc = desc;
   const l = document.createElement('label');
   l.textContent = label;
+  if (control.classList.contains('st-toggle')) l.htmlFor = control.id;
   r.append(l, control);
   body.append(r);
   return r;
@@ -547,6 +551,7 @@ function toggle(path, after) {
   const input = document.createElement('input');
   input.type = 'checkbox';
   input.className = 'st-toggle';
+  input.id = 'toggle-' + path;
   input.checked = !!current[a][b];
   input.addEventListener('change', () => { set(path, input.checked); after?.(); });
   return input;

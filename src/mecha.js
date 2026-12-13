@@ -45,10 +45,16 @@ const FIN_LENGTH = [1.35, 1.85, 1.62];
 function mechaModel(type) {
   const b = new Builder(type), near = type === 0;
   let part = P.body;
-  const add = (geometry, color, matrix, glow) => b.add(geometry, {
-    part, color, m: matrix, glow, accent: color === enamel ? 0.84 : 0,
-    accentGlow: color === enamel ? 0.14 : 0,
-  });
+  b.finish = [];
+  const add = (geometry, color, matrix, glow) => {
+    b.add(geometry, {
+      part, color, m: matrix, glow, accent: color === enamel ? 0.84 : 0,
+      accentGlow: color === enamel ? 0.14 : 0,
+    });
+    // Builder indexes extrusions, so use the final vertex count here.
+    const finish = glow || color === rubber ? 0 : color === steel || color === copper ? 235 : color === frame ? 65 : 125;
+    while (b.finish.length < b.pos.length / 3) b.finish.push(finish);
+  };
   const block = (at, size, color, rot, glow) => {
     const bevel = near && Math.min(...size) > 0.09;
     add(rbox(...size, 0.04, bevel ? 1 : 0), color, M(at, rot), glow);
@@ -75,8 +81,6 @@ function mechaModel(type) {
   if (near) {
     disc([0, 2.84, -0.86], 0.141, 0.018, navy, undefined, 8);
     disc([0, 2.84, -0.875], 0.094, 0.02, ice, core, 8);
-  }
-  if (near) {
     for (let i = 0; i < 3; i++) {
       block([0, 2.04 + i * 0.17, -0.39 - i * 0.04], [0.68 + i * 0.09, 0.126, 0.22], steel, [-0.18, 0, 0]);
     }
@@ -129,8 +133,14 @@ function mechaModel(type) {
       plate(s, [[0.44,3.03],[0.85,3.16],[0.8,2.98],[0.46,2.86]], -0.732, 0.04, rubber, 0.006);
       for (let j = 0; j < 4; j++) block([s * (0.49 + j * 0.09), 2.963 + j * 0.029, -0.758], [0.039, 0.113, 0.04], steel, [0, 0, -s * 0.2]);
       for (let j = 0; j < 3; j++) block([s * 0.55, 2.51 + j * 0.073, -0.616], [0.26, 0.034, 0.032], j === 2 ? ice : steel, [0, 0, s * 0.31], j === 2 ? strip : undefined);
-      block([s * 0.49, 2.91, 1.06], [0.23, 0.88, 0.19], shell);
-      block([s * 0.49, 3.12, 1.162], [0.24, 0.15, 0.02], enamel);
+      // Shoulder-to-engine fairings, with the hinge pins recessed in the side rails.
+      plate(s, [[0.3,3.32],[0.52,3.48],[0.73,3.29],[0.62,2.51],[0.4,2.41],[0.31,2.6]], 1.04, 0.19, shell);
+      plate(s, [[0.34,2.94],[0.66,2.88],[0.63,2.73],[0.37,2.79]], 1.166, 0.024, enamel, 0.004);
+      disc([s * 0.5, 3.14, 1.17], 0.177, 0.065, frame);
+      disc([s * 0.5, 3.14, 1.212], 0.126, 0.044, steel, undefined, 8);
+      disc([s * 0.5, 3.14, 1.244], 0.058, 0.03, ice, strip, 6);
+      plate(s, [[0.05,2.07],[0.56,2.16],[0.67,1.67],[0.29,1.39],[0.06,1.54]], 0.45, 0.15, navy);
+      block([s * 0.34, 1.76, 0.545], [0.43, 0.089, 0.04], steel, [0, 0, s * 0.19]);
       plate(s, [[0.17,1.86],[0.57,1.89],[0.66,1.37],[0.3,1.29]], -0.462, 0.14, steel);
     }
 
@@ -142,11 +152,18 @@ function mechaModel(type) {
     plate(s, [[0.91,2.16],[1.36,2.31],[1.5,1.99],[1.37,1.47],[0.92,1.52]], 0.015, 0.65, navy, 0.04);
     block([s * 1.15, 1.3, -0.02], [0.48, 0.39, 0.51], rubber);
     if (near) {
-      block([s * 1.33, 3.42, 0.04], [0.135, 0.223, 1.146], enamel, [0, 0, s * 0.12]);
+      plate(s, [[1.23,3.51],[1.37,3.52],[1.46,3.25],[1.32,3.26]], 0.04, 1.145, enamel, 0.004);
       for (const face of [-1, 1]) {
         const z = 0.08 + face * 0.515;
         block([s * 1.38, 2.981, z], [0.48, 0.162, 0.047], rubber);
         for (let i = 0; i < 3; i++) block([s * (1.24 + i * 0.135), 2.98, z + face * 0.03], [0.076, 0.104, 0.02], copper, [0, 0, -s * 0.27]);
+      }
+      // Inset gauntlet spines and two offset service stripes on the left shoulder.
+      plate(s, [[1.0,2.11],[1.31,2.23],[1.42,2.02],[1.3,1.68],[1.06,1.64]], 0.37, 0.12, steel);
+      block([s * 1.22, 1.94, 0.45], [0.16, 0.41, 0.043], frame, [0, 0, -s * 0.18]);
+      block([s * 1.22, 1.94, 0.478], [0.052, 0.27, 0.018], ice, [0, 0, -s * 0.18], strip);
+      if (s < 0) for (const offset of [0, 0.075]) {
+        block([s * (1.13 + offset), 3.391, 0.04], [0.043, 0.211, 1.152], navy, [0, 0, 0.19]);
       }
       disc([s * 1.11, 2.39, -0.21], 0.184, 0.12, steel);
       disc([s * 1.11, 2.39, -0.285], 0.102, 0.035, rubber);
@@ -166,6 +183,8 @@ function mechaModel(type) {
     plate(s, [[0.1,0.81],[0.34,0.98],[0.62,0.8],[0.53,0.54],[0.28,0.46]], -0.36, 0.24, steel);
     block([s * 0.36, -0.536, -0.12], [0.65, 0.3, 1.04], frame);
     if (near) {
+      add(cyl(0.177, 0.177, 0.095, 10), steel, M([s * 0.645, 0.73, 0.02], [0, 0, Math.PI / 2]));
+      add(cyl(0.104, 0.104, 0.11, 8), frame, M([s * 0.65, 0.73, 0.02], [0, 0, Math.PI / 2]));
       block([s * 0.36, 0.731, -0.502], [0.29, 0.082, 0.035], enamel);
       block([s * 0.36, 0.09, -0.405], [0.12, 0.64, 0.044], frame);
       block([s * 0.36, 0.14, -0.434], [0.043, 0.43, 0.02], ice, undefined, strip);
@@ -197,16 +216,25 @@ function mechaModel(type) {
     const mount = M(NOZZLE(s), [-0.35, 0, 0]);
     add(cyl(0.156, 0.254, 0.5, 12), steel, mount.clone().multiply(M([0,-0.25,0])));
     add(cyl(0.191, 0.191, 0.04, 12), ice, mount.clone().multiply(M([0,-0.5,0])), core);
-    if (near) add(cyl(0.225, 0.241, 0.09, 12), frame, mount.clone().multiply(M([0,-0.399,0])));
+    if (near) {
+      add(cyl(0.19, 0.2, 0.125, 12), frame, mount.clone().multiply(M([0,-0.11,0])));
+      add(cyl(0.206, 0.211, 0.046, 12), ice, mount.clone().multiply(M([0,-0.212,0])), strip);
+      add(cyl(0.244, 0.263, 0.1, 12), frame, mount.clone().multiply(M([0,-0.407,0])));
+      for (let j = 0; j < 8; j++) {
+        const a = j * Math.PI / 4;
+        const rib = mount.clone().multiply(M([0, 0, 0], [0, a, 0])).multiply(M([0, -0.352, 0.231], [-0.19, 0, 0]));
+        add(rbox(0.09, 0.202, 0.036), steel, rib);
+      }
+    }
   }
   return b;
 }
 
 function buildGeometry() {
-  const pos = [], nor = [], col = [], glw = [], av = [], idx = [];
+  const pos = [], nor = [], col = [], glw = [], av = [], idx = [], finish = [];
   for (const b of [mechaModel(0), mechaModel(1)]) {
     const base = pos.length / 3;
-    for (const [to, from] of [[pos, b.pos], [nor, b.nor], [col, b.col], [glw, b.glw], [av, b.av]]) for (const v of from) to.push(v); // (too many for push(...))
+    for (const [to, from] of [[pos, b.pos], [nor, b.nor], [col, b.col], [glw, b.glw], [av, b.av], [finish, b.finish]]) for (const v of from) to.push(v); // (too many for push(...))
     for (const i of b.idx) idx.push(base + i);
   }
   const g = new THREE.BufferGeometry();
@@ -214,6 +242,7 @@ function buildGeometry() {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
   g.setAttribute('aGlow', new THREE.Float32BufferAttribute(glw, 3));
+  g.setAttribute('aFinish', new THREE.Uint8BufferAttribute(finish, 1, true));
   g.setAttribute('aAv', new THREE.Float32BufferAttribute(av, 4));
   g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
   return g;
@@ -250,9 +279,11 @@ function flameMaterial() {
       varying float vT, vFace, vB;
       varying vec3 vCol;
       void main() {
-        float along = pow(1.0 - vT, 1.6);
+        float along = pow(max(0.0, 1.0 - vT), 1.45);
         float body = pow(vFace, 1.3);
-        vec3 c = vCol * body * along * vB * (0.9 + 0.1 * sin(vT * 23.0 - vB * 7.0));
+        float plume = 0.5 + 0.5 * cos(vT * 28.0 - vB * 0.6);
+        vec3 gas = mix(vCol, vec3(0.13, 0.29, 1.0), smoothstep(0.12, 0.88, vT));
+        vec3 c = gas * body * along * vB * (0.83 + 0.47 * plume * plume);
         gl_FragColor = vec4(clamp(c, 0.0, 8.0), 0.0);
       }`,
   });
@@ -610,7 +641,8 @@ export class MechaRig {
     };
     // unfolding: the legs, then the arms and head, then the wings (staggered)
     const kLeg = ease((k - 0.05) / 0.6), kArm = ease((k - 0.15) / 0.6), kHead = ease((k - 0.3) / 0.6), kWing = ease((k - 0.35) / 0.65);
-    // wings
+    // Differential wing sweep follows banking, fading out as the air brakes open.
+    const bank = this.roll * (1 - b) * kWing;
     for (const [s, parts] of [[-1, [P.wl0, P.wl1, P.wl2]], [1, [P.wr0, P.wr1, P.wr2]]]) {
       parts.forEach((idx, j) => {
         let th = lerp(WINGS.hover.th[j], WINGS.fast.th[j], f) + (Math.sin(t * 1.25 - j * 0.45) * 1.7 + Math.sin(t * 2.9 + j) * 1.5) * still; // (a slow beat at a hover)
@@ -618,7 +650,8 @@ export class MechaRig {
         th = lerp(WINGS.folded.th[j], th, kWing);
         let sw = lerp(lerp(WINGS.hover.sweep + 0.06 * Math.sin(t * 1.25 + 0.8) * still, WINGS.fast.sweep, f), WINGS.brake.sweep, b);
         sw = lerp(WINGS.folded.sweep, sw, kWing);
-        const spread = (th - WING_ANG[j]) * D2R;
+        sw += s * bank * (0.14 + j * 0.042);
+        const spread = (th - WING_ANG[j]) * D2R - s * bank * 0.12;
         part(idx, HINGE(s), [0, -s * sw, s * spread]); // (spread in the hinge plane, then swept back about the hinge)
       });
     }
@@ -642,7 +675,7 @@ export class MechaRig {
       out[shin].copy(out[idx]).multiply(_m.makeTranslation(kp[0], kp[1], kp[2])).multiply(_n.makeRotationFromQuaternion(_q)).multiply(_m.makeTranslation(-kp[0], -kp[1], -kp[2]));
     }
     // the head looks where it flies (up from the body when level), and pops up as it unfolds
-    part(P.head, [0, 3.35, 0.24], [lerp(-0.5, 0.95 * f - 0.25 * b + 0.04 * Math.sin(t * 0.9), kHead), 0.05 * Math.sin(t * 0.6) * still, 0], [0, lerp(-0.35, 0, kHead), 0]);
+    part(P.head, [0, 3.35, 0.24], [lerp(-0.5, 0.95 * f - 0.25 * b + 0.04 * Math.sin(t * 0.9), kHead), 0.05 * Math.sin(t * 0.6) * still + bank * 0.28, -bank * 0.27], [0, lerp(-0.35, 0, kHead), 0]);
     // Tilt the engines with the flight path.
     part(P.core, CORE, [0, 0, t * 0.35 + 1.2 * f]);
     part(P.thr, NOZZLE(1), [0.56 * f * (1 - b) - 0.2 * b, 0, 0]);

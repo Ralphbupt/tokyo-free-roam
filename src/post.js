@@ -108,9 +108,13 @@ const GRADE = /* glsl */ `
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.22 + 0.1 * (1.0 - uNight));
     // warm the lights and cool the shadows, more at night
     c *= mix(vec3(0.985, 0.995, 1.03), vec3(1.03, 1.0, 0.96), smoothstep(0.1, 0.75, l));
+    // Preserve colour in dark alleys and bring out warm light around sunset.
+    float dusk = 4.0 * uNight * (1.0 - uNight);
+    c += vec3(0.009, 0.016, 0.029) * (1.0 - smoothstep(0.03, 0.38, l)) * uNight;
+    c += vec3(0.036, 0.009, -0.012) * dusk * smoothstep(0.28, 0.82, l);
     // the corners fall off a little, as through a lens
     vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0);
-    c *= 1.0 - (0.2 + 0.1 * uNight) * smoothstep(0.35, 1.05, length(d));
+    c *= 1.0 - (0.15 + 0.08 * uNight) * smoothstep(0.35, 1.05, length(d));
     // fine grain hides banding in skies and night gradients
     float g = fract(sin(dot(vUv * 1000.0 + fract(uTime) * 61.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     c += g * 0.012;

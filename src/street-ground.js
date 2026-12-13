@@ -211,6 +211,10 @@ export const PAVEMENT_GLSL = /* glsl */ `
       float j = max(joints(x, 0.3, 0.006, pa), joints(d, 0.15, 0.006, pd));
       float tone = 0.92 + 0.12 * hash21(cellId + floor(world.xz * 0.01));
       col = vec3(0.7, 0.68, 0.64) * mix(1.0, tone, clamp(1.5 - max(pa, pd) * 8.0, 0.0, 1.0)) * (1.0 - 0.18 * j);
+      // Cool stone edging and a fine sunlit lip on the leading edge of each paver.
+      float border = boxCover(d - 0.33, 0.15, pd) + boxCover(d - sw + 0.15, 0.15, pd);
+      float lip = joints(x - 0.012, 0.3, 0.005, pa) + joints(d - 0.012, 0.15, 0.005, pd);
+      col *= mix(vec3(1.0), vec3(0.71, 0.76, 0.84), min(border, 1.0)) * (1.0 + 0.13 * lip);
       // darker bands across wide pavements
       if (sw > 3.6) col *= 1.0 - 0.12 * boxCover(abs(fract(along / 3.0 + 0.5) - 0.5) * 3.0, 0.1, pa);
       // the tactile line, and at a junction end the warning pad
@@ -229,7 +233,8 @@ export const PAVEMENT_GLSL = /* glsl */ `
         vec2 q = fract(vec2(along, d) / 0.075) - 0.5;
         float dots = 1.0 - smoothstep(0.18, 0.28, length(q));
         float relief = pad > line ? dots : bars;
-        yellow *= 1.0 - detail * 0.16 * (1.0 - relief);
+        yellow *= 1.0 - detail * 0.26 * (1.0 - relief);
+        yellow *= 1.0 - 0.18 * joints(along, 0.3, 0.005, pa);
         col = mix(col, yellow, tactile);
       }
     }

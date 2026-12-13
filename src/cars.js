@@ -128,10 +128,13 @@ function lightsGeometry() {
     for (let i = 0; i < 4; i++) col.push(...c);
     idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
   };
-  lamp(-0.33, 0.6, -0.505, 0.085, 0.04, [2.1, 2.0, 1.7]);
-  lamp(0.33, 0.6, -0.505, 0.085, 0.04, [2.1, 2.0, 1.7]);
-  lamp(-0.36, 0.68, 0.505, 0.07, 0.035, [3.2, 0.2, 0.1]);
-  lamp(0.36, 0.68, 0.505, 0.07, 0.035, [3.2, 0.2, 0.1]);
+  // White running lights with an amber corner, and L-shaped tail lenses.
+  for (const side of [-1, 1]) {
+    lamp(side * 0.33, 0.6, -0.505, 0.088, 0.031, [2.25, 2.22, 2.1]);
+    lamp(side * 0.427, 0.59, -0.505, 0.014, 0.024, [1.65, 0.69, 0.12]);
+    lamp(side * 0.346, 0.694, 0.505, 0.086, 0.021, [3.2, 0.12, 0.076]);
+    lamp(side * 0.41, 0.634, 0.505, 0.022, 0.039, [2.52, 0.09, 0.056]);
+  }
   // the beam on the road: a fan widening ahead of the car, brightest a few metres out
   const rows = [[-0.52, 0], [-0.95, 0.09], [-1.7, 0.07], [-2.8, 0.03], [-4.0, 0]], across = [[-1, 0], [-0.5, 0.7], [0, 1], [0.5, 0.7], [1, 0]];
   const first = pos.length / 3;
